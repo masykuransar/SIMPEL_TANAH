@@ -14,9 +14,12 @@ import {
   FileUp,
   Layers,
   MapPin,
+  PanelRightClose,
+  PanelRightOpen,
   RotateCcw,
   Scissors,
   Sparkles,
+  Target,
   Trash2,
   Undo2,
 } from 'lucide-react';
@@ -83,8 +86,9 @@ interface SketchMapTabProps {
   onNotify: (msg: string, type?: 'info' | 'success' | 'warning' | 'danger') => void;
 }
 
-type MapClickTool = 'vertex' | 'pinpoint' | 'manual_cut' | 'georef_anchor';
+type MapClickTool = 'vertex' | 'pinpoint' | 'manual_cut' | 'georef_anchor' | 'bhumi_scale_map';
 type DivideTabMode = 'equal' | 'by_area' | 'manual';
+type MapSideTab = 'bhumi' | 'bidang' | 'bagi' | 'jiplak';
 
 const BASEMAP_TILES: Record<BasemapKey, { url: string; label: string; maxZoom: number; attr: string }> = {
   google_hybrid: {
@@ -165,6 +169,10 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
   const bhumiLayerRef = useRef<L.LayerGroup | null>(null);
   const [bhumiRender, setBhumiRender] = useState<BhumiRenderState | null>(null);
   const [isDraggingBhumi, setIsDraggingBhumi] = useState(false);
+
+  // Single-scroll workbench docked side drawer
+  const [sideTab, setSideTab] = useState<MapSideTab>('bhumi');
+  const [sideOpen, setSideOpen] = useState<boolean>(true);
 
   // SVG Offline canvas drag state
   const [dragIdx, setDragIdx] = useState<number | null>(null);
@@ -257,7 +265,10 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
     map.on('click', (e: L.LeafletMouseEvent) => {
       const { lat, lng } = e.latlng;
       const tool = clickToolRef.current;
-      if (tool === 'georef_anchor') {
+      if (tool === 'bhumi_scale_map') {
+        bhumiRef.current?.applyScaleMapPoint(lat, lng);
+        setClickTool('vertex');
+      } else if (tool === 'georef_anchor') {
         setGeorefExternalAnchor((prev) => ({
           lat,
           lon: lng,
@@ -344,13 +355,40 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
     }).addTo(bg);
     // Subtle center crosshair to visually verify exact Pinpoint anchor alignment
     L.circleMarker([bhumiRender.centerLat, bhumiRender.centerLng], {
-      radius: 7,
+      radius: 8,
       color: bhumiRender.anchorSource === 'pinpoint' ? '#059669' : '#d97706',
-      weight: 2,
+      weight: 2.5,
       fill: false,
       interactive: false,
     }).addTo(bg);
   }, [bhumiRender, sketch.mode]);
+
+  const handleSetPinpointFromBhumi = useCallback(
+    (lat: number, lng: number) => {
+      if (sketch.mode !== 'geo') {
+        onUpdateSketch((prev) => ({
+          ...prev,
+          mode: 'geo',
+          pinpoint: { lat, lon: lng },
+        }));
+      } else {
+        onUpdateSketch((prev) => ({
+          ...prev,
+          pinpoint: { lat, lon: lng },
+        }));
+      }
+      if (mapRef.current) {
+        mapRef.current.setView([lat, lng], Math.max(mapRef.current.getZoom(), 18), {
+          animate: true,
+        });
+      }
+    },
+    [onUpdateSketch, sketch.mode]
+  );
+
+  const handleRequestScaleMapClick = useCallback((active: boolean) => {
+    setClickTool(active ? 'bhumi_scale_map' : 'vertex');
+  }, []);
 
   const handleFitBhumiBounds = useCallback(
     (bounds: [[number, number], [number, number]]) => {
@@ -1234,10 +1272,10 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
   }, [targetAreasText]);
 
   return (
-    <div className="workspace-scroll h-[calc(100vh-112px)] overflow-y-auto bg-[#f4f5f7] pb-24 lg:pb-8 hc-surface">
-      {/* Sticky Quick Action Bar */}
-      <div className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-4 py-2.5 backdrop-blur hc-surface">
-        <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-2">
+    <div className="flex flex-col bg-[#f4f5f7] pb-20 lg:h-[calc(100vh-112px)] lg:overflow-hidden lg:pb-0 hc-surface">
+      {/* Compact Single-Row Top Action Bar */}
+      <div className="shrink-0 border-b border-slate-200 bg-white px-3 py-2 hc-surface">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -1299,10 +1337,9 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
             <button
               type="button"
               onClick={() => {
+                setSideOpen(true);
+                setSideTab('jiplak');
                 setGeorefExpandSeq((s) => s + 1);
-                window.setTimeout(() => {
-                  georefSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }, 60);
               }}
               className="inline-flex h-8 items-center gap-1 rounded-md border border-violet-300 bg-violet-50 px-2.5 text-xs font-semibold text-violet-900 hover:bg-violet-100 hc-card"
             >
@@ -1343,180 +1380,34 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
               <Download className="h-3.5 w-3.5" />
               <span>GeoJSON</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setSideOpen((v) => !v)}
+              aria-pressed={sideOpen}
+              className={`inline-flex h-8 items-center gap-1 rounded-md border px-2.5 text-xs font-semibold ${
+                sideOpen
+                  ? 'border-[#183a63] bg-[#183a63] text-white hc-active'
+                  : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50 hc-card'
+              }`}
+              title="Tampilkan atau sembunyikan panel kontrol kanan"
+            >
+              {sideOpen ? (
+                <PanelRightClose className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <PanelRightOpen className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>Panel</span>
+            </button>
           </div>
         </div>
       </div>
 
-      <div className="mx-auto max-w-[1520px] space-y-4 p-4 lg:p-6">
-        {/* Active Service Context & Service-Specific Geometry Helpers */}
-        <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="text-xs font-bold text-[#183a63]">
-                Konteks Layanan Aktif: {srv.id.toUpperCase()} — {srv.name}
-              </div>
-              {mapProfile && (
-                <p className="mt-0.5 text-xs text-slate-600 hc-muted">{mapProfile.label}</p>
-              )}
-            </div>
-            <a
-              href="https://bhumi.atrbpn.go.id/peta"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 hc-card"
-            >
-              <span>Buka Bhumi ATR/BPN</span>
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-          </div>
-
-          {(srv.id === 's11' ||
-            ['s35', 's36'].includes(srv.id) ||
-            srv.id === 's19' ||
-            srv.id === 's22') && (
-            <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs hc-alert">
-              {srv.id === 's11' && (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <strong>Kalkulator Penggabungan Bidang (s11):</strong> Bidang peta (~
-                    <span className="font-mono-num">{effectiveArea.toFixed(1)} m²</span>) + Bidang tambahan (
-                    <span className="font-mono-num">{mergeExtraLuas} m²</span>) = Total Gabungan{' '}
-                    <strong className="font-mono-num text-[#183a63]">
-                      {(effectiveArea + mergeExtraLuas).toLocaleString('id-ID', {
-                        maximumFractionDigits: 1,
-                      })}{' '}
-                      m²
-                    </strong>
-                  </div>
-                  <label className="inline-flex items-center gap-1.5 font-semibold">
-                    <span>Luas Bidang ke-2 (m²):</span>
-                    <input
-                      type="number"
-                      min={1}
-                      value={mergeExtraLuas}
-                      onChange={(e) => setMergeExtraLuas(Math.max(0, Number(e.target.value) || 0))}
-                      className="font-mono-num h-7 w-24 rounded border border-slate-300 bg-white px-2 text-center"
-                    />
-                  </label>
-                </div>
-              )}
-
-              {['s35', 's36'].includes(srv.id) && (
-                <div>
-                  <strong>Validasi Batas Rumah Tinggal 600 m² (Kepmen 1339/2022):</strong> Luas terdeteksi{' '}
-                  <strong className="font-mono-num">{effectiveArea.toFixed(1)} m²</strong> —{' '}
-                  {effectiveArea > 0 && effectiveArea <= 600
-                    ? 'Memenuhi batas ≤ 600 m² untuk peningkatan hak rumah tinggal.'
-                    : effectiveArea > 600
-                    ? 'Melebihi 600 m²: wajib menggunakan skema non-Kepmen 1339 / permohonan pemberian hak biasa.'
-                    : 'Gambar poligon atau isi luas untuk verifikasi otomatis.'}
-                </div>
-              )}
-
-              {srv.id === 's19' && (
-                <div>
-                  <strong>Validasi HGU Perorangan 5–25 Ha (Pasal 11 Permen 5/2025):</strong> Luas terdeteksi{' '}
-                  <strong className="font-mono-num">
-                    {(effectiveArea / 10000).toFixed(3)} Ha ({effectiveArea.toFixed(0)} m²)
-                  </strong>{' '}
-                  —{' '}
-                  {effectiveArea >= 50000 && effectiveArea <= 250000
-                    ? 'Memenuhi rentang 5–25 Ha.'
-                    : 'Di luar rentang 5–25 Ha (<5 Ha gunakan HM/HP; >25 Ha wajib Badan Hukum).'}
-                </div>
-              )}
-
-              {srv.id === 's22' && (
-                <div>
-                  <strong>Validasi Hunian WNA ≤ 2.000 m² (Pasal 186 Permen 18/2021):</strong> Luas terdeteksi{' '}
-                  <strong className="font-mono-num">{effectiveArea.toFixed(1)} m²</strong> —{' '}
-                  {effectiveArea <= 2000
-                    ? 'Memenuhi batas luas maksimum hunian rumah tapak WNA.'
-                    : 'Melebihi 2.000 m²: wajib izin Menteri ATR/BPN.'}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* KPI Cards Row */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="rounded-lg border border-slate-200 bg-white p-3.5 hc-card">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 hc-muted">
-              Luas Bidang Induk
-            </div>
-            <div className="font-mono-num mt-1 text-lg font-extrabold text-[#183a63]">
-              {areaDisplay}
-            </div>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-3.5 hc-card">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 hc-muted">
-              Keliling Total
-            </div>
-            <div className="font-mono-num mt-1 text-lg font-extrabold text-slate-900">
-              {stats.perim.toFixed(1)} m
-            </div>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-3.5 hc-card">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 hc-muted">
-              Titik Patok / Kavling
-            </div>
-            <div className="font-mono-num mt-1 text-lg font-extrabold text-slate-900">
-              {sketch.points.length} patok
-              {subParcels.length >= 2 ? ` · ${subParcels.length} bagi` : ''}
-            </div>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-3.5 hc-card">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 hc-muted">
-              Status Geometri
-            </div>
-            <div
-              className={`mt-1 text-sm font-bold ${
-                stats.selfIntersect
-                  ? 'text-red-700'
-                  : stats.valid
-                  ? 'text-emerald-700'
-                  : 'text-amber-700'
-              }`}
-            >
-              {stats.selfIntersect
-                ? 'Garis Berpotongan (Perbaiki)'
-                : stats.valid
-                ? 'Poligon Valid'
-                : 'Min. 3 Titik'}
-            </div>
-          </div>
-        </div>
-
-        {/* Alerts: Pulau Lembeh & Self-Intersection */}
-        {(stats.selfIntersect || inLembeh) && (
-          <div className="space-y-2">
-            {stats.selfIntersect && (
-              <div className="flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 p-3 text-xs text-red-950 hc-alert">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                <div>
-                  <strong>Geometri Poligon Berpotongan (Self-Intersecting):</strong> Geser titik patok (P1..Pn) pada peta agar urutan sisi tidak saling menyilang.
-                </div>
-              </div>
-            )}
-            {inLembeh && (
-              <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 hc-alert">
-                <Compass className="mt-0.5 h-4 w-4 shrink-0" />
-                <div>
-                  <strong>Deteksi Wilayah Pulau Kecil (Pulau Lembeh — Permen ATR/BPN 17/2016):</strong> Perhatikan batas maksimum penguasaan 70% pulau kecil, kewajiban KKPRL bila menjorok ke wilayah perairan, serta moda transportasi laut untuk perhitungan TAK.
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Main Interactive Map + Right Tools Column */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          {/* Left: Interactive Map / Offline SVG Canvas + ArcGIS Pro Divide Panel */}
-          <div className="space-y-4 lg:col-span-8">
-            <div className="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white hc-card">
-              {/* Map Mode, Basemap & 3-Way Click Tool Toolbar */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 hc-surface">
+      {/* Zero-Dual-Scroll Split GIS Workbench */}
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        {/* Left: Full-Height Interactive Map / Offline SVG Canvas */}
+        <div className="flex min-w-0 flex-1 flex-col bg-white lg:h-full hc-card">
+                  {/* Map Mode, Basemap & 3-Way Click Tool Toolbar */}
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 hc-surface">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <div className="inline-flex h-8 overflow-hidden rounded border border-slate-300 bg-white hc-card">
                     {(['geo', 'local'] as SketchMode[]).map((m) => (
@@ -1683,7 +1574,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                     const file = e.dataTransfer.files?.[0];
                     if (file) bhumiRef.current?.loadFile(file, 'drop');
                   }}
-                  className="relative h-[480px] w-full bg-slate-200"
+                  className="relative h-[56vh] min-h-[360px] w-full flex-1 bg-slate-200 lg:h-full lg:min-h-0"
                 >
                   <div ref={mapContainerRef} className="h-full w-full" />
                   {isDraggingBhumi && (
@@ -1729,6 +1620,15 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                           className="w-full accent-[#183a63]"
                         />
                       </label>
+                      <button
+                        type="button"
+                        onClick={() => bhumiRef.current?.openPinPicker()}
+                        className="inline-flex min-h-[32px] items-center gap-1 rounded border border-[#183a63] bg-white px-2 text-[11px] font-bold text-[#183a63] hover:bg-slate-50 hc-card"
+                        title="Klik ujung pin biru Bhumi di gambar agar presisi ke Pinpoint"
+                      >
+                        <Target className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Klik Pin</span>
+                      </button>
                       {bhumiRender.isLive && (
                         <button
                           type="button"
@@ -1739,8 +1639,13 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                         </button>
                       )}
                       <span className="hidden font-mono-num text-[11px] text-slate-500 sm:inline hc-muted">
-                        Cache {bhumiRender.capturedAt}
+                        {bhumiRender.capturedAt}
                       </span>
+                    </div>
+                  )}
+                  {clickTool === 'bhumi_scale_map' && (
+                    <div className="pointer-events-none absolute top-16 left-1/2 z-[400] -translate-x-1/2 rounded-md border border-violet-300 bg-violet-700/95 px-3 py-1.5 text-xs font-semibold text-white shadow">
+                      Skala 2 Titik: Klik sudut/bangunan yang SAMA pada peta satelit
                     </div>
                   )}
                   {clickTool === 'manual_cut' && (
@@ -1802,7 +1707,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                   )}
                 </div>
               ) : (
-                <div className="relative flex h-[440px] w-full items-center justify-center bg-slate-50 p-3">
+                <div className="relative flex h-[56vh] min-h-[360px] w-full flex-1 items-center justify-center bg-slate-50 p-3 lg:h-full lg:min-h-0">
                   <svg
                     ref={svgRef}
                     viewBox={`0 0 ${SVG_W} ${SVG_H}`}
@@ -1994,40 +1899,85 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                 </div>
               )}
 
-              <div className="border-t border-slate-100 bg-slate-50 px-3 py-2 text-[11px] text-slate-600 hc-muted">
-                {clickTool === 'georef_anchor'
+              <div className="shrink-0 border-t border-slate-100 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-600 hc-muted">
+                {clickTool === 'bhumi_scale_map'
+                  ? 'Mode Skala 2 Titik: Klik titik patokan yang sama pada peta satelit untuk mengunci skala 1:1.'
+                  : clickTool === 'georef_anchor'
                   ? 'Mode Letakkan Georeferensi: Klik lokasi lahan pada peta satelit untuk memindahkan pusat poligon jiplakan.'
                   : clickTool === 'manual_cut'
                   ? 'Mode Garis Bagi Manual: Klik 2 titik melintasi bidang untuk menggambar garis potong merah, lalu tekan "Potong Bidang".'
                   : sketch.mode === 'geo'
-                  ? 'Klik peta untuk menambah patok P1..Pn (atau Pinpoint). Garis biru putus-putus menandakan Garis Referensi Bagi Bidang.'
+                  ? 'Klik peta untuk menambah patok P1..Pn (atau Pinpoint). Roda mouse hanya melakukan zoom peta.'
                   : 'Mode Kanvas Offline (meter): Klik kanvas untuk menambah patok, seret lingkaran emas untuk menggeser.'}
               </div>
+        </div>
+
+        {/* Right: Single Docked Scrollable Control Drawer (no dual-scroll fighting!) */}
+        <aside
+          className={`${
+            sideOpen ? 'flex' : 'hidden'
+          } w-full shrink-0 flex-col border-t border-slate-200 bg-white lg:h-full lg:w-[400px] lg:border-t-0 lg:border-l hc-surface`}
+        >
+          <div
+            role="tablist"
+            aria-label="Alat Peta"
+            className="grid shrink-0 grid-cols-4 border-b border-slate-200 bg-slate-50 hc-surface"
+          >
+            {(
+              [
+                { id: 'bhumi', label: 'Bhumi' },
+                { id: 'bidang', label: 'Bidang' },
+                { id: 'bagi', label: 'Bagi' },
+                { id: 'jiplak', label: 'Jiplak' },
+              ] as Array<{ id: MapSideTab; label: string }>
+            ).map((t) => {
+              const active = sideTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSideTab(t.id)}
+                  className={`min-h-[42px] border-b-2 text-xs font-bold transition-colors ${
+                    active
+                      ? 'border-[#183a63] bg-white text-[#183a63] hc-active'
+                      : 'border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="workspace-scroll min-h-0 flex-1 overflow-y-auto p-3">
+            {/* TAB 1: BHUMI ATR/BPN (kept mounted so live stream & cache stay alive!) */}
+            <div className={sideTab === 'bhumi' ? 'block' : 'hidden'}>
+              <BhumiOverlayPanel
+                ref={bhumiRef}
+                centerLat={bhumiCenter.lat}
+                centerLng={bhumiCenter.lng}
+                hasPinpoint={Boolean(sketch.pinpoint)}
+                pinpointLat={sketch.pinpoint?.lat}
+                pinpointLng={sketch.pinpoint?.lon}
+                onSetPinpointCoord={handleSetPinpointFromBhumi}
+                onRequestScaleMapClick={handleRequestScaleMapClick}
+                onRequestSetPinpoint={() => {
+                  if (sketch.mode !== 'geo') {
+                    onUpdateSketch((prev) => ({ ...prev, mode: 'geo' }));
+                  }
+                  setClickTool('pinpoint');
+                  onNotify('Klik lokasi lahan di peta satelit untuk memasang Pinpoint acuan Bhumi.', 'info');
+                }}
+                onRenderChange={setBhumiRender}
+                onFitBounds={handleFitBhumiBounds}
+                onNotify={onNotify}
+              />
             </div>
 
-            {/* BHUMI ATR/BPN CACHED OVERLAY & LIVE CAPTURE (Merged from tab-bhumi) */}
-            <BhumiOverlayPanel
-              ref={bhumiRef}
-              centerLat={bhumiCenter.lat}
-              centerLng={bhumiCenter.lng}
-              hasPinpoint={Boolean(sketch.pinpoint)}
-              pinpointLat={sketch.pinpoint?.lat}
-              pinpointLng={sketch.pinpoint?.lon}
-              onRequestSetPinpoint={() => {
-                if (sketch.mode !== 'geo') {
-                  onUpdateSketch((prev) => ({ ...prev, mode: 'geo' }));
-                }
-                setClickTool('pinpoint');
-                mapContainerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                onNotify('Klik lokasi lahan di peta satelit untuk memasang Pinpoint acuan Bhumi.', 'info');
-              }}
-              onRenderChange={setBhumiRender}
-              onFitBounds={handleFitBhumiBounds}
-              onNotify={onNotify}
-            />
-
-            {/* GEOREFERENSI & JIPLAK BIDANG DARI GAMBAR / KAMERA */}
-            <div ref={georefSectionRef}>
+            {/* TAB 4: GEOREFERENSI & JIPLAK GAMBAR/KAMERA (kept mounted!) */}
+            <div ref={georefSectionRef} className={sideTab === 'jiplak' ? 'block' : 'hidden'}>
               <GeorefTracePanel
                 defaultAnchorLat={defaultGeorefAnchor.lat}
                 defaultAnchorLon={defaultGeorefAnchor.lon}
@@ -2052,7 +2002,8 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
               />
             </div>
 
-            {/* ARCGIS PRO-STYLE DIVIDE (MENU BAGI BIDANG) PANEL */}
+            {/* TAB 3: ARCGIS PRO-STYLE DIVIDE */}
+            <div className={sideTab === 'bagi' ? 'block' : 'hidden'}>
             <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                 <div className="flex items-center gap-2">
@@ -2423,10 +2374,106 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                 </div>
               )}
             </div>
-          </div>
+            </div>
 
-          {/* Right Column: Upgraded Coordinate Importer, Pinpoint 10m Validator, & Print Options */}
-          <div className="space-y-4 lg:col-span-4">
+          {/* TAB 2: BIDANG (KPI, Alerts, Service Helper, Coordinate Importer, Pinpoint 10m, Print Options, Boundaries, Table) */}
+          <div className={sideTab === 'bidang' ? 'space-y-3' : 'hidden'}>
+            {/* Compact KPI Strip */}
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5 hc-card">
+                <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500 hc-muted">
+                  Luas / Keliling
+                </div>
+                <div className="font-mono-num mt-0.5 text-sm font-extrabold text-[#183a63]">
+                  {areaDisplay}
+                </div>
+                <div className="font-mono-num text-[11px] text-slate-600 hc-muted">
+                  {stats.perim.toFixed(1)} m
+                </div>
+              </div>
+              <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5 hc-card">
+                <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500 hc-muted">
+                  Status Geometri
+                </div>
+                <div
+                  className={`mt-0.5 text-xs font-bold ${
+                    stats.selfIntersect
+                      ? 'text-red-700'
+                      : stats.valid
+                      ? 'text-emerald-700'
+                      : 'text-amber-700'
+                  }`}
+                >
+                  {stats.selfIntersect
+                    ? 'Garis Berpotongan'
+                    : stats.valid
+                    ? 'Poligon Valid'
+                    : 'Min. 3 Titik'}
+                </div>
+                <div className="font-mono-num text-[11px] text-slate-600 hc-muted">
+                  {sketch.points.length} patok
+                </div>
+              </div>
+            </div>
+
+            {stats.selfIntersect && (
+              <div className="flex items-start gap-2 rounded-md border border-red-300 bg-red-50 p-2.5 text-xs text-red-950 hc-alert">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>Poligon berpotongan. Geser titik patok (P1..Pn) agar garis tidak menyilang.</span>
+              </div>
+            )}
+            {inLembeh && (
+              <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950 hc-alert">
+                <Compass className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>Wilayah Pulau Lembeh (Permen ATR/BPN 17/2016): cek batas pulau kecil &amp; moda laut TAK.</span>
+              </div>
+            )}
+
+            <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-700 hc-card">
+              <strong className="text-[#183a63]">Layanan {srv.id.toUpperCase()}:</strong> {srv.name}
+              {mapProfile && <div className="mt-0.5 text-slate-600 hc-muted">{mapProfile.label}</div>}
+              {srv.id === 's11' && (
+                <div className="mt-2 border-t border-slate-200 pt-2">
+                  Total Gabungan:{' '}
+                  <strong className="font-mono-num text-[#183a63]">
+                    {(effectiveArea + mergeExtraLuas).toLocaleString('id-ID', {
+                      maximumFractionDigits: 1,
+                    })}{' '}
+                    m²
+                  </strong>
+                  <input
+                    type="number"
+                    min={1}
+                    value={mergeExtraLuas}
+                    onChange={(e) => setMergeExtraLuas(Math.max(0, Number(e.target.value) || 0))}
+                    aria-label="Luas bidang ke-2 (m2)"
+                    className="font-mono-num ml-2 h-7 w-20 rounded border border-slate-300 bg-white px-2 text-center"
+                  />
+                </div>
+              )}
+              {['s35', 's36'].includes(srv.id) && (
+                <div className="mt-1.5 border-t border-slate-200 pt-1.5">
+                  Batas 600 m² (Kepmen 1339/2022):{' '}
+                  <strong>{effectiveArea <= 600 ? 'Memenuhi' : 'Melebihi 600 m²'}</strong>
+                </div>
+              )}
+              {srv.id === 's19' && (
+                <div className="mt-1.5 border-t border-slate-200 pt-1.5">
+                  HGU 5-25 Ha:{' '}
+                  <strong>
+                    {effectiveArea >= 50000 && effectiveArea <= 250000 ? 'Memenuhi' : 'Di luar rentang'}
+                  </strong>
+                </div>
+              )}
+              {srv.id === 's22' && (
+                <div className="mt-1.5 border-t border-slate-200 pt-1.5">
+                  Hunian WNA ≤ 2.000 m²:{' '}
+                  <strong>{effectiveArea <= 2000 ? 'Memenuhi' : 'Wajib izin Menteri'}</strong>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-3">
             {/* Forgiving Multi-Format Coordinate / DMS / TM-3° / UTM / WKT Importer */}
             <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
               <div className="mb-2 flex items-center justify-between gap-2">
@@ -2624,10 +2671,9 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
               </div>
             </div>
           </div>
-        </div>
 
-        {/* Bottom Row: Per-Edge Cardinal Boundary Editor + Coordinate Table */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {/* Per-Edge Cardinal Boundary Editor + Coordinate Table */}
+          <div className="space-y-3">
           {/* Per-Edge Boundary Editor */}
           <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
@@ -2741,7 +2787,10 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
               </div>
             )}
           </div>
-        </div>
+            </div>
+          </div>
+          </div>
+        </aside>
       </div>
     </div>
   );

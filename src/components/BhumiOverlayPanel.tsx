@@ -11,8 +11,6 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
-  ChevronDown,
-  ChevronUp,
   ClipboardPaste,
   Copy,
   Crosshair,
@@ -20,21 +18,28 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
-  Globe,
   Monitor,
+  Ruler,
+  ScanSearch,
   SlidersHorizontal,
   Smartphone,
+  Target,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { copyTextReliable } from '../logic/exporters';
 import {
   buildBhumiUrl,
   clearBhumiCache,
   computeBhumiOverlayBounds,
+  detectBhumiBluePinTip,
   getCroppedDimensions,
   getSuggestedWindowSize,
+  latToMercY,
+  lngToMercX,
   loadBhumiCache,
+  parseBhumiCoordText,
   saveBhumiCache,
   type BhumiAspectMode,
   type BhumiCaptureSource,
@@ -48,6 +53,8 @@ export interface BhumiOverlayHandle {
   grabFrameNow: () => void;
   loadFile: (file: File, source: BhumiCaptureSource) => void;
   focusOverlay: () => void;
+  openPinPicker: () => void;
+  applyScaleMapPoint: (lat: number, lng: number) => void;
   notifyCenterChanged: (lat: number, lng: number) => void;
 }
 
@@ -58,10 +65,14 @@ interface BhumiOverlayPanelProps {
   pinpointLat?: number;
   pinpointLng?: number;
   onRequestSetPinpoint?: () => void;
+  onSetPinpointCoord?: (lat: number, lng: number) => void;
+  onRequestScaleMapClick?: (active: boolean) => void;
   onRenderChange: (state: BhumiRenderState | null) => void;
   onFitBounds: (bounds: [[number, number], [number, number]]) => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'warning' | 'danger') => void;
 }
+
+type PickerMode = 'anchor_pin' | 'scale_landmark' | null;
 
 function nowTimeStr(): string {
   return new Date().toLocaleTimeString('id-ID', {
@@ -71,15 +82,48 @@ function nowTimeStr(): string {
   });
 }
 
-function detectSourceAspect(imgW: number, imgH: number, mode: BhumiAspectMode): {
-  width: number;
-  height: number;
-} {
+function detectSourceAspect(
+  imgW: number,
+  imgH: number,
+  mode: BhumiAspectMode
+): { width: number; height: number } {
   if (mode === 'mini') return { width: 443, height: 809 };
   if (mode === 'full') return getSuggestedWindowSize('full');
-  // Auto: portrait close to mini-window keeps 443x809 reference; landscape matches actual image
   if (imgH > imgW * 1.15) return { width: 443, height: 809 };
   return { width: Math.max(1, imgW), height: Math.max(1, imgH) };
+}
+
+function runBluePinDetectionFromDataUrl(
+  dataUrl: string
+): Promise<{ x: number; y: number; confidence: number } | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const maxSide = 1600;
+        const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+        const cw = Math.max(1, Math.round(img.naturalWidth * scale));
+        const ch = Math.max(1, Math.round(img.naturalHeight * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = cw;
+        canvas.height = ch;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return resolve(null);
+        ctx.drawImage(img, 0, 0, cw, ch);
+        const found = detectBhumiBluePinTip(ctx.getImageData(0, 0, cw, ch));
+        if (!found) return resolve(null);
+        resolve({
+          x: Math.round(found.x / scale),
+          y: Math.round(found.y / scale),
+          confidence: found.confidence,
+        });
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = dataUrl;
+  });
 }
 
 export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPanelProps>(
@@ -91,19 +135,26 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
       pinpointLat,
       pinpointLng,
       onRequestSetPinpoint,
+      onSetPinpointCoord,
+      onRequestScaleMapClick,
       onRenderChange,
       onFitBounds,
       onNotify,
     },
     ref
   ) {
-    const [expanded, setExpanded] = useState(true);
     const [showCalibration, setShowCalibration] = useState(false);
     const [deltaLat, setDeltaLat] = useState(0.00114);
     const [windowMode, setWindowMode] = useState<BhumiAspectMode>('full');
     const [autoOpen, setAutoOpen] = useState(false);
     const [miniOpen, setMiniOpen] = useState(false);
     const [nudgeStepM, setNudgeStepM] = useState<1 | 5 | 20>(5);
+    const [bhumiCoordInput, setBhumiCoordInput] = useState('');
+
+    // Pin-picker & 2-point scale state
+    const [pickerMode, setPickerMode] = useState<PickerMode>(null);
+    const [scaleImagePt, setScaleImagePt] = useState<{ x: number; y: number } | null>(null);
+    const [awaitingMapScalePt, setAwaitingMapScalePt] = useState(false);
 
     const [cache, setCache] = useState<BhumiOverlayCache | null>(null);
     const [cacheLoaded, setCacheLoaded] = useState(false);
@@ -111,8 +162,9 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
     const [isLive, setIsLive] = useState(false);
     const [autoSyncCapture, setAutoSyncCapture] = useState(true);
     const [deleteArmed, setDeleteArmed] = useState(false);
+    const [bhumiOpenedOnce, setBhumiOpenedOnce] = useState(false);
     const [status, setStatus] = useState(
-      'Cache Bhumi tersimpan otomatis di browser (tidak hilang saat ganti tab atau reload).'
+      'Cache Bhumi tersimpan otomatis. Gunakan "Klik Pin Biru" atau tempel koordinat Bhumi agar presisi.'
     );
 
     const miniTabRef = useRef<Window | null>(null);
@@ -134,7 +186,6 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
     const autoOpenRef = useRef(false);
     const lastOpenAtRef = useRef(0);
     const lastOpenedCoordRef = useRef('');
-    const [bhumiOpenedOnce, setBhumiOpenedOnce] = useState(false);
     const lastRefSizeRef = useRef<{ width: number; height: number }>(
       getSuggestedWindowSize('full')
     );
@@ -152,6 +203,16 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
     isLiveRef.current = isLive;
     autoOpenRef.current = autoOpen;
 
+    // Close picker on Escape
+    useEffect(() => {
+      if (!pickerMode) return;
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') setPickerMode(null);
+      };
+      window.addEventListener('keydown', onKey);
+      return () => window.removeEventListener('keydown', onKey);
+    }, [pickerMode]);
+
     // Load persisted Bhumi overlay cache from IndexedDB on mount
     useEffect(() => {
       let active = true;
@@ -166,7 +227,7 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
             height: saved.refHeight || 809,
           };
           setStatus(
-            `Cache Bhumi dipulihkan (${saved.capturedAt}, ${saved.imageWidth}x${saved.imageHeight} px).`
+            `Cache dipulihkan (${saved.capturedAt}, ${saved.imageWidth}x${saved.imageHeight} px).`
           );
         }
         setCacheLoaded(true);
@@ -176,11 +237,10 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
       };
     }, []);
 
-    // Debounced save to IndexedDB whenever cache changes
+    // Debounced save to IndexedDB
     useEffect(() => {
-      if (!cacheLoaded) return;
+      if (!cacheLoaded || !cache) return;
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
-      if (!cache) return;
       saveTimerRef.current = window.setTimeout(() => {
         void saveBhumiCache(cache);
       }, 250);
@@ -197,10 +257,7 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
       }
       const { sx, sy, sw, sh } = getCroppedDimensions(cache);
       const noCrop =
-        sx === 0 &&
-        sy === 0 &&
-        sw === cache.imageWidth &&
-        sh === cache.imageHeight;
+        sx === 0 && sy === 0 && sw === cache.imageWidth && sh === cache.imageHeight;
       if (noCrop) {
         setCroppedUrl(cache.rawImage);
         return;
@@ -247,6 +304,7 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
         centerLat: cache.centerLat,
         centerLng: cache.centerLng,
         anchorSource: cache.anchorSource || 'fallback',
+        anchorKind: cache.anchorKind || 'center',
         opacity: cache.opacity,
         visible: cache.showOverlay,
         isLive,
@@ -287,6 +345,10 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
             centerLat: latRef.current,
             centerLng: lngRef.current,
             anchorSource: hasPinpointRef.current ? 'pinpoint' : 'fallback',
+            anchorPixelX: keepPrevTuning && prev?.anchorKind === 'manual_pin' ? prev.anchorPixelX : undefined,
+            anchorPixelY: keepPrevTuning && prev?.anchorKind === 'manual_pin' ? prev.anchorPixelY : undefined,
+            anchorKind: keepPrevTuning && prev?.anchorKind === 'manual_pin' ? 'manual_pin' : 'center',
+            customMpp: keepPrevTuning ? prev?.customMpp : undefined,
             deltaLat: deltaRef.current,
             refWidth: refSize.width,
             refHeight: refSize.height,
@@ -309,23 +371,94 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
           return next;
         });
 
-        const anchorNote = hasPinpointRef.current
-          ? `terkunci di Pinpoint (${latRef.current.toFixed(6)}, ${lngRef.current.toFixed(6)})`
-          : 'BELUM memakai Pinpoint (pasang Pinpoint agar koordinat akurat)';
-        const srcLabel =
-          source === 'live'
-            ? 'Live capture'
-            : source === 'paste'
-            ? 'Tempel clipboard'
-            : source === 'drop'
-            ? 'Drop gambar'
-            : 'Unggah file';
-        setStatus(
-          `${srcLabel} dimuat & disimpan (${imageWidth}x${imageHeight} px) - ${anchorNote}.`
-        );
+        // Auto-detect Bhumi's blue teardrop pin on every new paste/drop/upload or first live frame
+        if (source !== 'live' || opts.resetCrop) {
+          void runBluePinDetectionFromDataUrl(rawImage).then((tip) => {
+            if (!tip) {
+              setStatus(
+                `Gambar dimuat (${imageWidth}x${imageHeight} px). Pin biru belum terdeteksi otomatis; klik "Klik Pin Biru" untuk mengunci presisi.`
+              );
+              return;
+            }
+            setCache((prev) => {
+              if (!prev || prev.rawImage !== rawImage) return prev;
+              const updated: BhumiOverlayCache = {
+                ...prev,
+                anchorPixelX: tip.x,
+                anchorPixelY: tip.y,
+                anchorKind: 'auto_blue_pin',
+                offsetLatM: 0,
+                offsetLngM: 0,
+              };
+              if (opts.fit) onFitBounds(computeBhumiOverlayBounds(updated));
+              return updated;
+            });
+            setStatus(
+              `Pin biru Bhumi terdeteksi otomatis di (${tip.x}, ${tip.y}) px dan dikunci ke Pinpoint.`
+            );
+            onNotify('Pin biru Bhumi otomatis disejajarkan ke Pinpoint!', 'success');
+          });
+        } else {
+          setStatus(
+            `Live frame diperbarui (${imageWidth}x${imageHeight} px) - terkunci di ${
+              hasPinpointRef.current ? 'Pinpoint' : 'titik sementara'
+            }.`
+          );
+        }
       },
-      [onFitBounds]
+      [onFitBounds, onNotify]
     );
+
+    const handleRedetectBluePin = async () => {
+      if (!cache?.rawImage) return;
+      const tip = await runBluePinDetectionFromDataUrl(cache.rawImage);
+      if (!tip) {
+        setStatus('Pin biru tidak terdeteksi otomatis. Klik tombol "Klik Pin Biru" untuk menandai manual.');
+        setPickerMode('anchor_pin');
+        return;
+      }
+      setCache((prev) => {
+        if (!prev) return prev;
+        const updated: BhumiOverlayCache = {
+          ...prev,
+          anchorPixelX: tip.x,
+          anchorPixelY: tip.y,
+          anchorKind: 'auto_blue_pin',
+          offsetLatM: 0,
+          offsetLngM: 0,
+        };
+        onFitBounds(computeBhumiOverlayBounds(updated));
+        return updated;
+      });
+      setStatus(`Pin biru ditemukan di (${tip.x}, ${tip.y}) px dan disejajarkan ke Pinpoint.`);
+      onNotify('Pin biru Bhumi terdeteksi & disejajarkan.', 'success');
+    };
+
+    const handleApplyBhumiCoord = () => {
+      const parsed = parseBhumiCoordText(bhumiCoordInput);
+      if (!parsed) {
+        setStatus('Format koordinat tidak valid. Contoh: 1.435352, 125.117134');
+        return;
+      }
+      onSetPinpointCoord?.(parsed.lat, parsed.lng);
+      setCache((prev) => {
+        if (!prev) return prev;
+        const updated: BhumiOverlayCache = {
+          ...prev,
+          centerLat: parsed.lat,
+          centerLng: parsed.lng,
+          anchorSource: 'pinpoint',
+          offsetLatM: 0,
+          offsetLngM: 0,
+        };
+        onFitBounds(computeBhumiOverlayBounds(updated));
+        return updated;
+      });
+      setStatus(
+        `Koordinat Bhumi (${parsed.lat.toFixed(6)}, ${parsed.lng.toFixed(6)}) disamakan ke Pinpoint & overlay.`
+      );
+      onNotify('Pinpoint peta & overlay disamakan ke koordinat Bhumi.', 'success');
+    };
 
     const loadImageFile = useCallback(
       (file: File, source: BhumiCaptureSource) => {
@@ -343,13 +476,12 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
               fit: true,
               resetCrop: true,
             });
-            onNotify('Screenshot Bhumi dimuat ke peta & disimpan sebagai cache.', 'success');
           };
           img.src = dataUrl;
         };
         reader.readAsDataURL(file);
       },
-      [applyNewRawImage, onNotify]
+      [applyNewRawImage]
     );
 
     const stopLiveCapture = useCallback((message = 'Live tangkap Bhumi dihentikan.') => {
@@ -387,8 +519,7 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
         const ctx = canvas.getContext('2d');
         if (!ctx) return false;
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL('image/png');
-        applyNewRawImage(dataUrl, canvas.width, canvas.height, 'live', {
+        applyNewRawImage(canvas.toDataURL('image/png'), canvas.width, canvas.height, 'live', {
           fit,
           resetCrop,
         });
@@ -431,16 +562,13 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
             try {
               miniTabRef.current.focus();
             } catch {
-              // Ignore cross-origin focus
+              // Ignore
             }
           }
           setStatus(
-            `Bhumi untuk ${coordText} baru saja dibuka. Koordinat sudah disalin: gunakan tab Bhumi yang sudah terbuka (hindari batas muat ulang dari server Bhumi), atau klik "Muat Ulang Paksa".`
+            `Bhumi ${coordText} baru dibuka. Tempel koordinat di tab Bhumi yang sudah ada, atau klik "Muat Ulang Paksa".`
           );
-          onNotify(
-            'Koordinat Pinpoint disalin. Gunakan tab Bhumi yang sudah terbuka agar tidak gagal muat ulang.',
-            'warning'
-          );
+          onNotify('Koordinat Pinpoint disalin untuk ditempel di tab Bhumi aktif.', 'warning');
           return false;
         }
 
@@ -455,7 +583,6 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
           const ow = window.outerWidth || window.innerWidth || 1280;
           const left = Math.max(0, Math.round(sx + ow - size.width - 20));
           const top = Math.max(0, Math.round(sy + 60));
-          // Reuse named popup only when opening a NEW coordinate; forceFreshTab opens a fresh one
           const target = forceFreshTab ? `bhumiMini_${now}` : 'bhumiMiniTab';
           let popupWin: Window | null = null;
           try {
@@ -473,19 +600,16 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
             try {
               popupWin.focus();
             } catch {
-              // Cross-origin focus ignored
+              // Ignore
             }
-            setStatus(
-              `Mini-window Bhumi (${size.width}x${size.height}) dibuka ke ${coordText}. Jika gagal muat ulang kedua kali, tempel koordinat di tab Bhumi yang sudah terbuka.`
-            );
+            setStatus(`Mini-window Bhumi (${size.width}x${size.height}) dibuka ke ${coordText}.`);
             if (isLiveRef.current) scheduleDelayedGrab();
             return true;
           }
-          setStatus('Popup mini-window diblokir browser. Gunakan tombol "1. Buka Bhumi ATR/BPN".');
+          setStatus('Popup diblokir browser. Coba mode Full Window atau "Salin Link".');
           return false;
         }
 
-        // Open a distinct tab when user explicitly requests forceFreshTab so browser doesn't reuse stuck state
         const tab = window.open(
           url,
           forceFreshTab ? '_blank' : 'bhumiFullTab',
@@ -493,8 +617,8 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
         );
         setStatus(
           tab
-            ? `Tab Bhumi (${size.width}x${size.height}) dibuka ke ${coordText}. Koordinat Pinpoint otomatis disalin ke clipboard.`
-            : 'Tab baru diblokir browser. Klik link Bhumi atau "Salin Koordinat".'
+            ? `Tab Bhumi (${size.width}x${size.height}) dibuka ke ${coordText}.`
+            : 'Tab baru diblokir browser. Gunakan "Salin Link" atau "Bhumi /peta".'
         );
         return Boolean(tab);
       },
@@ -527,23 +651,17 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
         const track = stream.getVideoTracks()[0];
         if (track) {
           track.addEventListener('ended', () => {
-            stopLiveCapture('Berbagi jendela Bhumi dihentikan dari browser. Cache terakhir tetap aktif.');
+            stopLiveCapture('Berbagi jendela dihentikan dari browser. Cache tetap aktif.');
           });
         }
 
         grabLiveFrame(true, true);
-        setShowCalibration(true);
-        onNotify(
-          'Live Bhumi aktif. Hasil otomatis tersimpan di cache dan ikut menyesuaikan rasio jendela penuh/mini.',
-          'success'
-        );
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
         setStatus(`Tangkapan dibatalkan/gagal: ${msg}`);
       }
     };
 
-    // Background live frame polling (paused when tab is hidden)
     useEffect(() => {
       if (!isLive || !autoSyncCapture) return;
       const id = window.setInterval(() => {
@@ -554,7 +672,6 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
       return () => window.clearInterval(id);
     }, [isLive, autoSyncCapture, grabLiveFrame]);
 
-    // Cleanup tracks & timers on unmount (cache stays persisted in IndexedDB!)
     useEffect(() => {
       return () => {
         if (delayedTimerRef.current) window.clearTimeout(delayedTimerRef.current);
@@ -566,7 +683,6 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
       };
     }, []);
 
-    // Global Ctrl+V image paste inside Peta tab
     useEffect(() => {
       const onPaste = (e: ClipboardEvent) => {
         const items = e.clipboardData?.items;
@@ -610,11 +726,7 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
     const handleCopyCoord = async () => {
       const coordText = `${effectiveLat.toFixed(6)}, ${effectiveLng.toFixed(6)}`;
       const ok = await copyTextReliable(coordText);
-      setStatus(
-        ok
-          ? `Koordinat ${hasPinpoint ? 'Pinpoint' : 'sementara'} disalin: ${coordText}. Tempel di kotak cari Bhumi yang sudah terbuka.`
-          : 'Gagal menyalin koordinat.'
-      );
+      setStatus(ok ? `Koordinat disalin: ${coordText}` : 'Gagal menyalin koordinat.');
     };
 
     const handleCopyLink = async () => {
@@ -627,7 +739,7 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
     const handleDeleteCache = () => {
       if (!deleteArmed) {
         setDeleteArmed(true);
-        setStatus('Klik "Hapus Cache" sekali lagi dalam 5 detik untuk menghapus overlay.');
+        setStatus('Klik "Hapus Cache" sekali lagi dalam 5 detik untuk menghapus.');
         if (deleteTimerRef.current) window.clearTimeout(deleteTimerRef.current);
         deleteTimerRef.current = window.setTimeout(() => setDeleteArmed(false), 5000);
         return;
@@ -636,6 +748,9 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
       setDeleteArmed(false);
       setCache(null);
       setCroppedUrl('');
+      setScaleImagePt(null);
+      setAwaitingMapScalePt(false);
+      onRequestScaleMapClick?.(false);
       void clearBhumiCache();
       setStatus('Cache overlay Bhumi dihapus.');
       onNotify('Cache overlay Bhumi dihapus.', 'info');
@@ -656,14 +771,14 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
         prev
           ? {
               ...prev,
-              offsetLatM: (prev.offsetLatM || 0) + dNorthM,
-              offsetLngM: (prev.offsetLngM || 0) + dEastM,
+              offsetLatM: Math.round(((prev.offsetLatM || 0) + dNorthM) * 10) / 10,
+              offsetLngM: Math.round(((prev.offsetLngM || 0) + dEastM) * 10) / 10,
             }
           : prev
       );
     };
 
-    const recenterCacheToMap = () => {
+    const recenterCacheToPinpoint = () => {
       setCache((prev) =>
         prev
           ? {
@@ -679,12 +794,96 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
       );
       setStatus(
         hasPinpointRef.current
-          ? `Overlay Bhumi dikunci tepat ke Pinpoint (${latRef.current.toFixed(6)}, ${lngRef.current.toFixed(6)}).`
-          : 'Pusat overlay Bhumi dipindahkan ke titik peta saat ini (pasang Pinpoint agar presisi).'
+          ? `Terkunci tepat ke Pinpoint (${latRef.current.toFixed(6)}, ${lngRef.current.toFixed(6)}).`
+          : 'Dipindahkan ke titik peta saat ini (pasang Pinpoint agar presisi).'
       );
     };
 
-    // Expose controls to SketchMapTab's floating on-map pill & drop handler
+    const handlePickerImageClick = (e: React.MouseEvent<HTMLImageElement>) => {
+      if (!cache) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const nx = (e.clientX - rect.left) / Math.max(1, rect.width);
+      const ny = (e.clientY - rect.top) / Math.max(1, rect.height);
+      const rawX = Math.round(nx * cache.imageWidth);
+      const rawY = Math.round(ny * cache.imageHeight);
+
+      if (pickerMode === 'anchor_pin') {
+        setCache((prev) => {
+          if (!prev) return prev;
+          const updated: BhumiOverlayCache = {
+            ...prev,
+            anchorPixelX: rawX,
+            anchorPixelY: rawY,
+            anchorKind: 'manual_pin',
+            centerLat: latRef.current,
+            centerLng: lngRef.current,
+            anchorSource: hasPinpointRef.current ? 'pinpoint' : 'fallback',
+            offsetLatM: 0,
+            offsetLngM: 0,
+          };
+          onFitBounds(computeBhumiOverlayBounds(updated));
+          return updated;
+        });
+        setPickerMode(null);
+        setStatus(
+          `Ujung pin biru ditandai di (${rawX}, ${rawY}) px dan terkunci tepat ke Pinpoint.`
+        );
+        onNotify('Overlay Bhumi terkunci presisi di Pinpoint!', 'success');
+      } else if (pickerMode === 'scale_landmark') {
+        setScaleImagePt({ x: rawX, y: rawY });
+        setPickerMode(null);
+        setAwaitingMapScalePt(true);
+        onRequestScaleMapClick?.(true);
+        setStatus(
+          'Sekarang klik titik sudut/bangunan yang SAMA pada peta satelit untuk mengunci skala exact.'
+        );
+        onNotify('Klik titik patokan yang sama pada peta satelit.', 'info');
+      }
+    };
+
+    const applyScaleMapPoint = useCallback(
+      (mapLat: number, mapLng: number) => {
+        setAwaitingMapScalePt(false);
+        onRequestScaleMapClick?.(false);
+        if (!cache || !scaleImagePt) return;
+        const ax =
+          Number.isFinite(cache.anchorPixelX)
+            ? (cache.anchorPixelX as number)
+            : cache.imageWidth / 2;
+        const ay =
+          Number.isFinite(cache.anchorPixelY)
+            ? (cache.anchorPixelY as number)
+            : cache.imageHeight / 2;
+        const pxDist = Math.hypot(scaleImagePt.x - ax, scaleImagePt.y - ay);
+        if (pxDist < 10) {
+          setStatus('Titik kalibrasi terlalu dekat dengan pin biru. Pilih sudut yang lebih jauh.');
+          setScaleImagePt(null);
+          return;
+        }
+        const cosLat = Math.cos((cache.centerLat * Math.PI) / 180) || 1;
+        const dxMerc = lngToMercX(mapLng) - lngToMercX(cache.centerLng);
+        const dyMerc = latToMercY(mapLat) - latToMercY(cache.centerLat);
+        const groundDistM = Math.hypot(dxMerc, dyMerc) * cosLat;
+        const exactMpp = groundDistM / pxDist;
+
+        setCache((prev) =>
+          prev
+            ? {
+                ...prev,
+                customMpp: exactMpp,
+                scalePct: 100,
+              }
+            : prev
+        );
+        setScaleImagePt(null);
+        setStatus(
+          `Skala 2 titik dikunci: ${exactMpp.toFixed(4)} m/px (seluruh bidang 1:1 dengan satelit).`
+        );
+        onNotify('Skala overlay Bhumi berhasil dikalibrasi 2 titik!', 'success');
+      },
+      [cache, onNotify, onRequestScaleMapClick, scaleImagePt]
+    );
+
     useImperativeHandle(
       ref,
       () => ({
@@ -697,7 +896,7 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
         },
         grabFrameNow: () => {
           const ok = grabLiveFrame(false, false);
-          setStatus(ok ? 'Frame terbaru dimuat ke cache.' : 'Live tangkap belum aktif.');
+          setStatus(ok ? 'Frame terbaru dimuat.' : 'Live tangkap belum aktif.');
         },
         loadFile: (file: File, source: BhumiCaptureSource) => {
           loadImageFile(file, source);
@@ -705,6 +904,10 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
         focusOverlay: () => {
           if (cache) onFitBounds(computeBhumiOverlayBounds(cache));
         },
+        openPinPicker: () => {
+          if (cache?.rawImage) setPickerMode('anchor_pin');
+        },
+        applyScaleMapPoint,
         notifyCenterChanged: (lat: number, lng: number) => {
           if (autoOpenRef.current) {
             openBhumiWindow('mini', lat, lng);
@@ -713,7 +916,15 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
           }
         },
       }),
-      [cache, grabLiveFrame, loadImageFile, onFitBounds, openBhumiWindow, scheduleDelayedGrab]
+      [
+        applyScaleMapPoint,
+        cache,
+        grabLiveFrame,
+        loadImageFile,
+        onFitBounds,
+        openBhumiWindow,
+        scheduleDelayedGrab,
+      ]
     );
 
     const previewSize = getSuggestedWindowSize(windowMode);
@@ -725,546 +936,578 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
       previewSize.height
     );
     const croppedDims = cache ? getCroppedDimensions(cache) : null;
-    const activeBounds = cache ? computeBhumiOverlayBounds(cache) : null;
-    const boundsCenterLat = activeBounds ? (activeBounds[0][0] + activeBounds[1][0]) / 2 : effectiveLat;
-    const boundsCenterLng = activeBounds ? (activeBounds[0][1] + activeBounds[1][1]) / 2 : effectiveLng;
 
     return (
-      <div className="rounded-lg border border-slate-200 bg-white hc-card">
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          aria-expanded={expanded}
-          className="flex min-h-[48px] w-full items-center justify-between gap-2 px-4 py-3 text-left hover:bg-slate-50"
+      <div className="space-y-3 text-xs">
+        {/* Pinpoint Authoritative Anchor + Paste Coordinate from Bhumi */}
+        <div
+          className={`space-y-2 rounded-md border p-2.5 ${
+            hasPinpoint
+              ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+              : 'border-amber-300 bg-amber-50 text-amber-950'
+          } hc-alert`}
         >
-          <div className="flex min-w-0 items-center gap-2.5">
-            <Globe className="h-4 w-4 shrink-0 text-[#183a63]" aria-hidden="true" />
+          <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-900">
-                <span>Overlay Bhumi ATR/BPN (Cache &amp; Live Jiplak)</span>
-                {isLive && (
-                  <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
-                    <span className="h-2 w-2 rounded-full bg-emerald-600" aria-hidden="true" />
-                    Live
-                  </span>
-                )}
-                {cache && !isLive && (
-                  <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                    Cache {cache.showOverlay ? 'Aktif' : 'Disembunyikan'}
-                  </span>
-                )}
+              <div className="flex items-center gap-1.5 font-bold">
+                <Crosshair className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{hasPinpoint ? 'Acuan: Pinpoint' : 'Belum Ada Pinpoint'}</span>
               </div>
-              <p className="truncate text-xs text-slate-600 hc-muted">
-                Tempel hasil Bhumi langsung ke peta bidang di atas (Full Window atau Mini-Window).
-              </p>
+              <div className="font-mono-num mt-0.5 text-[11px] font-semibold">
+                {effectiveLat.toFixed(6)}, {effectiveLng.toFixed(6)}
+              </div>
             </div>
-          </div>
-          {expanded ? (
-            <ChevronUp className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
-          ) : (
-            <ChevronDown className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
-          )}
-        </button>
-
-        {expanded && (
-          <div className="space-y-4 border-t border-slate-200 p-4 text-sm">
-            {/* Pinpoint Authoritative Anchor Bar */}
-            <div
-              className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2.5 text-xs ${
-                hasPinpoint
-                  ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
-                  : 'border-amber-300 bg-amber-50 text-amber-950'
-              } hc-alert`}
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5 font-bold">
-                  <Crosshair className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    {hasPinpoint ? 'Acuan Koordinat: Pinpoint' : 'Belum Ada Pinpoint Acuan'}
-                  </span>
-                  <span className="font-mono-num font-semibold">
-                    ({effectiveLat.toFixed(6)}, {effectiveLng.toFixed(6)})
-                  </span>
-                </div>
-                <p className="mt-0.5 text-[11px] opacity-90">
-                  {hasPinpoint
-                    ? 'Tengah hasil tempel / Live Capture selalu dikunci tepat ke koordinat Pinpoint ini.'
-                    : 'Pasang Pinpoint di lokasi lahan dulu agar posisi hasil tempel Bhumi akurat sesuai koordinat sebenarnya.'}
-                </p>
-              </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                {onRequestSetPinpoint && (
-                  <button
-                    type="button"
-                    onClick={onRequestSetPinpoint}
-                    className="min-h-[36px] rounded border border-[#183a63] bg-white px-2.5 text-xs font-semibold text-[#183a63] hover:bg-slate-50 hc-card"
-                  >
-                    {hasPinpoint ? 'Geser Pinpoint' : 'Pasang Pinpoint'}
-                  </button>
-                )}
+            <div className="flex shrink-0 gap-1">
+              {onRequestSetPinpoint && (
                 <button
                   type="button"
-                  onClick={() => void handleCopyCoord()}
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 hc-card"
-                  title="Salin koordinat Pinpoint untuk ditempel di kotak cari tab Bhumi"
+                  onClick={onRequestSetPinpoint}
+                  className="min-h-[32px] rounded border border-[#183a63] bg-white px-2 text-[11px] font-semibold text-[#183a63] hover:bg-slate-50 hc-card"
                 >
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Salin Koordinat</span>
+                  {hasPinpoint ? 'Geser' : 'Pasang'}
                 </button>
-              </div>
+              )}
+              <button
+                type="button"
+                onClick={() => void handleCopyCoord()}
+                aria-label="Salin koordinat Pinpoint"
+                className="inline-flex min-h-[32px] items-center rounded border border-slate-300 bg-white px-2 text-slate-800 hover:bg-slate-50 hc-card"
+              >
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex gap-1.5">
+            <input
+              type="text"
+              value={bhumiCoordInput}
+              onChange={(e) => setBhumiCoordInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleApplyBhumiCoord();
+              }}
+              aria-label="Koordinat dari kartu Bhumi"
+              placeholder="Tempel koort. Bhumi (1.435352, 125.117134)"
+              className="font-mono-num min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 py-1.5 text-[11px] text-slate-900"
+            />
+            <button
+              type="button"
+              onClick={handleApplyBhumiCoord}
+              className="min-h-[32px] shrink-0 rounded bg-[#183a63] px-2.5 text-[11px] font-bold text-white hover:bg-[#122c4d] hc-active"
+            >
+              Samakan
+            </button>
+          </div>
+        </div>
+
+        {/* Target Window & Zoom */}
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => setWindowMode('full')}
+            aria-pressed={windowMode === 'full'}
+            className={`flex min-h-[38px] items-center justify-center gap-1 rounded border px-2 font-semibold ${
+              windowMode === 'full'
+                ? 'border-[#183a63] bg-[#183a63] text-white hc-active'
+                : 'border-slate-300 bg-white text-slate-800 hc-card'
+            }`}
+          >
+            <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Full Window</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setWindowMode('mini')}
+            aria-pressed={windowMode === 'mini'}
+            className={`flex min-h-[38px] items-center justify-center gap-1 rounded border px-2 font-semibold ${
+              windowMode === 'mini'
+                ? 'border-[#183a63] bg-[#183a63] text-white hc-active'
+                : 'border-slate-300 bg-white text-slate-800 hc-card'
+            }`}
+          >
+            <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Mini 443x809</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-3 gap-1.5">
+          {[
+            { label: 'Bidang', value: 0.00114 },
+            { label: 'Blok', value: 0.003 },
+            { label: 'Kawasan', value: 0.00924 },
+          ].map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => setDeltaLat(opt.value)}
+              aria-pressed={deltaLat === opt.value}
+              className={`min-h-[34px] rounded border font-semibold ${
+                deltaLat === opt.value
+                  ? 'border-[#183a63] bg-slate-900 text-white hc-active'
+                  : 'border-slate-300 bg-white text-slate-800 hc-card'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Open + Live + Paste + Upload */}
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => openBhumiWindow(windowMode)}
+            className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded bg-[#183a63] px-2 font-bold text-white hover:bg-[#122c4d] hc-active"
+          >
+            <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>1. Buka Bhumi</span>
+          </button>
+
+          {!isLive ? (
+            <button
+              type="button"
+              onClick={() => void startLiveCapture()}
+              className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded bg-emerald-700 px-2 font-bold text-white hover:bg-emerald-800 hc-active"
+            >
+              <Monitor className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>2. Live Tangkap</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => stopLiveCapture()}
+              className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded border border-red-300 bg-red-50 px-2 font-bold text-red-800 hc-card"
+            >
+              <span>Putus Live</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => void handlePasteClick()}
+            className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded border border-slate-300 bg-white px-2 font-semibold text-slate-800 hover:bg-slate-50 hc-card"
+          >
+            <ClipboardPaste className="h-3.5 w-3.5 text-[#183a63]" aria-hidden="true" />
+            <span>Tempel (Ctrl+V)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded border border-slate-300 bg-white px-2 font-semibold text-slate-800 hover:bg-slate-50 hc-card"
+          >
+            <Upload className="h-3.5 w-3.5 text-[#183a63]" aria-hidden="true" />
+            <span>Unggah</span>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) loadImageFile(file, 'upload');
+              e.target.value = '';
+            }}
+            className="hidden"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 hc-muted">
+          <label className="inline-flex cursor-pointer items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={autoOpen}
+              onChange={(e) => setAutoOpen(e.target.checked)}
+              className="accent-[#183a63]"
+            />
+            <span>Auto-geser mini</span>
+          </label>
+          {isLive && (
+            <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-emerald-800">
+              <input
+                type="checkbox"
+                checked={autoSyncCapture}
+                onChange={(e) => setAutoSyncCapture(e.target.checked)}
+                className="accent-emerald-700"
+              />
+              <span>Auto 2.5 dtk</span>
+            </label>
+          )}
+          <div className="flex items-center gap-2">
+            {bhumiOpenedOnce && (
+              <button
+                type="button"
+                onClick={() => openBhumiWindow(windowMode, effectiveLat, effectiveLng, true)}
+                className="font-semibold text-[#183a63] underline"
+              >
+                Muat Ulang Paksa
+              </button>
+            )}
+            <a
+              href="https://bhumi.atrbpn.go.id/peta"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline"
+            >
+              /peta
+            </a>
+            <button
+              type="button"
+              onClick={() => void handleCopyLink()}
+              className="underline"
+            >
+              Salin Link
+            </button>
+            {miniOpen && (
+              <button
+                type="button"
+                onClick={() => {
+                  miniTabRef.current?.close();
+                  miniTabRef.current = null;
+                  setMiniOpen(false);
+                }}
+                className="text-red-700 underline"
+              >
+                Tutup Mini
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Active Cached Overlay Controls */}
+        {cache && (
+          <div className="space-y-2.5 rounded-md border border-slate-200 bg-slate-50 p-2.5 hc-surface">
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate font-semibold text-slate-800">
+                {cache.anchorKind === 'auto_blue_pin'
+                  ? 'Pin Biru Otomatis'
+                  : cache.anchorKind === 'manual_pin'
+                  ? 'Pin Biru Manual'
+                  : 'Pusat Gambar'}
+                {Number.isFinite(cache.anchorPixelX) && (
+                  <span className="font-mono-num ml-1 text-[11px] font-normal text-slate-600">
+                    ({cache.anchorPixelX},{cache.anchorPixelY})
+                  </span>
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setCache((prev) =>
+                    prev ? { ...prev, showOverlay: !prev.showOverlay } : prev
+                  )
+                }
+                className={`inline-flex min-h-[30px] items-center gap-1 rounded border px-2 text-[11px] font-bold ${
+                  cache.showOverlay
+                    ? 'border-[#183a63] bg-[#183a63] text-white hc-active'
+                    : 'border-slate-300 bg-white text-slate-800 hc-card'
+                }`}
+              >
+                {cache.showOverlay ? (
+                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{cache.showOverlay ? 'ON' : 'OFF'}</span>
+              </button>
             </div>
 
-            {/* Step 1: Window mode & zoom */}
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <div>
-                <div className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-600 hc-muted">
-                  Ukuran Target Bhumi
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setWindowMode('full')}
-                    aria-pressed={windowMode === 'full'}
-                    className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold ${
-                      windowMode === 'full'
-                        ? 'border-[#183a63] bg-[#183a63] text-white hc-active'
-                        : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50 hc-card'
-                    }`}
-                  >
-                    <Monitor className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Full Window</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setWindowMode('mini')}
-                    aria-pressed={windowMode === 'mini'}
-                    className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold ${
-                      windowMode === 'mini'
-                        ? 'border-[#183a63] bg-[#183a63] text-white hc-active'
-                        : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50 hc-card'
-                    }`}
-                  >
-                    <Smartphone className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Mini 443x809</span>
-                  </button>
-                </div>
-              </div>
+            {/* Pin-to-Pin Precision Buttons */}
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={() => void handleRedetectBluePin()}
+                className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded border border-slate-300 bg-white px-1.5 text-[11px] font-semibold text-slate-800 hover:bg-slate-100 hc-card"
+                title="Deteksi otomatis ujung pin biru Bhumi di gambar"
+              >
+                <ScanSearch className="h-3.5 w-3.5 text-[#183a63]" aria-hidden="true" />
+                <span>Cari Pin</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPickerMode('anchor_pin')}
+                className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded border border-[#183a63] bg-white px-1.5 text-[11px] font-bold text-[#183a63] hover:bg-[#183a63]/5 hc-card"
+                title="Klik langsung ujung bawah pin biru di gambar Bhumi"
+              >
+                <Target className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Klik Pin Biru</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAwaitingMapScalePt(false);
+                  onRequestScaleMapClick?.(false);
+                  setPickerMode('scale_landmark');
+                }}
+                className={`inline-flex min-h-[36px] items-center justify-center gap-1 rounded border px-1.5 text-[11px] font-semibold ${
+                  awaitingMapScalePt
+                    ? 'border-violet-600 bg-violet-700 text-white'
+                    : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card'
+                }`}
+                title="Klik titik sudut kedua di gambar lalu di peta satelit untuk skala 1:1"
+              >
+                <Ruler className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{awaitingMapScalePt ? 'Klik Peta...' : 'Skala 2 Titik'}</span>
+              </button>
+            </div>
 
-              <div>
-                <div className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-600 hc-muted">
-                  Cakupan Zoom
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { label: 'Bidang', value: 0.00114 },
-                    { label: 'Blok', value: 0.003 },
-                    { label: 'Kawasan', value: 0.00924 },
-                  ].map((opt) => (
+            {/* Opacity */}
+            <div>
+              <div className="mb-0.5 flex justify-between text-[11px] font-semibold text-slate-700">
+                <span>Transparansi</span>
+                <span className="font-mono-num">{Math.round(cache.opacity * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={cache.opacity}
+                onChange={(e) => {
+                  const val = parseFloat(e.target.value);
+                  setCache((prev) => (prev ? { ...prev, opacity: val } : prev));
+                }}
+                className="w-full accent-[#183a63]"
+              />
+            </div>
+
+            {/* Nudge Right Next to Map (zero scrolling!) */}
+            <div>
+              <div className="mb-1 flex items-center justify-between text-[11px] text-slate-700">
+                <span className="font-semibold">
+                  Geser ({cache.offsetLatM}m U, {cache.offsetLngM}m T)
+                </span>
+                <div className="inline-flex rounded border border-slate-300 bg-white hc-card">
+                  {([1, 5, 20] as const).map((s) => (
                     <button
-                      key={opt.value}
+                      key={s}
                       type="button"
-                      onClick={() => setDeltaLat(opt.value)}
-                      aria-pressed={deltaLat === opt.value}
-                      className={`min-h-[44px] rounded-md border px-2 text-xs font-semibold ${
-                        deltaLat === opt.value
-                          ? 'border-[#183a63] bg-[#183a63] text-white hc-active'
-                          : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50 hc-card'
+                      onClick={() => setNudgeStepM(s)}
+                      className={`px-1.5 py-0.5 text-[10px] font-bold ${
+                        nudgeStepM === s
+                          ? 'bg-[#183a63] text-white hc-active'
+                          : 'text-slate-700'
                       }`}
                     >
-                      {opt.label}
+                      {s}m
                     </button>
                   ))}
                 </div>
               </div>
-            </div>
-
-            {/* Step 2: Open + Live Capture + Paste/Upload */}
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-              <button
-                type="button"
-                onClick={() => openBhumiWindow(windowMode)}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md bg-[#183a63] px-3 text-xs font-bold text-white hover:bg-[#122c4d] hc-active"
-              >
-                <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>1. Buka Bhumi ({windowMode === 'full' ? 'Penuh' : 'Mini'})</span>
-              </button>
-
-              {!isLive ? (
+              <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => void startLiveCapture()}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md bg-emerald-700 px-3 text-xs font-bold text-white hover:bg-emerald-800 hc-active"
+                  aria-label="Geser ke utara"
+                  onClick={() => nudge(nudgeStepM, 0)}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card"
                 >
-                  <Monitor className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>2. Live Tangkap (1x Izin)</span>
+                  <ArrowUp className="h-4 w-4" aria-hidden="true" />
                 </button>
-              ) : (
                 <button
                   type="button"
-                  onClick={() => stopLiveCapture()}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-red-300 bg-red-50 px-3 text-xs font-bold text-red-800 hover:bg-red-100 hc-card"
+                  aria-label="Geser ke selatan"
+                  onClick={() => nudge(-nudgeStepM, 0)}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card"
                 >
-                  <span>Putus Live</span>
+                  <ArrowDown className="h-4 w-4" aria-hidden="true" />
                 </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => void handlePasteClick()}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 hc-card"
-              >
-                <ClipboardPaste className="h-4 w-4 shrink-0 text-[#183a63]" aria-hidden="true" />
-                <span>Tempel (Ctrl+V)</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 hc-card"
-              >
-                <Upload className="h-4 w-4 shrink-0 text-[#183a63]" aria-hidden="true" />
-                <span>Unggah Gambar</span>
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) loadImageFile(file, 'upload');
-                  e.target.value = '';
-                }}
-                className="hidden"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-700 hc-muted">
-              <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={autoOpen}
-                  onChange={(e) => setAutoOpen(e.target.checked)}
-                  className="h-4 w-4 accent-[#183a63]"
-                />
-                <span>Auto-geser mini-window saat klik peta</span>
-              </label>
-              {isLive && (
-                <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 font-semibold text-emerald-800">
-                  <input
-                    type="checkbox"
-                    checked={autoSyncCapture}
-                    onChange={(e) => setAutoSyncCapture(e.target.checked)}
-                    className="h-4 w-4 accent-emerald-700"
-                  />
-                  <span>Auto-muat frame (tiap 2.5 dtk)</span>
-                </label>
-              )}
-              <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-                <a
-                  href="https://bhumi.atrbpn.go.id/peta"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline decoration-slate-400 underline-offset-2 hover:text-[#183a63]"
-                >
-                  Bhumi /peta
-                </a>
-                {bhumiOpenedOnce && (
-                  <button
-                    type="button"
-                    onClick={() => openBhumiWindow(windowMode, effectiveLat, effectiveLng, true)}
-                    className="font-semibold text-[#183a63] underline underline-offset-2 hover:text-[#122c4d]"
-                  >
-                    Muat Ulang Paksa
-                  </button>
-                )}
                 <button
                   type="button"
-                  onClick={() => void handleCopyLink()}
-                  className="inline-flex items-center gap-1 underline decoration-slate-400 underline-offset-2 hover:text-[#183a63]"
+                  aria-label="Geser ke barat"
+                  onClick={() => nudge(0, -nudgeStepM)}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card"
                 >
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Salin Link</span>
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
-                {miniOpen && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      miniTabRef.current?.close();
-                      miniTabRef.current = null;
-                      setMiniOpen(false);
-                    }}
-                    className="text-red-700 underline underline-offset-2"
-                  >
-                    Tutup Mini-Window
-                  </button>
-                )}
+                <button
+                  type="button"
+                  aria-label="Geser ke timur"
+                  onClick={() => nudge(0, nudgeStepM)}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card"
+                >
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={recenterCacheToPinpoint}
+                  className="ml-auto min-h-[36px] rounded border border-emerald-300 bg-emerald-50 px-2 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100 hc-card"
+                >
+                  Kunci Pin
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onFitBounds(computeBhumiOverlayBounds(cache))}
+                  className="min-h-[36px] rounded border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-800 hc-card"
+                >
+                  Fokus
+                </button>
               </div>
             </div>
 
-            {/* Active Cache Controls */}
-            {cache && (
-              <div className="space-y-3 rounded-md border border-slate-200 bg-slate-50 p-3.5 hc-surface">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs font-semibold text-slate-800">
-                    Cache aktif: {cache.capturedAt}{' '}
-                    {croppedDims && (
-                      <span className="font-mono-num text-slate-600 hc-muted">
-                        ({croppedDims.sw}x{croppedDims.sh} px terpotong dari {cache.imageWidth}x
-                        {cache.imageHeight} px)
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCache((prev) =>
-                          prev ? { ...prev, showOverlay: !prev.showOverlay } : prev
-                        )
-                      }
-                      className={`inline-flex min-h-[36px] items-center gap-1 rounded border px-2.5 text-xs font-semibold ${
-                        cache.showOverlay
-                          ? 'border-[#183a63] bg-[#183a63] text-white hc-active'
-                          : 'border-slate-300 bg-white text-slate-800 hc-card'
-                      }`}
-                    >
-                      {cache.showOverlay ? (
-                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                      ) : (
-                        <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                      )}
-                      <span>{cache.showOverlay ? 'Tampil' : 'Sembunyi'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={recenterCacheToMap}
-                      className="inline-flex min-h-[36px] items-center gap-1 rounded border border-emerald-300 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 hc-card"
-                      title="Kunci ulang titik tengah overlay tepat ke Pinpoint aktif"
-                    >
-                      <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Kunci ke Pinpoint</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onFitBounds(computeBhumiOverlayBounds(cache))}
-                      className="inline-flex min-h-[36px] items-center gap-1 rounded border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 hc-card"
-                    >
-                      <span>Fokus</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowCalibration((v) => !v)}
-                      aria-expanded={showCalibration}
-                      className={`inline-flex min-h-[36px] items-center gap-1 rounded border px-2.5 text-xs font-semibold ${
-                        showCalibration
-                          ? 'border-[#183a63] bg-slate-200 text-[#183a63] hc-active'
-                          : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card'
-                      }`}
-                    >
-                      <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Kalibrasi Full-Window</span>
-                    </button>
-                  </div>
-                </div>
+            {/* Scale + Collapsible Crop */}
+            <div>
+              <div className="mb-0.5 flex items-center justify-between text-[11px] text-slate-700">
+                <span className="font-semibold">
+                  Skala ({cache.scalePct}%)
+                  {cache.customMpp ? ` · ${cache.customMpp.toFixed(3)} m/px` : ''}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowCalibration((v) => !v)}
+                  className="inline-flex items-center gap-1 font-semibold text-[#183a63] underline"
+                >
+                  <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
+                  <span>{showCalibration ? 'Tutup Potong' : 'Potong Bar'}</span>
+                </button>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="range"
+                  min={50}
+                  max={200}
+                  step={1}
+                  value={cache.scalePct}
+                  onChange={(e) => {
+                    const v = parseInt(e.target.value, 10) || 100;
+                    setCache((prev) => (prev ? { ...prev, scalePct: v } : prev));
+                  }}
+                  className="flex-1 accent-[#183a63]"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCache((prev) =>
+                      prev ? { ...prev, scalePct: 100, customMpp: undefined } : prev
+                    )
+                  }
+                  className="min-h-[28px] rounded border border-slate-300 bg-white px-2 text-[11px] font-semibold hc-card"
+                >
+                  Reset
+                </button>
+              </div>
+            </div>
 
-                {/* Quick Opacity */}
-                <div>
-                  <div className="mb-1 flex justify-between text-xs font-semibold text-slate-700">
-                    <span>Transparansi Overlay</span>
-                    <span className="font-mono-num">{Math.round(cache.opacity * 100)}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={cache.opacity}
-                    onChange={(e) => {
-                      const val = parseFloat(e.target.value);
-                      setCache((prev) => (prev ? { ...prev, opacity: val } : prev));
-                    }}
-                    className="w-full accent-[#183a63]"
-                  />
-                </div>
-
-                {/* Precision Full-Window Calibration */}
-                {showCalibration && (
-                  <div className="space-y-3 border-t border-slate-200 pt-3">
-                    <p className="text-[11px] text-slate-600 hc-muted">
-                      Potong bar atas/bawah browser hingga tersisa bidang peta saja. Titik tengah hasil potongan otomatis terkunci di koordinat{' '}
-                      <strong className="font-mono-num text-slate-900">
-                        {boundsCenterLat.toFixed(6)}, {boundsCenterLng.toFixed(6)}
-                      </strong>
-                      {cache.anchorSource === 'pinpoint' ? ' (Pinpoint).' : ' (fallback, belum dikunci ke Pinpoint).'}
-                    </p>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                      {(
-                        [
-                          { key: 'cropTopPx', label: 'Potong Atas (px)', max: 320 },
-                          { key: 'cropBottomPx', label: 'Potong Bawah (px)', max: 240 },
-                          { key: 'cropLeftPx', label: 'Potong Kiri (px)', max: 500 },
-                          { key: 'cropRightPx', label: 'Potong Kanan (px)', max: 500 },
-                        ] as const
-                      ).map((c) => (
-                        <div key={c.key}>
-                          <div className="mb-1 flex justify-between text-xs text-slate-700">
-                            <span>{c.label}</span>
-                            <span className="font-mono-num font-semibold">{cache[c.key]}</span>
-                          </div>
-                          <input
-                            type="range"
-                            min={0}
-                            max={c.max}
-                            step={2}
-                            value={cache[c.key]}
-                            onChange={(e) => {
-                              const v = parseInt(e.target.value, 10) || 0;
-                              setCache((prev) => (prev ? { ...prev, [c.key]: v } : prev));
-                            }}
-                            className="w-full accent-[#183a63]"
-                          />
-                        </div>
-                      ))}
+            {showCalibration && (
+              <div className="grid grid-cols-2 gap-2 border-t border-slate-200 pt-2">
+                {(
+                  [
+                    { key: 'cropTopPx', label: 'Atas', max: 320 },
+                    { key: 'cropBottomPx', label: 'Bawah', max: 240 },
+                    { key: 'cropLeftPx', label: 'Kiri', max: 500 },
+                    { key: 'cropRightPx', label: 'Kanan', max: 500 },
+                  ] as const
+                ).map((c) => (
+                  <div key={c.key}>
+                    <div className="flex justify-between text-[10px] text-slate-700">
+                      <span>{c.label}</span>
+                      <span className="font-mono-num font-bold">{cache[c.key]}px</span>
                     </div>
-
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                      <div>
-                        <div className="mb-1 flex justify-between text-xs text-slate-700">
-                          <span>Skala Overlay (%)</span>
-                          <span className="font-mono-num font-semibold">{cache.scalePct}%</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="range"
-                            min={50}
-                            max={200}
-                            step={1}
-                            value={cache.scalePct}
-                            onChange={(e) => {
-                              const v = parseInt(e.target.value, 10) || 100;
-                              setCache((prev) => (prev ? { ...prev, scalePct: v } : prev));
-                            }}
-                            className="flex-1 accent-[#183a63]"
-                          />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setCache((prev) => (prev ? { ...prev, scalePct: 100 } : prev))
-                            }
-                            className="min-h-[36px] rounded border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-800 hc-card"
-                          >
-                            100%
-                          </button>
-                        </div>
-                      </div>
-
-                      <div>
-                        <div className="mb-1 flex items-center justify-between text-xs text-slate-700">
-                          <span>
-                            Geser Posisi ({cache.offsetLatM}m U, {cache.offsetLngM}m T)
-                          </span>
-                          <div className="inline-flex rounded border border-slate-300 bg-white hc-card">
-                            {([1, 5, 20] as const).map((s) => (
-                              <button
-                                key={s}
-                                type="button"
-                                onClick={() => setNudgeStepM(s)}
-                                className={`px-2 py-0.5 text-xs font-semibold ${
-                                  nudgeStepM === s
-                                    ? 'bg-[#183a63] text-white hc-active'
-                                    : 'text-slate-700'
-                                }`}
-                              >
-                                {s}m
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <button
-                            type="button"
-                            aria-label="Geser ke utara"
-                            onClick={() => nudge(nudgeStepM, 0)}
-                            className="inline-flex h-9 w-9 items-center justify-center rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card"
-                          >
-                            <ArrowUp className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Geser ke selatan"
-                            onClick={() => nudge(-nudgeStepM, 0)}
-                            className="inline-flex h-9 w-9 items-center justify-center rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card"
-                          >
-                            <ArrowDown className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Geser ke barat"
-                            onClick={() => nudge(0, -nudgeStepM)}
-                            className="inline-flex h-9 w-9 items-center justify-center rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card"
-                          >
-                            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Geser ke timur"
-                            onClick={() => nudge(0, nudgeStepM)}
-                            className="inline-flex h-9 w-9 items-center justify-center rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card"
-                          >
-                            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={recenterCacheToMap}
-                            className="min-h-[36px] rounded border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 hc-card"
-                          >
-                            Pusatkan ke Titik
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2">
-                      <a
-                        href={activeUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="max-w-full truncate font-mono text-[11px] text-[#183a63] underline"
-                      >
-                        {activeUrl}
-                      </a>
-                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={c.max}
+                      step={2}
+                      value={cache[c.key]}
+                      onChange={(e) => {
+                        const v = parseInt(e.target.value, 10) || 0;
+                        setCache((prev) => (prev ? { ...prev, [c.key]: v } : prev));
+                      }}
+                      className="w-full accent-[#183a63]"
+                    />
                   </div>
+                ))}
+                {croppedDims && (
+                  <p className="col-span-2 text-[10px] text-slate-600 hc-muted">
+                    Area peta: {croppedDims.sw}x{croppedDims.sh} px dari {cache.imageWidth}x
+                    {cache.imageHeight} px.
+                  </p>
                 )}
-
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={handleDownloadPng}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100 hc-card"
-                  >
-                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Unduh PNG</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleDeleteCache}
-                    className={`inline-flex min-h-[36px] items-center gap-1.5 rounded border px-3 text-xs font-semibold ${
-                      deleteArmed
-                        ? 'border-red-600 bg-red-600 text-white'
-                        : 'border-red-200 bg-white text-red-700 hover:bg-red-50 hc-card'
-                    }`}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{deleteArmed ? 'Klik Lagi Hapus Cache' : 'Hapus Cache'}</span>
-                  </button>
-                </div>
               </div>
             )}
 
-            <p className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 hc-alert">
-              {status}
-            </p>
+            <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-2">
+              <button
+                type="button"
+                onClick={handleDownloadPng}
+                className="inline-flex min-h-[34px] items-center gap-1 rounded border border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-slate-800 hc-card"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Unduh PNG</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteCache}
+                className={`inline-flex min-h-[34px] items-center gap-1 rounded border px-2.5 text-[11px] font-semibold ${
+                  deleteArmed
+                    ? 'border-red-600 bg-red-600 text-white'
+                    : 'border-red-200 bg-white text-red-700 hc-card'
+                }`}
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{deleteArmed ? 'Klik Lagi Hapus' : 'Hapus Cache'}</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-1">
+          <p className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] leading-snug text-slate-700 hc-alert">
+            {status}
+          </p>
+          <a
+            href={activeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block truncate font-mono text-[10px] text-slate-500 underline"
+          >
+            {activeUrl}
+          </a>
+        </div>
+
+        {/* Interactive Click-on-Image Modal (Pin Biru Tip OR 2nd Scale Landmark) */}
+        {pickerMode && cache?.rawImage && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={
+              pickerMode === 'anchor_pin'
+                ? 'Klik Ujung Pin Biru Bhumi'
+                : 'Klik Titik Sudut Kedua untuk Skala'
+            }
+            className="fixed inset-0 z-50 flex flex-col bg-slate-950/85 p-3 sm:p-6"
+          >
+            <div className="mb-3 flex items-center justify-between gap-3 rounded-md bg-white px-4 py-2.5 text-slate-900">
+              <div className="min-w-0">
+                <div className="text-sm font-bold">
+                  {pickerMode === 'anchor_pin'
+                    ? 'Klik Ujung Bawah Pin Biru Bhumi'
+                    : 'Skala 2 Titik: Klik Sudut Bangunan / Jalan di Gambar Bhumi'}
+                </div>
+                <p className="text-xs text-slate-600">
+                  {pickerMode === 'anchor_pin'
+                    ? `Titik yang Anda klik akan dikunci tepat ke Pinpoint (${effectiveLat.toFixed(
+                        6
+                      )}, ${effectiveLng.toFixed(6)}).`
+                    : 'Pilih sudut yang jelas & agak jauh dari pin biru, lalu cocokkan dengan peta satelit.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPickerMode(null)}
+                aria-label="Tutup"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="workspace-scroll flex flex-1 items-center justify-center overflow-auto rounded-md border border-slate-700 bg-slate-900 p-2">
+              <img
+                src={cache.rawImage}
+                alt="Screenshot Bhumi untuk penentuan titik acuan"
+                onClick={handlePickerImageClick}
+                className="max-h-full max-w-full cursor-crosshair select-none rounded shadow-2xl"
+              />
+            </div>
           </div>
         )}
       </div>

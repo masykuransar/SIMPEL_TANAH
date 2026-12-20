@@ -8,6 +8,12 @@ export interface BhumiOverlayCache {
   centerLat: number;
   centerLng: number;
   anchorSource?: 'pinpoint' | 'fallback';
+  /** Raw uncropped pixel coordinates of Bhumi's blue pin tip (mapped exactly to centerLat/centerLng) */
+  anchorPixelX?: number;
+  anchorPixelY?: number;
+  anchorKind?: 'auto_blue_pin' | 'manual_pin' | 'center';
+  /** Optional ground meters-per-pixel from 2-point calibration (in real ground meters, NOT Mercator units) */
+  customMpp?: number;
   deltaLat: number;
   refWidth: number;
   refHeight: number;
@@ -31,6 +37,7 @@ export interface BhumiRenderState {
   centerLat: number;
   centerLng: number;
   anchorSource: 'pinpoint' | 'fallback';
+  anchorKind: 'auto_blue_pin' | 'manual_pin' | 'center';
   opacity: number;
   visible: boolean;
   isLive: boolean;
@@ -45,21 +52,36 @@ const STORE_NAME = 'bhumi_overlay';
 const CACHE_KEY = 'active';
 const EARTH_RADIUS_M = 6378137;
 
-function latToMercY(latDeg: number): number {
+export function latToMercY(latDeg: number): number {
   const rad = (Math.max(-85.05112878, Math.min(85.05112878, latDeg)) * Math.PI) / 180;
   return EARTH_RADIUS_M * Math.log(Math.tan(Math.PI / 4 + rad / 2));
 }
 
-function mercYToLat(y: number): number {
+export function mercYToLat(y: number): number {
   return ((2 * Math.atan(Math.exp(y / EARTH_RADIUS_M)) - Math.PI / 2) * 180) / Math.PI;
 }
 
-function lngToMercX(lngDeg: number): number {
+export function lngToMercX(lngDeg: number): number {
   return (lngDeg * Math.PI * EARTH_RADIUS_M) / 180;
 }
 
-function mercXToLng(x: number): number {
+export function mercXToLng(x: number): number {
   return (x * 180) / (Math.PI * EARTH_RADIUS_M);
+}
+
+export function parseBhumiCoordText(text: string): { lat: number; lng: number } | null {
+  const matches = text.match(/-?\d{1,3}\.\d+/g);
+  if (!matches || matches.length < 2) return null;
+  const a = parseFloat(matches[0]);
+  const b = parseFloat(matches[1]);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+  if (Math.abs(a) <= 90 && Math.abs(b) <= 180) {
+    return { lat: a, lng: b };
+  }
+  if (Math.abs(b) <= 90 && Math.abs(a) <= 180) {
+    return { lat: b, lng: a };
+  }
+  return null;
 }
 
 export function getSuggestedWindowSize(mode: BhumiAspectMode): { width: number; height: number } {
@@ -125,13 +147,13 @@ export function getCroppedDimensions(
 
 /**
  * Computes Web Mercator bounds for a captured/cropped Bhumi image of ANY aspect ratio.
- * Keeps requested vertical span fixed when the actual window is wider than the requested bbox
- * (e.g. full widescreen capture of a 443x809 or 16:9 Bhumi link), eliminating horizontal squash.
+ * If anchorPixelX/Y (in RAW uncropped pixels) is set, that EXACT pixel (e.g. Bhumi's blue pin tip)
+ * lands strictly on (centerLat, centerLng) even with browser bars or bottom popups present.
  */
 export function computeBhumiOverlayBounds(
   cache: BhumiOverlayCache
 ): [[number, number], [number, number]] {
-  const { sw, sh } = getCroppedDimensions(cache);
+  const { sx, sy, sw, sh } = getCroppedDimensions(cache);
   const imgAspect = sw / Math.max(1, sh);
   const refW = Math.max(1, cache.refWidth || 443);
   const refH = Math.max(1, cache.refHeight || 809);
@@ -139,44 +161,181 @@ export function computeBhumiOverlayBounds(
 
   const baseNorthY = latToMercY(cache.centerLat + cache.deltaLat);
   const baseSouthY = latToMercY(cache.centerLat - cache.deltaLat);
-  const centerMercY = (baseNorthY + baseSouthY) / 2;
+  const cosLat = Math.cos((cache.centerLat * Math.PI) / 180) || 1;
+  const centerMercY = latToMercY(cache.centerLat);
   const centerMercX = lngToMercX(cache.centerLng);
 
   const reqHalfMercY = Math.abs(baseNorthY - baseSouthY) / 2;
   const reqHalfMercX = reqHalfMercY * reqAspect;
 
-  let halfMercY = reqHalfMercY;
-  let halfMercX = reqHalfMercX;
-
-  if (cache.aspectMode === 'mini') {
-    halfMercX = reqHalfMercY * (443 / 809);
-  } else if (imgAspect >= reqAspect) {
-    // Wider viewport (e.g. full window): vertical scale locked, horizontal expands
-    halfMercY = reqHalfMercY;
-    halfMercX = halfMercY * imgAspect;
+  let mppMerc: number;
+  if (cache.customMpp && cache.customMpp > 0) {
+    mppMerc = cache.customMpp / Math.max(0.1, cosLat);
   } else {
-    // Taller viewport: horizontal scale locked, vertical expands
-    halfMercX = reqHalfMercX;
-    halfMercY = halfMercX / Math.max(0.1, imgAspect);
+    let halfMercY = reqHalfMercY;
+    let halfMercX = reqHalfMercX;
+    if (cache.aspectMode === 'mini') {
+      halfMercX = reqHalfMercY * (443 / 809);
+    } else if (imgAspect >= reqAspect) {
+      halfMercY = reqHalfMercY;
+      halfMercX = halfMercY * imgAspect;
+    } else {
+      halfMercX = reqHalfMercX;
+      halfMercY = halfMercX / Math.max(0.1, imgAspect);
+    }
+    mppMerc = (halfMercX * 2) / Math.max(1, sw);
   }
 
   const scale = Math.max(0.5, Math.min(2, (cache.scalePct || 100) / 100));
-  halfMercX *= scale;
-  halfMercY *= scale;
+  mppMerc *= scale;
 
-  const cosLat = Math.cos((cache.centerLat * Math.PI) / 180) || 1;
-  const shiftedCenterX = centerMercX + (cache.offsetLngM || 0) / Math.max(0.1, cosLat);
-  const shiftedCenterY = centerMercY + (cache.offsetLatM || 0) / Math.max(0.1, cosLat);
+  const hasAnchorPx =
+    Number.isFinite(cache.anchorPixelX) && Number.isFinite(cache.anchorPixelY);
+  const ax = hasAnchorPx ? (cache.anchorPixelX as number) - sx : sw / 2;
+  const ay = hasAnchorPx ? (cache.anchorPixelY as number) - sy : sh / 2;
 
-  const south = mercYToLat(shiftedCenterY - halfMercY);
-  const north = mercYToLat(shiftedCenterY + halfMercY);
-  const west = mercXToLng(shiftedCenterX - halfMercX);
-  const east = mercXToLng(shiftedCenterX + halfMercX);
+  const shiftedAnchorX = centerMercX + (cache.offsetLngM || 0) / Math.max(0.1, cosLat);
+  const shiftedAnchorY = centerMercY + (cache.offsetLatM || 0) / Math.max(0.1, cosLat);
+
+  const westMercX = shiftedAnchorX - ax * mppMerc;
+  const eastMercX = shiftedAnchorX + (sw - ax) * mppMerc;
+  const northMercY = shiftedAnchorY + ay * mppMerc;
+  const southMercY = shiftedAnchorY - (sh - ay) * mppMerc;
 
   return [
-    [south, west],
-    [north, east],
+    [mercYToLat(southMercY), mercXToLng(westMercX)],
+    [mercYToLat(northMercY), mercXToLng(eastMercX)],
   ];
+}
+
+/**
+ * Pure-canvas detector for Bhumi ATR/BPN's dark-blue teardrop pin marker (#004a77..#0e7490)
+ * containing a white hollow inner dot. Returns the bottom TIP pixel in image coordinates.
+ */
+export function detectBhumiBluePinTip(
+  imageData: ImageData
+): { x: number; y: number; confidence: number } | null {
+  const { width, height, data } = imageData;
+  if (width < 40 || height < 40) return null;
+
+  const isPinBlue = (r: number, g: number, b: number): boolean =>
+    b >= 70 && b <= 185 && g >= 40 && g <= 145 && r <= 75 && b - r >= 45 && b >= g;
+
+  const isBrightWhite = (r: number, g: number, b: number): boolean =>
+    r >= 225 && g >= 225 && b >= 225;
+
+  // Build coarse visited mask to find connected blue blobs shaped like the pin
+  const stride = width >= 900 || height >= 900 ? 2 : 1;
+  const gw = Math.ceil(width / stride);
+  const gh = Math.ceil(height / stride);
+  const visited = new Uint8Array(gw * gh);
+
+  let best: { x: number; y: number; confidence: number } | null = null;
+  const stack: number[] = [];
+
+  for (let gy = 0; gy < gh; gy++) {
+    for (let gx = 0; gx < gw; gx++) {
+      const idx = gy * gw + gx;
+      if (visited[idx]) continue;
+      const px = gx * stride;
+      const py = gy * stride;
+      const di = (py * width + px) * 4;
+      if (!isPinBlue(data[di], data[di + 1], data[di + 2])) continue;
+
+      visited[idx] = 1;
+      stack.length = 0;
+      stack.push(idx);
+
+      let minX = px;
+      let maxX = px;
+      let minY = py;
+      let maxY = py;
+      let count = 0;
+
+      while (stack.length > 0) {
+        const cur = stack.pop()!;
+        const cx = cur % gw;
+        const cy = (cur - cx) / gw;
+        const rx = cx * stride;
+        const ry = cy * stride;
+        count++;
+        if (rx < minX) minX = rx;
+        if (rx > maxX) maxX = rx;
+        if (ry < minY) minY = ry;
+        if (ry > maxY) maxY = ry;
+
+        if (count > 8000) break;
+
+        for (let dy = -1; dy <= 1; dy++) {
+          const ny = cy + dy;
+          if (ny < 0 || ny >= gh) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = cx + dx;
+            if (nx < 0 || nx >= gw) continue;
+            const nIdx = ny * gw + nx;
+            if (visited[nIdx]) continue;
+            const nDi = (ny * stride * width + nx * stride) * 4;
+            if (isPinBlue(data[nDi], data[nDi + 1], data[nDi + 2])) {
+              visited[nIdx] = 1;
+              stack.push(nIdx);
+            }
+          }
+        }
+      }
+
+      const bw = maxX - minX + 1;
+      const bh = maxY - minY + 1;
+      if (count < 18 || count > 6000) continue;
+      if (bw < 12 || bw > 110 || bh < 16 || bh > 140) continue;
+      const ratio = bh / bw;
+      if (ratio < 1.0 || ratio > 1.9) continue;
+
+      // Verify bright white center hole inside upper-middle of teardrop
+      let whiteHits = 0;
+      let holeSamples = 0;
+      const hx0 = Math.round(minX + bw * 0.25);
+      const hx1 = Math.round(maxX - bw * 0.25);
+      const hy0 = Math.round(minY + bh * 0.16);
+      const hy1 = Math.round(minY + bh * 0.62);
+      for (let y = hy0; y <= hy1; y += stride) {
+        for (let x = hx0; x <= hx1; x += stride) {
+          holeSamples++;
+          const hDi = (y * width + x) * 4;
+          if (isBrightWhite(data[hDi], data[hDi + 1], data[hDi + 2])) whiteHits++;
+        }
+      }
+      const holeRatio = holeSamples > 0 ? whiteHits / holeSamples : 0;
+      if (holeRatio < 0.08 || holeRatio > 0.72) continue;
+
+      // Compute tip as average x of bottom-most blue rows
+      let sumTipX = 0;
+      let tipCount = 0;
+      for (let y = Math.max(minY, maxY - Math.max(2, stride * 2)); y <= maxY; y++) {
+        for (let x = minX; x <= maxX; x++) {
+          const tDi = (y * width + x) * 4;
+          if (isPinBlue(data[tDi], data[tDi + 1], data[tDi + 2])) {
+            sumTipX += x;
+            tipCount++;
+          }
+        }
+      }
+      const tipX = tipCount > 0 ? Math.round(sumTipX / tipCount) : Math.round((minX + maxX) / 2);
+      const tipY = maxY;
+
+      // Prefer pins closer to expected Bhumi aspect ratio (1.35) & center of frame
+      const distCenter =
+        Math.hypot(tipX - width / 2, tipY - height / 2) / Math.hypot(width, height);
+      const confidence = Math.max(
+        0,
+        1 - Math.abs(ratio - 1.35) * 0.7 - distCenter * 0.6 + Math.min(0.25, holeRatio)
+      );
+      if (!best || confidence > best.confidence) {
+        best = { x: tipX, y: tipY, confidence };
+      }
+    }
+  }
+
+  return best && best.confidence >= 0.45 ? best : null;
 }
 
 function openCacheDb(): Promise<IDBDatabase> {
