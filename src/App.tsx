@@ -33,7 +33,6 @@ import { DocumentPreviewPane } from './components/DocumentPreviewPane';
 import { CalculatorTab } from './components/CalculatorTab';
 import { CatalogTab } from './components/CatalogTab';
 import { SketchMapTab } from './components/SketchMapTab';
-import BhumiJiplakMap from './components/BhumiJiplakMap';
 import { GlossaryModal, WizardModal } from './components/Modals';
 import { MobileBottomNav } from './components/MobileBottomNav';
 
@@ -620,7 +619,7 @@ export default function App() {
           />
         )}
 
-        {/* TOOL: Interactive Map & Parcel Sketch */}
+        {/* TOOL: Interactive Map, Parcel Sketch, Divide & Bhumi Overlay */}
         {activeTab === 'tab-sketch' && (
           <SketchMapTab
             state={state}
@@ -630,23 +629,6 @@ export default function App() {
             onNotify={notify}
           />
         )}
-
-        {/* TOOL: Bhumi ATR/BPN Mini-Window & Mode Jiplak */}
-        {activeTab === 'tab-bhumi' && (() => {
-          const pin = state.sketch.pinpoint;
-          const geoPts = state.sketch.mode === 'geo' ? state.sketch.points : [];
-          const initLat = pin
-            ? pin.lat
-            : geoPts.length > 0
-            ? geoPts.reduce((s, p) => s + p.y, 0) / geoPts.length
-            : undefined;
-          const initLng = pin
-            ? pin.lon
-            : geoPts.length > 0
-            ? geoPts.reduce((s, p) => s + p.x, 0) / geoPts.length
-            : undefined;
-          return <BhumiJiplakMap initialLat={initLat} initialLng={initLng} />;
-        })()}
       </main>
 
       {/* Mobile / Tablet Single 4-Step Bottom Navigation */}

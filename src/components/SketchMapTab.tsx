@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import {
   AlertTriangle,
@@ -34,6 +34,8 @@ import type {
   SketchState,
 } from '../types';
 import { GeorefTracePanel, type GeorefLiveOverlay } from './GeorefTracePanel';
+import { BhumiOverlayPanel, type BhumiOverlayHandle } from './BhumiOverlayPanel';
+import type { BhumiRenderState } from '../logic/bhumiOverlayCache';
 import type { ProjectedGeorefPoint } from '../logic/georefTrace';
 import {
   BITUNG_KEC_CENTERS,
@@ -158,6 +160,12 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
   const [georefExpandSeq, setGeorefExpandSeq] = useState<number>(0);
   const georefSectionRef = useRef<HTMLDivElement>(null);
 
+  // Bhumi ATR/BPN cached overlay state (persisted in IndexedDB inside child)
+  const bhumiRef = useRef<BhumiOverlayHandle | null>(null);
+  const bhumiLayerRef = useRef<L.LayerGroup | null>(null);
+  const [bhumiRender, setBhumiRender] = useState<BhumiRenderState | null>(null);
+  const [isDraggingBhumi, setIsDraggingBhumi] = useState(false);
+
   // SVG Offline canvas drag state
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -242,6 +250,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
       attribution: bm.attr,
     }).addTo(map);
 
+    const bhumiGroup = L.layerGroup().addTo(map);
     const vg = L.layerGroup().addTo(map);
     const gg = L.layerGroup().addTo(map);
 
@@ -266,6 +275,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
           ...prev,
           pinpoint: { lat, lon: lng },
         }));
+        bhumiRef.current?.notifyCenterChanged(lat, lng);
       } else if (tool === 'manual_cut') {
         setManualCutPts((prev) => [...prev, { x: lng, y: lat }]);
       } else {
@@ -280,6 +290,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
 
     mapRef.current = map;
     tileLayerRef.current = tl;
+    bhumiLayerRef.current = bhumiGroup;
     vectorLayerRef.current = vg;
     georefLayerRef.current = gg;
 
@@ -299,6 +310,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
       map.remove();
       mapRef.current = null;
       tileLayerRef.current = null;
+      bhumiLayerRef.current = null;
       vectorLayerRef.current = null;
       georefLayerRef.current = null;
     };
@@ -319,6 +331,37 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
       attribution: bm.attr,
     }).addTo(mapRef.current);
   }, [sketch.basemap, sketch.mode]);
+
+  // Redraw Bhumi ATR/BPN Cached Overlay BELOW parcel vectors (non-interactive click-through)
+  useEffect(() => {
+    if (sketch.mode !== 'geo' || !mapRef.current || !bhumiLayerRef.current) return;
+    const bg = bhumiLayerRef.current;
+    bg.clearLayers();
+    if (!bhumiRender || !bhumiRender.visible || !bhumiRender.dataUrl) return;
+    L.imageOverlay(bhumiRender.dataUrl, bhumiRender.bounds, {
+      opacity: bhumiRender.opacity,
+      interactive: false,
+    }).addTo(bg);
+  }, [bhumiRender, sketch.mode]);
+
+  const handleFitBhumiBounds = useCallback(
+    (bounds: [[number, number], [number, number]]) => {
+      if (mapRef.current && sketch.mode === 'geo') {
+        mapRef.current.fitBounds(bounds, { padding: [20, 20], animate: true });
+      }
+    },
+    [sketch.mode]
+  );
+
+  const bhumiCenter = useMemo(() => {
+    if (sketch.pinpoint) return { lat: sketch.pinpoint.lat, lng: sketch.pinpoint.lon };
+    if (sketch.mode === 'geo' && stats.centroid) {
+      return { lat: stats.centroid.lat, lng: stats.centroid.lon };
+    }
+    const kecTuple = state.form.kec ? BITUNG_KEC_CENTERS[state.form.kec] : null;
+    if (kecTuple) return { lat: kecTuple[0], lng: kecTuple[1] };
+    return { lat: KANTAH_BITUNG_COORDS.lat, lng: KANTAH_BITUNG_COORDS.lon };
+  }, [sketch.pinpoint, sketch.mode, stats.centroid, state.form.kec]);
 
   // Redraw polygon, reference edge highlight, sub-parcels, manual cut line, vertices, and pinpoint
   useEffect(() => {
@@ -1195,7 +1238,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
               className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#183a63] px-3 text-xs font-semibold text-white hover:bg-[#122c4d] disabled:opacity-50 hc-active"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>{isApplying ? 'Menyimpan Sketsa...' : 'Terapkan ke Formulir & tandabatas16'}</span>
+              <span>{isApplying ? 'Menyimpan Sketsa...' : 'Terapkan ke Formulir & Sketsa'}</span>
             </button>
 
             <button
@@ -1620,8 +1663,78 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
 
               {/* Map Viewport */}
               {sketch.mode === 'geo' ? (
-                <div className="relative h-[440px] w-full bg-slate-200">
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (!isDraggingBhumi) setIsDraggingBhumi(true);
+                  }}
+                  onDragLeave={() => setIsDraggingBhumi(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsDraggingBhumi(false);
+                    const file = e.dataTransfer.files?.[0];
+                    if (file) bhumiRef.current?.loadFile(file, 'drop');
+                  }}
+                  className="relative h-[480px] w-full bg-slate-200"
+                >
                   <div ref={mapContainerRef} className="h-full w-full" />
+                  {isDraggingBhumi && (
+                    <div className="pointer-events-none absolute inset-3 z-[500] flex items-center justify-center rounded-lg border-2 border-dashed border-[#183a63] bg-white/85 px-4 text-center text-sm font-bold text-[#183a63]">
+                      Lepas screenshot Bhumi di sini untuk memuat &amp; menyimpan ke cache peta
+                    </div>
+                  )}
+                  {/* Floating On-Map Bhumi Overlay Toggle & Opacity Pill */}
+                  {bhumiRender && (
+                    <div className="absolute top-3 right-3 left-14 z-[400] flex flex-wrap items-center gap-2 rounded-md border border-slate-300 bg-white/95 px-2.5 py-1.5 text-xs shadow-md backdrop-blur hc-card">
+                      <button
+                        type="button"
+                        onClick={() => bhumiRef.current?.toggleVisible()}
+                        aria-pressed={bhumiRender.visible}
+                        className={`inline-flex min-h-[32px] items-center gap-1 rounded border px-2 font-bold ${
+                          bhumiRender.visible
+                            ? 'border-[#183a63] bg-[#183a63] text-white hc-active'
+                            : 'border-slate-300 bg-white text-slate-800 hc-card'
+                        }`}
+                        title="Tampilkan atau sembunyikan overlay Bhumi di peta"
+                      >
+                        {bhumiRender.visible ? (
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        <span>Bhumi {bhumiRender.visible ? 'ON' : 'OFF'}</span>
+                      </button>
+                      <label className="inline-flex min-w-[120px] flex-1 items-center gap-2 text-[11px] font-semibold text-slate-700 sm:max-w-[180px]">
+                        <span className="font-mono-num w-8 shrink-0 text-right">
+                          {Math.round(bhumiRender.opacity * 100)}%
+                        </span>
+                        <input
+                          type="range"
+                          min={0}
+                          max={1}
+                          step={0.05}
+                          aria-label="Transparansi overlay Bhumi"
+                          value={bhumiRender.opacity}
+                          onChange={(e) =>
+                            bhumiRef.current?.setOpacity(parseFloat(e.target.value))
+                          }
+                          className="w-full accent-[#183a63]"
+                        />
+                      </label>
+                      {bhumiRender.isLive && (
+                        <button
+                          type="button"
+                          onClick={() => bhumiRef.current?.grabFrameNow()}
+                          className="min-h-[32px] rounded bg-emerald-700 px-2 text-[11px] font-bold text-white hover:bg-emerald-800 hc-active"
+                        >
+                          Ambil Frame
+                        </button>
+                      )}
+                      <span className="hidden font-mono-num text-[11px] text-slate-500 sm:inline hc-muted">
+                        Cache {bhumiRender.capturedAt}
+                      </span>
+                    </div>
+                  )}
                   {clickTool === 'manual_cut' && (
                     <div className="pointer-events-none absolute top-3 left-1/2 z-[400] -translate-x-1/2 rounded-md border border-rose-300 bg-rose-600/95 px-3 py-1.5 text-xs font-semibold text-white shadow">
                       Mode Gambar Garis Bagi Aktif: Klik 2 titik melintasi bidang lalu klik &ldquo;Potong Bidang&rdquo;
@@ -1883,6 +1996,16 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                   : 'Mode Kanvas Offline (meter): Klik kanvas untuk menambah patok, seret lingkaran emas untuk menggeser.'}
               </div>
             </div>
+
+            {/* BHUMI ATR/BPN CACHED OVERLAY & LIVE CAPTURE (Merged from tab-bhumi) */}
+            <BhumiOverlayPanel
+              ref={bhumiRef}
+              centerLat={bhumiCenter.lat}
+              centerLng={bhumiCenter.lng}
+              onRenderChange={setBhumiRender}
+              onFitBounds={handleFitBhumiBounds}
+              onNotify={onNotify}
+            />
 
             {/* GEOREFERENSI & JIPLAK BIDANG DARI GAMBAR / KAMERA */}
             <div ref={georefSectionRef}>

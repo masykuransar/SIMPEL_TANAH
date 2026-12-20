@@ -8,7 +8,6 @@ import {
   Contrast,
   Eraser,
   FolderSearch,
-  Globe,
   MapPin,
   Menu,
   RotateCcw,
@@ -67,15 +66,9 @@ const TOOL_ITEMS: Array<{
   },
   {
     id: 'tab-sketch',
-    label: 'Peta & Bagi Bidang',
-    desc: 'Gambar sketsa bidang dan hitung luas.',
+    label: 'Peta, Bagi Bidang & Bhumi',
+    desc: 'Gambar sketsa, bagi bidang, dan overlay Bhumi.',
     icon: MapPin,
-  },
-  {
-    id: 'tab-bhumi',
-    label: 'Bhumi ATR/BPN',
-    desc: 'Referensi peta dan mode jiplak bidang.',
-    icon: Globe,
   },
 ];
 

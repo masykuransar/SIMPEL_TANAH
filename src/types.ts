@@ -1,4 +1,4 @@
-export type MainTabId = 'tab-form' | 'tab-calc' | 'tab-catalog' | 'tab-sketch' | 'tab-bhumi';
+export type MainTabId = 'tab-form' | 'tab-calc' | 'tab-catalog' | 'tab-sketch';
 export type FlowStep = 1 | 2 | 3 | 4;
 export type PreviewSubTabId = 'sub-permohonan' | 'sub-ceklis' | 'sub-pendamping';
 export type PaperSize = 'f4' | 'a4';
