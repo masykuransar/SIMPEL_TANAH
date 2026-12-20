@@ -1,0 +1,2606 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import L from 'leaflet';
+import {
+  AlertTriangle,
+  Camera,
+  CheckCircle2,
+  Compass,
+  Copy,
+  Crosshair,
+  Download,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileUp,
+  Layers,
+  MapPin,
+  RotateCcw,
+  Scissors,
+  Sparkles,
+  Trash2,
+  Undo2,
+} from 'lucide-react';
+import type {
+  AppState,
+  BasemapKey,
+  CoordinateCrs,
+  DividedSubParcel,
+  GeorefMetadata,
+  SketchLabelOffset,
+  SketchLabelScale,
+  SketchMode,
+  SketchOptions,
+  SketchPoint,
+  SketchState,
+} from '../types';
+import { GeorefTracePanel, type GeorefLiveOverlay } from './GeorefTracePanel';
+import type { ProjectedGeorefPoint } from '../logic/georefTrace';
+import {
+  BITUNG_KEC_CENTERS,
+  isPointInLembeh,
+  KANTAH_BITUNG_COORDS,
+} from '../data/bitungWilayah';
+import { getServiceById, MAP_SERVICE_PROFILES } from '../data/services';
+import {
+  buildCoordTableTsv,
+  buildGeoJson,
+  computeEdgeOutwardOffsetPx,
+  computeSketchStats,
+  formatAreaCompact,
+  formatLengthCompact,
+  generateBasemapSnapshotPng,
+  getEdgeBoundaryText,
+  getEdgeCardinalDirection,
+  getSketchOpts,
+  haversineM,
+  mapSketchToViewport,
+  parseCoordinateTextBlock,
+  parseLatLonLine,
+  parseUploadedCoordText,
+} from '../logic/geometry';
+import {
+  buildSubParcelsGeoJson,
+  divideParcelByManualLine,
+  divideParcelByTargetAreas,
+  divideParcelEqualParts,
+  type DivideOrientation,
+  type DivideStartSide,
+} from '../logic/parcelDivide';
+import { copyTextReliable, triggerDownload } from '../logic/exporters';
+import { parseLuasToM2 } from '../logic/serviceResolver';
+
+interface SketchMapTabProps {
+  state: AppState;
+  onUpdateSketch: (updater: (prev: SketchState) => SketchState) => void;
+  onApplyToFormAndPreview: (payload: {
+    areaM2: number;
+    boundaries: Partial<{ batasU: string; batasT: string; batasS: string; batasB: string }>;
+    rasterDataUrl: string;
+  }) => void;
+  onSyncFormArea?: (areaM2: number) => void;
+  onNotify: (msg: string, type?: 'info' | 'success' | 'warning' | 'danger') => void;
+}
+
+type MapClickTool = 'vertex' | 'pinpoint' | 'manual_cut' | 'georef_anchor';
+type DivideTabMode = 'equal' | 'by_area' | 'manual';
+
+const BASEMAP_TILES: Record<BasemapKey, { url: string; label: string; maxZoom: number; attr: string }> = {
+  google_hybrid: {
+    url: 'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
+    label: 'Google Hybrid',
+    maxZoom: 20,
+    attr: 'Google Maps Hybrid',
+  },
+  google_streets: {
+    url: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+    label: 'Google Jalan',
+    maxZoom: 20,
+    attr: 'Google Maps',
+  },
+  esri_sat: {
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    label: 'Esri Satelit',
+    maxZoom: 19,
+    attr: 'Esri World Imagery',
+  },
+  osm: {
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    label: 'OpenStreetMap',
+    maxZoom: 19,
+    attr: 'OpenStreetMap',
+  },
+};
+
+export const SketchMapTab: React.FC<SketchMapTabProps> = ({
+  state,
+  onUpdateSketch,
+  onApplyToFormAndPreview,
+  onSyncFormArea,
+  onNotify,
+}) => {
+  const sketch = state.sketch;
+  const subParcels = sketch.subParcels || [];
+  const srv = getServiceById(state.activeServiceId);
+  const mapProfile = MAP_SERVICE_PROFILES[srv.id];
+  const opts = getSketchOpts(sketch);
+
+  const [coordInput, setCoordInput] = useState('');
+  const [coordCrs, setCoordCrs] = useState<CoordinateCrs>('auto');
+  const [pinInput, setPinInput] = useState('');
+  const [clickTool, setClickTool] = useState<MapClickTool>(
+    mapProfile?.focusPin ? 'pinpoint' : 'vertex'
+  );
+  const [isApplying, setIsApplying] = useState(false);
+
+  // ArcGIS Pro-style Divide Panel state
+  const [divideMode, setDivideMode] = useState<DivideTabMode>('equal');
+  const [refEdgeIdx, setRefEdgeIdx] = useState<number>(0);
+  const [divideOrientation, setDivideOrientation] = useState<DivideOrientation>('perpendicular');
+  const [divideStartSide, setDivideStartSide] = useState<DivideStartSide>('from_ref');
+  const [equalPartsCount, setEqualPartsCount] = useState<number>(2);
+  const [targetAreasText, setTargetAreasText] = useState<string>('150, 150');
+  const [includeRemainder, setIncludeRemainder] = useState<boolean>(true);
+  const [manualCutPts, setManualCutPts] = useState<SketchPoint[]>([]);
+
+  // Service-specific helper inputs
+  const [mergeExtraLuas, setMergeExtraLuas] = useState(200);
+
+  // Georef & Image/Camera Trace live preview state (image stays in child memory only)
+  const [georefOverlay, setGeorefOverlay] = useState<GeorefLiveOverlay | null>(null);
+  const [georefExternalAnchor, setGeorefExternalAnchor] = useState<{
+    lat: number;
+    lon: number;
+    seq: number;
+  } | null>(null);
+  const [georefApplySeq, setGeorefApplySeq] = useState<number>(0);
+  const [georefHidePreviewSeq, setGeorefHidePreviewSeq] = useState<number>(0);
+  const [georefShowPreviewSeq, setGeorefShowPreviewSeq] = useState<number>(0);
+  const [georefExpandSeq, setGeorefExpandSeq] = useState<number>(0);
+  const georefSectionRef = useRef<HTMLDivElement>(null);
+
+  // SVG Offline canvas drag state
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const uploadRef = useRef<HTMLInputElement>(null);
+
+  // Leaflet refs
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const vectorLayerRef = useRef<L.LayerGroup | null>(null);
+  const georefLayerRef = useRef<L.LayerGroup | null>(null);
+  const clickToolRef = useRef<MapClickTool>(clickTool);
+  clickToolRef.current = clickTool;
+
+  const stats = useMemo(() => computeSketchStats(sketch), [sketch]);
+  const formLuasM2 = parseLuasToM2(state.form.luas);
+
+  // Clamp refEdgeIdx when vertex count shrinks
+  const safeRefEdgeIdx =
+    sketch.points.length >= 2 ? Math.min(refEdgeIdx, sketch.points.length - 1) : 0;
+
+  // Lembeh check
+  const inLembeh = useMemo(() => {
+    if (sketch.mode === 'geo' && stats.centroid) {
+      return isPointInLembeh(stats.centroid.lat, stats.centroid.lon);
+    }
+    if (sketch.pinpoint) {
+      return isPointInLembeh(sketch.pinpoint.lat, sketch.pinpoint.lon);
+    }
+    return /lembeh/i.test(state.form.kec || '');
+  }, [sketch.mode, sketch.pinpoint, stats.centroid, state.form.kec]);
+
+  // 10m pinpoint radius check
+  const pinValidation = useMemo(() => {
+    if (!sketch.pinpoint) return null;
+    if (sketch.mode !== 'geo' || !stats.centroid) {
+      return {
+        distM: null,
+        ok: true,
+        text: `Titik Pinpoint tersimpan (${sketch.pinpoint.lat.toFixed(6)}, ${sketch.pinpoint.lon.toFixed(
+          6
+        )}). Tambahkan poligon bidang untuk menghitung jarak deviasi.`,
+      };
+    }
+    const d = haversineM(
+      sketch.pinpoint.lat,
+      sketch.pinpoint.lon,
+      stats.centroid.lat,
+      stats.centroid.lon
+    );
+    return {
+      distM: d,
+      ok: d <= 10,
+      text:
+        d <= 10
+          ? `Sesuai standar radius ≤ 10 meter (jarak pinpoint ke pusat bidang: ${d.toFixed(1)} m).`
+          : `PERHATIAN: Jarak pinpoint ke pusat bidang ${d.toFixed(1)} m (> 10 m). Geser titik agar akurasi validasi ploting terpenuhi.`,
+    };
+  }, [sketch.pinpoint, sketch.mode, stats.centroid]);
+
+  // Initialize Leaflet map cleanly when mode === 'geo'
+  useEffect(() => {
+    if (sketch.mode !== 'geo' || !mapContainerRef.current) return;
+
+    const kecTuple = state.form.kec ? BITUNG_KEC_CENTERS[state.form.kec] : null;
+    const initLat = kecTuple ? kecTuple[0] : KANTAH_BITUNG_COORDS.lat;
+    const initLon = kecTuple ? kecTuple[1] : KANTAH_BITUNG_COORDS.lon;
+
+    const map = L.map(mapContainerRef.current, {
+      center: [initLat, initLon],
+      zoom: 16,
+      minZoom: 2,
+      maxZoom: 21,
+      zoomControl: true,
+    });
+
+    const bm = BASEMAP_TILES[sketch.basemap] || BASEMAP_TILES.google_hybrid;
+    const tl = L.tileLayer(bm.url, {
+      minZoom: 2,
+      maxNativeZoom: bm.maxZoom,
+      maxZoom: 21,
+      attribution: bm.attr,
+    }).addTo(map);
+
+    const vg = L.layerGroup().addTo(map);
+    const gg = L.layerGroup().addTo(map);
+
+    map.on('click', (e: L.LeafletMouseEvent) => {
+      const { lat, lng } = e.latlng;
+      const tool = clickToolRef.current;
+      if (tool === 'georef_anchor') {
+        setGeorefExternalAnchor((prev) => ({
+          lat,
+          lon: lng,
+          seq: (prev?.seq || 0) + 1,
+        }));
+        setClickTool('vertex');
+        onNotify(
+          `Titik pusat georeferensi diletakkan (${lat.toFixed(6)}, ${lng.toFixed(
+            6
+          )}). Seret pin ungu atau atur rotasi untuk presisi.`,
+          'success'
+        );
+      } else if (tool === 'pinpoint') {
+        onUpdateSketch((prev) => ({
+          ...prev,
+          pinpoint: { lat, lon: lng },
+        }));
+      } else if (tool === 'manual_cut') {
+        setManualCutPts((prev) => [...prev, { x: lng, y: lat }]);
+      } else {
+        onUpdateSketch((prev) => ({
+          ...prev,
+          points: [...prev.points, { x: lng, y: lat }],
+          subParcels: [],
+          rasterDataUrl: '',
+        }));
+      }
+    });
+
+    mapRef.current = map;
+    tileLayerRef.current = tl;
+    vectorLayerRef.current = vg;
+    georefLayerRef.current = gg;
+
+    // Fit to existing points if already loaded (e.g. via Dummy)
+    if (sketch.points.length >= 2) {
+      const bounds = L.latLngBounds(sketch.points.map((p) => [p.y, p.x] as [number, number]));
+      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 19 });
+    }
+
+    const ro = new ResizeObserver(() => {
+      map.invalidateSize();
+    });
+    ro.observe(mapContainerRef.current);
+
+    return () => {
+      ro.disconnect();
+      map.remove();
+      mapRef.current = null;
+      tileLayerRef.current = null;
+      vectorLayerRef.current = null;
+      georefLayerRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sketch.mode]);
+
+  // Update Basemap TileLayer when sketch.basemap changes
+  useEffect(() => {
+    if (sketch.mode !== 'geo' || !mapRef.current) return;
+    if (tileLayerRef.current) {
+      mapRef.current.removeLayer(tileLayerRef.current);
+    }
+    const bm = BASEMAP_TILES[sketch.basemap] || BASEMAP_TILES.google_hybrid;
+    tileLayerRef.current = L.tileLayer(bm.url, {
+      minZoom: 2,
+      maxNativeZoom: bm.maxZoom,
+      maxZoom: 21,
+      attribution: bm.attr,
+    }).addTo(mapRef.current);
+  }, [sketch.basemap, sketch.mode]);
+
+  // Redraw polygon, reference edge highlight, sub-parcels, manual cut line, vertices, and pinpoint
+  useEffect(() => {
+    if (sketch.mode !== 'geo' || !mapRef.current || !vectorLayerRef.current) return;
+    const vg = vectorLayerRef.current;
+    vg.clearLayers();
+
+    // Saat preview georeferensi sedang aktif untuk hasil jiplakan, sembunyikan sementara
+    // poligon lama agar tidak membingungkan / muncul dua poligon sekaligus saat digeser.
+    const hideStaleGeorefParent =
+      Boolean(georefOverlay?.active) && sketch.source === 'georef_trace';
+
+    const pts = hideStaleGeorefParent ? [] : sketch.points;
+
+    // 1) Draw divided sub-parcels first (if any)
+    if (subParcels.length >= 2) {
+      subParcels.forEach((sp) => {
+        const latlngs = sp.points.map((p) => [p.y, p.x] as [number, number]);
+        L.polygon(latlngs, {
+          color: '#ffffff',
+          fillColor: sp.color,
+          fillOpacity: 0.35,
+          weight: 2,
+        }).addTo(vg);
+
+        if (sp.points.length >= 3) {
+          const cLat = sp.points.reduce((s, p) => s + p.y, 0) / sp.points.length;
+          const cLon = sp.points.reduce((s, p) => s + p.x, 0) / sp.points.length;
+          L.marker([cLat, cLon], {
+            interactive: false,
+            icon: L.divIcon({
+              className: 'sk-edge-label',
+              html: `<span style="color:${sp.color};font-weight:800;">${sp.label}</span>: ${sp.area.toFixed(
+                1
+              )} m²`,
+              iconSize: undefined,
+            }),
+          }).addTo(vg);
+        }
+      });
+    }
+
+    // 2) Draw parent parcel outline
+    if (pts.length >= 2) {
+      const latlngs = pts.map((p) => [p.y, p.x] as [number, number]);
+      if (pts.length >= 3) {
+        L.polygon(latlngs, {
+          color: stats.selfIntersect ? '#dc2626' : '#f59e0b',
+          fillColor: stats.selfIntersect ? '#ef4444' : '#f59e0b',
+          fillOpacity: subParcels.length >= 2 ? 0.04 : 0.24,
+          weight: 2.5,
+        }).addTo(vg);
+      } else {
+        L.polyline(latlngs, { color: '#f59e0b', weight: 2.5 }).addTo(vg);
+      }
+
+      // Highlight selected Reference Edge (for ArcGIS Pro Divide) in bright cyan
+      if (pts.length >= 3 && (divideMode === 'equal' || divideMode === 'by_area')) {
+        const a = pts[safeRefEdgeIdx];
+        const b = pts[(safeRefEdgeIdx + 1) % pts.length];
+        L.polyline(
+          [
+            [a.y, a.x],
+            [b.y, b.x],
+          ],
+          {
+            color: '#06b6d4',
+            weight: 5,
+            opacity: 0.95,
+            dashArray: '8 5',
+          }
+        ).addTo(vg);
+      }
+
+      // Edge length & boundary labels — offset outward along each edge's outward normal so geometry & patok remain unobstructed
+      const edgeOffsetPx =
+        opts.labelOffset === 'compact' ? 18 : opts.labelOffset === 'far' ? 42 : 28;
+      const edgeFontPx =
+        opts.labelScale === 'sm' ? 8.5 : opts.labelScale === 'lg' ? 11 : 9.5;
+      stats.sides.forEach((len, i) => {
+        const a = pts[i];
+        const b = pts[(i + 1) % pts.length];
+        const midLat = (a.y + b.y) / 2;
+        const midLon = (a.x + b.x) / 2;
+        const dir = pts.length >= 3 ? getEdgeCardinalDirection(sketch, i) : { code: '-', label: '-' };
+        const bTxt = opts.showEdgeBoundaries ? getEdgeBoundaryText(sketch, i) : '';
+        const parts: string[] = [];
+        if (opts.showSideLengths) parts.push(formatLengthCompact(len));
+        if (bTxt) parts.push(`${dir.code}: ${bTxt.slice(0, 18)}`);
+        const isRef = pts.length >= 3 && i === safeRefEdgeIdx && divideMode !== 'manual';
+        if (isRef) parts.unshift('REF');
+        if (parts.length > 0) {
+          const [ox, oy] =
+            pts.length >= 3 ? computeEdgeOutwardOffsetPx(stats.mpts, i, edgeOffsetPx) : [0, -18];
+          const labelInner = isRef
+            ? `<span style="color:#0e7490;font-weight:800;">${parts.join(' · ')}</span>`
+            : parts.join(' · ');
+          L.marker([midLat, midLon], {
+            interactive: false,
+            icon: L.divIcon({
+              className: '',
+              html: `<div class="sk-edge-label" style="position:absolute;left:0;top:0;font-size:${edgeFontPx}px;transform:translate(calc(-50% + ${ox.toFixed(
+                1
+              )}px), calc(-50% + ${oy.toFixed(1)}px));">${labelInner}</div>`,
+              iconSize: [0, 0],
+              iconAnchor: [0, 0],
+            }),
+          }).addTo(vg);
+        }
+      });
+    }
+
+    // 3) Draw Manual Cut Line preview (red dashed line + handles)
+    if (manualCutPts.length >= 1) {
+      if (manualCutPts.length >= 2) {
+        L.polyline(
+          manualCutPts.map((p) => [p.y, p.x] as [number, number]),
+          {
+            color: '#e11d48',
+            weight: 3.5,
+            dashArray: '6 4',
+          }
+        ).addTo(vg);
+      }
+      manualCutPts.forEach((p, idx) => {
+        L.circleMarker([p.y, p.x], {
+          radius: 6,
+          color: '#ffffff',
+          fillColor: '#e11d48',
+          fillOpacity: 1,
+          weight: 2,
+        })
+          .bindTooltip(`Potong ${idx + 1}`, { permanent: false })
+          .addTo(vg);
+      });
+    }
+
+    // 4) Draggable vertex markers (compact dot when vertex labels are hidden)
+    const showVertLbl = opts.showVertexLabels !== false;
+    pts.forEach((p, idx) => {
+      const marker = L.marker([p.y, p.x], {
+        draggable: true,
+        icon: L.divIcon({
+          className: 'sk-vertex-div',
+          html: showVertLbl ? `P${idx + 1}` : '',
+          iconSize: showVertLbl ? [22, 22] : [12, 12],
+          iconAnchor: showVertLbl ? [11, 11] : [6, 6],
+        }),
+      }).addTo(vg);
+
+      marker.on('dragend', () => {
+        const pos = marker.getLatLng();
+        onUpdateSketch((prev) => {
+          const next = [...prev.points];
+          next[idx] = { x: pos.lng, y: pos.lat };
+          return { ...prev, points: next, subParcels: [], rasterDataUrl: '' };
+        });
+      });
+    });
+
+    // 5) Pinpoint marker + 10m radius circle
+    if (sketch.pinpoint) {
+      L.circle([sketch.pinpoint.lat, sketch.pinpoint.lon], {
+        radius: 10,
+        color: '#b91c1c',
+        fillColor: '#ef4444',
+        fillOpacity: 0.14,
+        weight: 1.5,
+        dashArray: '4 4',
+      }).addTo(vg);
+
+      L.marker([sketch.pinpoint.lat, sketch.pinpoint.lon], {
+        draggable: true,
+        icon: L.divIcon({
+          className: 'sk-pin-label',
+          html: 'PIN',
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
+        }),
+      })
+        .addTo(vg)
+        .on('dragend', (ev) => {
+          const pos = (ev.target as L.Marker).getLatLng();
+          onUpdateSketch((prev) => ({
+            ...prev,
+            pinpoint: { lat: pos.lat, lon: pos.lng },
+          }));
+        });
+    }
+  }, [
+    sketch,
+    subParcels,
+    stats,
+    safeRefEdgeIdx,
+    divideMode,
+    manualCutPts,
+    georefOverlay?.active,
+    opts.showEdgeBoundaries,
+    opts.showSideLengths,
+    opts.showVertexLabels,
+    opts.labelScale,
+    opts.labelOffset,
+    onUpdateSketch,
+  ]);
+
+  // Redraw Georef Live Preview Polygon & Draggable Center Anchor Pin on Leaflet
+  useEffect(() => {
+    if (sketch.mode !== 'geo' || !mapRef.current || !georefLayerRef.current) return;
+    const gg = georefLayerRef.current;
+    gg.clearLayers();
+
+    if (!georefOverlay || !georefOverlay.active || georefOverlay.points.length < 3) return;
+
+    const latlngs = georefOverlay.points.map((p) => [p.lat, p.lon] as [number, number]);
+    const previewPoly = L.polygon(latlngs, {
+      color: '#7c3aed',
+      fillColor: '#8b5cf6',
+      fillOpacity: 0.28,
+      weight: 2.5,
+      dashArray: '7 5',
+    }).addTo(gg);
+
+    // Vertex labels P1..Pn on preview
+    const vertexCircles = georefOverlay.points.map((p) =>
+      L.circleMarker([p.lat, p.lon], {
+        radius: 4.5,
+        color: '#ffffff',
+        fillColor: '#7c3aed',
+        fillOpacity: 1,
+        weight: 1.5,
+        interactive: false,
+      })
+        .bindTooltip(p.label, {
+          permanent: true,
+          direction: 'top',
+          offset: [0, -4],
+          className: 'sk-edge-label',
+        })
+        .addTo(gg)
+    );
+
+    const startLat = georefOverlay.anchorLat;
+    const startLon = georefOverlay.anchorLon;
+
+    // Draggable Center Anchor Pin
+    const anchorMarker = L.marker([startLat, startLon], {
+      draggable: true,
+      icon: L.divIcon({
+        className: 'sk-edge-label',
+        html: `<div style="display:inline-flex;align-items:center;gap:4px;background:#6d28d9;color:#fff;padding:3px 7px;border-radius:999px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);font-size:10px;font-weight:800;white-space:nowrap;cursor:move;">✦ GESER (${georefOverlay.areaM2.toFixed(
+          0
+        )} m² · Indikatif)</div>`,
+        iconSize: undefined,
+      }),
+    }).addTo(gg);
+
+    anchorMarker.on('drag', () => {
+      const pos = anchorMarker.getLatLng();
+      const dLat = pos.lat - startLat;
+      const dLon = pos.lng - startLon;
+      previewPoly.setLatLngs(
+        georefOverlay.points.map((p) => [p.lat + dLat, p.lon + dLon] as [number, number])
+      );
+      vertexCircles.forEach((circle, i) => {
+        const pt = georefOverlay.points[i];
+        if (pt) circle.setLatLng([pt.lat + dLat, pt.lon + dLon]);
+      });
+    });
+
+    anchorMarker.on('dragend', () => {
+      const pos = anchorMarker.getLatLng();
+      setGeorefExternalAnchor((prev) => ({
+        lat: pos.lat,
+        lon: pos.lng,
+        seq: (prev?.seq || 0) + 1,
+      }));
+    });
+  }, [georefOverlay, sketch.mode]);
+
+  const handleFocusKecamatan = () => {
+    const kecTuple = state.form.kec ? BITUNG_KEC_CENTERS[state.form.kec] : null;
+    const lat = kecTuple ? kecTuple[0] : KANTAH_BITUNG_COORDS.lat;
+    const lon = kecTuple ? kecTuple[1] : KANTAH_BITUNG_COORDS.lon;
+    if (mapRef.current) {
+      mapRef.current.setView([lat, lon], 16);
+      onNotify(
+        `Peta difokuskan ke ${state.form.kec ? `Kec. ${state.form.kec}` : 'Kantor Pertanahan Kota Bitung'}.`,
+        'info'
+      );
+    }
+  };
+
+  const handleLocateGps = () => {
+    if (!navigator.geolocation) {
+      onNotify('Perangkat ini tidak mendukung GPS Geolocation.', 'warning');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        if (sketch.mode === 'geo' && mapRef.current) {
+          mapRef.current.setView([latitude, longitude], 19);
+        }
+        if (clickTool === 'pinpoint') {
+          onUpdateSketch((prev) => ({
+            ...prev,
+            mode: 'geo',
+            pinpoint: { lat: latitude, lon: longitude },
+          }));
+          onNotify(
+            `Titik Pinpoint GPS ditetapkan (${latitude.toFixed(6)}, ${longitude.toFixed(6)}).`,
+            'success'
+          );
+        } else {
+          onUpdateSketch((prev) => ({
+            ...prev,
+            mode: 'geo',
+            points: [...prev.points, { x: longitude, y: latitude }],
+            subParcels: [],
+            rasterDataUrl: '',
+          }));
+          onNotify(
+            `Titik sudut GPS ditambahkan (${latitude.toFixed(6)}, ${longitude.toFixed(6)}).`,
+            'success'
+          );
+        }
+      },
+      () => {
+        onNotify('Gagal membaca GPS. Pastikan izin lokasi aktif di browser.', 'warning');
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
+
+  const handleInsertSampleCoords = () => {
+    const kecTuple = state.form.kec ? BITUNG_KEC_CENTERS[state.form.kec] : [1.4452, 125.1886];
+    const lat = kecTuple[0];
+    const lon = kecTuple[1];
+    const sample = [
+      `P1: ${(lat + 0.00012).toFixed(6)}, ${(lon - 0.00018).toFixed(6)}`,
+      `P2: ${(lat + 0.00012).toFixed(6)}, ${(lon + 0.00018).toFixed(6)}`,
+      `P3: ${(lat - 0.00012).toFixed(6)}, ${(lon + 0.00018).toFixed(6)}`,
+      `P4: ${(lat - 0.00012).toFixed(6)}, ${(lon - 0.00018).toFixed(6)}`,
+    ].join('\n');
+    setCoordInput(sample);
+    setCoordCrs('auto');
+    onNotify('Contoh 4 koordinat Kota Bitung diisikan. Klik "Plot ke Peta" untuk menerapkan.', 'info');
+  };
+
+  const handleParseCoords = () => {
+    const res = parseCoordinateTextBlock(coordInput, coordCrs);
+    if (!res.points.length) {
+      onNotify(
+        'Koordinat belum terbaca. Contoh valid: "1.441800, 125.188500", "P1: 1,4418; 125,1885", DMS "1°26\'30\"LU 125°11\'18\"BT", TM-3° 51.2, atau WKT/GeoJSON.',
+        'warning'
+      );
+      return;
+    }
+
+    onUpdateSketch((prev) => ({
+      ...prev,
+      mode: res.isGeo ? 'geo' : 'local',
+      points: res.points,
+      subParcels: [],
+      source: 'manual',
+      georefMeta: null,
+      rasterDataUrl: '',
+    }));
+
+    if (res.isGeo && res.points.length > 0) {
+      const targetPts = res.points;
+      const focusCoords = () => {
+        if (!mapRef.current) return;
+        if (targetPts.length === 1) {
+          mapRef.current.setView([targetPts[0].y, targetPts[0].x], 19, { animate: true });
+        } else {
+          const bounds = L.latLngBounds(targetPts.map((p) => [p.y, p.x] as [number, number]));
+          mapRef.current.fitBounds(bounds, { padding: [48, 48], maxZoom: 19, animate: true });
+        }
+      };
+      if (mapRef.current && sketch.mode === 'geo') {
+        focusCoords();
+      } else {
+        window.setTimeout(focusCoords, 120);
+      }
+    }
+    const modeLabel = res.detectedNote
+      ? `(${res.detectedNote})`
+      : res.isGeo
+      ? '(WGS84 Geografis)'
+      : '(Koordinat Lokal Meter)';
+    onNotify(`${res.points.length} titik koordinat berhasil diplot ke peta ${modeLabel}.`, 'success');
+  };
+
+  const handleParsePin = () => {
+    const pt = parseLatLonLine(pinInput, coordCrs);
+    if (!pt) {
+      onNotify(
+        'Format Pinpoint belum terbaca. Contoh: 1.441712, 125.188645 atau link Google Maps.',
+        'warning'
+      );
+      return;
+    }
+    onUpdateSketch((prev) => ({
+      ...prev,
+      mode: 'geo',
+      pinpoint: { lat: pt.lat, lon: pt.lon },
+    }));
+    const existingGeoPts = sketch.mode === 'geo' ? sketch.points : [];
+    const focusPin = () => {
+      if (!mapRef.current) return;
+      if (existingGeoPts.length >= 2) {
+        const bounds = L.latLngBounds([
+          [pt.lat, pt.lon],
+          ...existingGeoPts.map((p) => [p.y, p.x] as [number, number]),
+        ]);
+        mapRef.current.fitBounds(bounds, { padding: [48, 48], maxZoom: 19, animate: true });
+      } else {
+        mapRef.current.setView([pt.lat, pt.lon], 19, { animate: true });
+      }
+    };
+    if (mapRef.current && sketch.mode === 'geo') {
+      focusPin();
+    } else {
+      window.setTimeout(focusPin, 120);
+    }
+    onNotify('Titik Pinpoint (radius 10m) berhasil diperbarui.', 'success');
+  };
+
+  const handleUploadFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') return;
+      const res = parseUploadedCoordText(reader.result, coordCrs);
+      if (!res.points.length) {
+        onNotify('File tidak berisi koordinat valid (dukung GeoJSON, WKT, CSV, TXT).', 'warning');
+        return;
+      }
+      onUpdateSketch((prev) => ({
+        ...prev,
+        mode: res.isGeo ? 'geo' : 'local',
+        points: res.points,
+        subParcels: [],
+        source: 'manual',
+        georefMeta: null,
+        rasterDataUrl: '',
+      }));
+      if (res.isGeo && mapRef.current) {
+        const bounds = L.latLngBounds(res.points.map((p) => [p.y, p.x] as [number, number]));
+        mapRef.current.fitBounds(bounds, { padding: [36, 36], maxZoom: 19 });
+      }
+      onNotify(`${res.points.length} titik berhasil diimpor dari ${file.name}.`, 'success');
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  // --- Georef & Image Trace Handlers ---
+  const defaultGeorefAnchor = useMemo(() => {
+    const kecTuple = state.form.kec ? BITUNG_KEC_CENTERS[state.form.kec] : null;
+    if (sketch.mode === 'geo' && stats.centroid) {
+      return { lat: stats.centroid.lat, lon: stats.centroid.lon };
+    }
+    if (kecTuple) {
+      return { lat: kecTuple[0], lon: kecTuple[1] };
+    }
+    return { lat: 1.4452, lon: 125.1886 };
+  }, [state.form.kec, sketch.mode, stats.centroid]);
+
+  const handleToggleGeorefPickAnchor = () => {
+    if (clickTool === 'georef_anchor') {
+      setClickTool('vertex');
+      return;
+    }
+    if (sketch.mode !== 'geo') {
+      onUpdateSketch((prev) => ({ ...prev, mode: 'geo' }));
+    }
+    setClickTool('georef_anchor');
+    onNotify('Klik titik lokasi lahan di peta satelit untuk meletakkan hasil jiplakan.', 'info');
+  };
+
+  const handleFocusGeorefOverlay = (
+    pts: ProjectedGeorefPoint[],
+    anchor: { lat: number; lon: number }
+  ) => {
+    if (sketch.mode !== 'geo') {
+      onUpdateSketch((prev) => ({ ...prev, mode: 'geo' }));
+    }
+    window.setTimeout(() => {
+      if (!mapRef.current) return;
+      if (pts.length >= 2) {
+        const bounds = L.latLngBounds(pts.map((p) => [p.lat, p.lon] as [number, number]));
+        mapRef.current.fitBounds(bounds, { padding: [50, 50], maxZoom: 19 });
+      } else {
+        mapRef.current.setView([anchor.lat, anchor.lon], 18);
+      }
+    }, 60);
+  };
+
+  const handleApplyGeorefToTab4 = (payload: {
+    points: ProjectedGeorefPoint[];
+    areaM2: number;
+    syncAreaToForm: boolean;
+    meta: GeorefMetadata;
+  }) => {
+    const mappedPts: SketchPoint[] = payload.points.map((p) => ({ x: p.lon, y: p.lat }));
+    onUpdateSketch((prev) => ({
+      ...prev,
+      mode: 'geo',
+      points: mappedPts,
+      subParcels: [],
+      edgeBoundaries: {},
+      source: 'georef_trace',
+      georefMeta: payload.meta,
+      rasterDataUrl: '',
+    }));
+    if (payload.syncAreaToForm && onSyncFormArea) {
+      onSyncFormArea(payload.areaM2);
+    }
+    window.setTimeout(() => {
+      if (mapRef.current && mappedPts.length >= 2) {
+        const bounds = L.latLngBounds(mappedPts.map((p) => [p.y, p.x] as [number, number]));
+        mapRef.current.fitBounds(bounds, { padding: [45, 45], maxZoom: 19 });
+      }
+    }, 80);
+    onNotify(
+      `Geometri Sketsa Indikatif (${mappedPts.length} titik, ~${payload.areaM2.toFixed(
+        1
+      )} m²) berhasil diterapkan ke Peta & Sketsa Tab 4.`,
+      'success'
+    );
+  };
+
+  // --- ArcGIS Pro Divide Execution Handlers ---
+  const handleRunEqualDivide = () => {
+    const res = divideParcelEqualParts(
+      sketch,
+      safeRefEdgeIdx,
+      equalPartsCount,
+      divideOrientation,
+      divideStartSide
+    );
+    if (!res.ok) {
+      onNotify(res.error || 'Gagal membagi bidang.', 'warning');
+      return;
+    }
+    onUpdateSketch((prev) => ({
+      ...prev,
+      subParcels: res.subParcels,
+      rasterDataUrl: '',
+    }));
+    onNotify(
+      `Bidang berhasil dibagi rata menjadi ${res.subParcels.length} kavling (~${res.subParcels[0].area.toFixed(
+        1
+      )} m²/kavling).`,
+      'success'
+    );
+  };
+
+  const handleRunAreaDivide = () => {
+    const targets = targetAreasText
+      .split(/[,;\n\s]+/)
+      .map((s) => parseFloat(s.replace(',', '.')))
+      .filter((n) => Number.isFinite(n) && n > 0);
+
+    const res = divideParcelByTargetAreas(
+      sketch,
+      safeRefEdgeIdx,
+      targets,
+      divideOrientation,
+      divideStartSide,
+      includeRemainder
+    );
+    if (!res.ok) {
+      onNotify(res.error || 'Gagal memecah bidang sesuai luas.', 'warning');
+      return;
+    }
+    onUpdateSketch((prev) => ({
+      ...prev,
+      subParcels: res.subParcels,
+      rasterDataUrl: '',
+    }));
+    onNotify(
+      `Bidang berhasil dipecah sesuai target luas menjadi ${res.subParcels.length} bagian.`,
+      'success'
+    );
+  };
+
+  const handleRunManualCut = () => {
+    const res = divideParcelByManualLine(sketch, manualCutPts, true);
+    if (!res.ok) {
+      onNotify(res.error || 'Garis potong belum membelah poligon.', 'warning');
+      return;
+    }
+    onUpdateSketch((prev) => ({
+      ...prev,
+      subParcels: res.subParcels,
+      rasterDataUrl: '',
+    }));
+    setManualCutPts([]);
+    onNotify(
+      `Bidang berhasil dipotong manual menjadi ${res.subParcels.length} bagian. Anda bisa menarik garis potong lagi untuk membagi lanjutan.`,
+      'success'
+    );
+  };
+
+  const handleUseSubParcelAsActive = (sp: DividedSubParcel) => {
+    onUpdateSketch((prev) => ({
+      ...prev,
+      points: sp.points,
+      subParcels: [],
+      edgeBoundaries: {},
+      rasterDataUrl: '',
+    }));
+    setManualCutPts([]);
+    onNotify(
+      `${sp.label} (${sp.area.toFixed(1)} m²) dijadikan bidang aktif di peta.`,
+      'success'
+    );
+  };
+
+  const handleExportSubParcelsGeoJson = () => {
+    if (subParcels.length < 2) return;
+    const json = buildSubParcelsGeoJson(subParcels, {
+      nama: state.form.nama,
+      kel: state.form.kel,
+      kec: state.form.kec,
+      noHak: state.form.noHak,
+      serviceId: state.activeServiceId,
+    });
+    triggerDownload(
+      new Blob([json], { type: 'application/geo+json' }),
+      `HasilBagi_${subParcels.length}Kavling_${state.activeServiceId}.geojson`
+    );
+    onNotify(`GeoJSON ${subParcels.length} kavling hasil bagi berhasil diunduh.`, 'success');
+  };
+
+  const handleCopySubParcelsSummary = async () => {
+    if (subParcels.length < 2) return;
+    const total = subParcels.reduce((s, p) => s + p.area, 0) || 1;
+    const lines = [
+      `RINGKASAN PEMBAGIAN BIDANG (${subParcels.length} KAVLING) — TOTAL ${total.toFixed(1)} m²`,
+      ...subParcels.map(
+        (sp, idx) =>
+          `${idx + 1}. ${sp.label}: ${sp.area.toFixed(2)} m² (${((sp.area / total) * 100).toFixed(
+            1
+          )}%) | Keliling: ${sp.perim.toFixed(1)} m`
+      ),
+    ];
+    const ok = await copyTextReliable(lines.join('\n'));
+    onNotify(
+      ok ? 'Ringkasan kavling hasil bagi disalin.' : 'Gagal menyalin ringkasan.',
+      ok ? 'success' : 'warning'
+    );
+  };
+
+  const handleExportGeoJson = () => {
+    if (sketch.points.length < 2) {
+      onNotify('Tambahkan minimal 2 titik pada peta sebelum ekspor GeoJSON.', 'warning');
+      return;
+    }
+    const json = buildGeoJson(sketch, {
+      nama: state.form.nama,
+      kel: state.form.kel,
+      kec: state.form.kec,
+      noHak: state.form.noHak,
+      serviceId: state.activeServiceId,
+    });
+    triggerDownload(
+      new Blob([json], { type: 'application/geo+json' }),
+      `Bidang_${state.activeServiceId}_${(state.form.kel || 'Bitung').replace(/\W+/g, '_')}.geojson`
+    );
+    onNotify('File GeoJSON bidang berhasil diunduh.', 'success');
+  };
+
+  const handleCopyMapsLink = async () => {
+    const kecTuple = state.form.kec ? BITUNG_KEC_CENTERS[state.form.kec] : null;
+    const target =
+      (sketch.mode === 'geo' && stats.centroid) ||
+      sketch.pinpoint ||
+      (kecTuple ? { lat: kecTuple[0], lon: kecTuple[1] } : null);
+    if (!target) {
+      onNotify('Belum ada koordinat geografis di peta.', 'warning');
+      return;
+    }
+    const url = `https://maps.google.com/?q=${target.lat.toFixed(6)},${target.lon.toFixed(6)}`;
+    const ok = await copyTextReliable(url);
+    onNotify(
+      ok ? 'Tautan Google Maps berhasil disalin.' : 'Gagal menyalin tautan.',
+      ok ? 'success' : 'warning'
+    );
+  };
+
+  const handleCopyCoordTable = async () => {
+    if (!sketch.points.length) {
+      onNotify('Belum ada titik koordinat untuk disalin.', 'warning');
+      return;
+    }
+    const ok = await copyTextReliable(buildCoordTableTsv(sketch));
+    onNotify(
+      ok ? 'Tabel koordinat (TSV siap tempel ke Excel) disalin.' : 'Gagal menyalin tabel.',
+      ok ? 'success' : 'warning'
+    );
+  };
+
+  const handlePullBoundariesFromForm = () => {
+    if (sketch.points.length < 3) {
+      onNotify('Gambar minimal 3 titik poligon terlebih dahulu.', 'warning');
+      return;
+    }
+    const f = state.form;
+    const nextEdges: Record<number, string> = { ...sketch.edgeBoundaries };
+    sketch.points.forEach((_, i) => {
+      const dir = getEdgeCardinalDirection(sketch, i).code;
+      if (dir === 'U' || dir === 'BL' || dir === 'TL') {
+        if (f.batasU) nextEdges[i] = f.batasU;
+      } else if (dir === 'T') {
+        if (f.batasT) nextEdges[i] = f.batasT;
+      } else if (dir === 'S' || dir === 'TG' || dir === 'BD') {
+        if (f.batasS) nextEdges[i] = f.batasS;
+      } else if (dir === 'B') {
+        if (f.batasB) nextEdges[i] = f.batasB;
+      }
+    });
+    onUpdateSketch((prev) => ({ ...prev, edgeBoundaries: nextEdges, rasterDataUrl: '' }));
+    onNotify('Nama tetangga batas dari Formulir diterapkan ke sisi poligon.', 'success');
+  };
+
+  const deriveFormBoundariesFromEdges = () => {
+    const out: Partial<{ batasU: string; batasT: string; batasS: string; batasB: string }> = {};
+    if (sketch.points.length < 3) return out;
+    sketch.points.forEach((_, i) => {
+      const txt = getEdgeBoundaryText(sketch, i);
+      if (!txt) return;
+      const code = getEdgeCardinalDirection(sketch, i).code;
+      if ((code === 'U' || code === 'TL' || code === 'BL') && !out.batasU) out.batasU = txt;
+      else if (code === 'T' && !out.batasT) out.batasT = txt;
+      else if ((code === 'S' || code === 'TG' || code === 'BD') && !out.batasS) out.batasS = txt;
+      else if (code === 'B' && !out.batasB) out.batasB = txt;
+    });
+    return out;
+  };
+
+  const handleApplyToForm = async () => {
+    if (sketch.points.length < 3) {
+      onNotify('Tambahkan minimal 3 titik untuk membentuk poligon bidang.', 'warning');
+      return;
+    }
+    setIsApplying(true);
+    let raster = '';
+    const isGoogleBm = sketch.basemap === 'google_hybrid' || sketch.basemap === 'google_streets';
+    // Untuk Esri/OSM, buat snapshot PNG (siap Word/PDF); untuk Google Maps,
+    // pratinjau dokumen merender tile komposit langsung tanpa hambatan CORS.
+    if (sketch.mode === 'geo' && opts.includeBasemap && !isGoogleBm) {
+      raster = await generateBasemapSnapshotPng(sketch);
+    }
+    const boundaries = deriveFormBoundariesFromEdges();
+    onApplyToFormAndPreview({
+      areaM2: stats.area,
+      boundaries,
+      rasterDataUrl: raster,
+    });
+    setIsApplying(false);
+  };
+
+  // Offline SVG Canvas math & interaction
+  const SVG_W = 680;
+  const SVG_H = 380;
+  const SVG_PAD = 42;
+  const svgProj = useMemo(
+    () => mapSketchToViewport(sketch, stats.mpts, SVG_W, SVG_H, SVG_PAD),
+    [sketch, stats.mpts]
+  );
+  const svgPoints = useMemo(
+    () => stats.mpts.map((p) => svgProj.toSvg(p.mx, p.my)),
+    [stats.mpts, svgProj]
+  );
+
+  const getSvgCoords = (e: React.PointerEvent<SVGSVGElement>): [number, number] | null => {
+    const el = svgRef.current;
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    const sx = ((e.clientX - rect.left) / rect.width) * SVG_W;
+    const sy = ((e.clientY - rect.top) / rect.height) * SVG_H;
+    return svgProj.fromSvg(sx, sy);
+  };
+
+  const handleSvgClick = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (dragIdx !== null) return;
+    if ((e.target as HTMLElement).dataset?.vertex) return;
+    const coords = getSvgCoords(e);
+    if (!coords) return;
+    const [mx, my] = coords;
+    const snappedX = Math.round(mx * 2) / 2;
+    const snappedY = Math.round(my * 2) / 2;
+    if (clickTool === 'manual_cut') {
+      setManualCutPts((prev) => [...prev, { x: snappedX, y: snappedY }]);
+    } else {
+      onUpdateSketch((prev) => ({
+        ...prev,
+        points: [...prev.points, { x: snappedX, y: snappedY }],
+        subParcels: [],
+        rasterDataUrl: '',
+      }));
+    }
+  };
+
+  const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (dragIdx === null) return;
+    const coords = getSvgCoords(e);
+    if (!coords) return;
+    const [mx, my] = coords;
+    const snappedX = Math.round(mx * 2) / 2;
+    const snappedY = Math.round(my * 2) / 2;
+    onUpdateSketch((prev) => {
+      const next = [...prev.points];
+      next[dragIdx] = { x: snappedX, y: snappedY };
+      return { ...prev, points: next, subParcels: [], rasterDataUrl: '' };
+    });
+  };
+
+  const toggleOpt = (key: keyof SketchOptions) => {
+    onUpdateSketch((prev) => ({
+      ...prev,
+      opts: { ...getSketchOpts(prev), [key]: !getSketchOpts(prev)[key] },
+      rasterDataUrl: '',
+    }));
+  };
+
+  const updateOptsPatch = (patch: Partial<SketchOptions>) => {
+    onUpdateSketch((prev) => ({
+      ...prev,
+      opts: { ...getSketchOpts(prev), ...patch },
+      rasterDataUrl: '',
+    }));
+  };
+
+  const hasAnyLabelVisible =
+    opts.showSideLengths || opts.showEdgeBoundaries || opts.showVertexLabels !== false;
+
+  const toggleAllMapLabels = () => {
+    const next = !hasAnyLabelVisible;
+    updateOptsPatch({
+      showSideLengths: next,
+      showEdgeBoundaries: next,
+      showVertexLabels: next,
+    });
+  };
+
+  const areaDisplay = formatAreaCompact(stats.area);
+
+  const effectiveArea = stats.area > 0 ? stats.area : formLuasM2;
+
+  const parsedTargetSum = useMemo(() => {
+    return targetAreasText
+      .split(/[,;\n\s]+/)
+      .map((s) => parseFloat(s.replace(',', '.')))
+      .filter((n) => Number.isFinite(n) && n > 0)
+      .reduce((a, b) => a + b, 0);
+  }, [targetAreasText]);
+
+  return (
+    <div className="workspace-scroll h-[calc(100vh-96px)] overflow-y-auto bg-[#f4f5f7] pb-24 lg:pb-8 hc-surface">
+      {/* Sticky Quick Action Bar */}
+      <div className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-4 py-2.5 backdrop-blur hc-surface">
+        <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isApplying || sketch.points.length < 3}
+              onClick={handleApplyToForm}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#183a63] px-3 text-xs font-semibold text-white hover:bg-[#122c4d] disabled:opacity-50 hc-active"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              <span>{isApplying ? 'Menyimpan Sketsa...' : 'Terapkan ke Formulir & tandabatas16'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateSketch((prev) => ({
+                  ...prev,
+                  points: prev.points.slice(0, -1),
+                  subParcels: [],
+                  rasterDataUrl: '',
+                }))
+              }
+              disabled={sketch.points.length === 0}
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 hc-card"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              <span>Undo</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setManualCutPts([]);
+                onUpdateSketch((prev) => ({
+                  ...prev,
+                  points: [],
+                  pinpoint: null,
+                  edgeBoundaries: {},
+                  subParcels: [],
+                  source: 'manual',
+                  georefMeta: null,
+                  rasterDataUrl: '',
+                }));
+              }}
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-red-700 hover:bg-red-50 hc-card"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Bersihkan</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleLocateGps}
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 hc-card"
+            >
+              <Crosshair className="h-3.5 w-3.5 text-[#b5851d]" />
+              <span>GPS</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setGeorefExpandSeq((s) => s + 1);
+                window.setTimeout(() => {
+                  georefSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 60);
+              }}
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-violet-300 bg-violet-50 px-2.5 text-xs font-semibold text-violet-900 hover:bg-violet-100 hc-card"
+            >
+              <Camera className="h-3.5 w-3.5" />
+              <span>Jiplak Gambar/Kamera</span>
+            </button>
+
+            {/* Status Badges kept close to primary actions on wide screens */}
+            <div className="flex flex-wrap items-center gap-1.5 border-l border-slate-200 pl-2">
+              {sketch.source === 'georef_trace' && sketch.points.length >= 3 && (
+                <span className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-900 hc-alert">
+                  Sketsa Indikatif
+                </span>
+              )}
+              <span className="font-mono-num rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-800 hc-card">
+                {sketch.points.length} titik • ~{areaDisplay}
+                {subParcels.length >= 2 ? ` • ${subParcels.length} kavling` : ''}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleCopyMapsLink}
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 hc-card"
+              title="Salin tautan lokasi Google Maps"
+            >
+              <Copy className="h-3.5 w-3.5" />
+              <span>Link Maps</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportGeoJson}
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 hc-card"
+              title="Unduh poligon dalam format GeoJSON"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>GeoJSON</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-[1520px] space-y-4 p-4 lg:p-6">
+        {/* Active Service Context & Service-Specific Geometry Helpers */}
+        <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-bold text-[#183a63]">
+                Konteks Layanan Aktif: {srv.id.toUpperCase()} — {srv.name}
+              </div>
+              {mapProfile && (
+                <p className="mt-0.5 text-xs text-slate-600 hc-muted">{mapProfile.label}</p>
+              )}
+            </div>
+            <a
+              href="https://bhumi.atrbpn.go.id/peta"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 hc-card"
+            >
+              <span>Buka Bhumi ATR/BPN</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
+
+          {(srv.id === 's11' ||
+            ['s35', 's36'].includes(srv.id) ||
+            srv.id === 's19' ||
+            srv.id === 's22') && (
+            <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs hc-alert">
+              {srv.id === 's11' && (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <strong>Kalkulator Penggabungan Bidang (s11):</strong> Bidang peta (~
+                    <span className="font-mono-num">{effectiveArea.toFixed(1)} m²</span>) + Bidang tambahan (
+                    <span className="font-mono-num">{mergeExtraLuas} m²</span>) = Total Gabungan{' '}
+                    <strong className="font-mono-num text-[#183a63]">
+                      {(effectiveArea + mergeExtraLuas).toLocaleString('id-ID', {
+                        maximumFractionDigits: 1,
+                      })}{' '}
+                      m²
+                    </strong>
+                  </div>
+                  <label className="inline-flex items-center gap-1.5 font-semibold">
+                    <span>Luas Bidang ke-2 (m²):</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={mergeExtraLuas}
+                      onChange={(e) => setMergeExtraLuas(Math.max(0, Number(e.target.value) || 0))}
+                      className="font-mono-num h-7 w-24 rounded border border-slate-300 bg-white px-2 text-center"
+                    />
+                  </label>
+                </div>
+              )}
+
+              {['s35', 's36'].includes(srv.id) && (
+                <div>
+                  <strong>Validasi Batas Rumah Tinggal 600 m² (Kepmen 1339/2022):</strong> Luas terdeteksi{' '}
+                  <strong className="font-mono-num">{effectiveArea.toFixed(1)} m²</strong> —{' '}
+                  {effectiveArea > 0 && effectiveArea <= 600
+                    ? 'Memenuhi batas ≤ 600 m² untuk peningkatan hak rumah tinggal.'
+                    : effectiveArea > 600
+                    ? 'Melebihi 600 m²: wajib menggunakan skema non-Kepmen 1339 / permohonan pemberian hak biasa.'
+                    : 'Gambar poligon atau isi luas untuk verifikasi otomatis.'}
+                </div>
+              )}
+
+              {srv.id === 's19' && (
+                <div>
+                  <strong>Validasi HGU Perorangan 5–25 Ha (Pasal 11 Permen 5/2025):</strong> Luas terdeteksi{' '}
+                  <strong className="font-mono-num">
+                    {(effectiveArea / 10000).toFixed(3)} Ha ({effectiveArea.toFixed(0)} m²)
+                  </strong>{' '}
+                  —{' '}
+                  {effectiveArea >= 50000 && effectiveArea <= 250000
+                    ? 'Memenuhi rentang 5–25 Ha.'
+                    : 'Di luar rentang 5–25 Ha (<5 Ha gunakan HM/HP; >25 Ha wajib Badan Hukum).'}
+                </div>
+              )}
+
+              {srv.id === 's22' && (
+                <div>
+                  <strong>Validasi Hunian WNA ≤ 2.000 m² (Pasal 186 Permen 18/2021):</strong> Luas terdeteksi{' '}
+                  <strong className="font-mono-num">{effectiveArea.toFixed(1)} m²</strong> —{' '}
+                  {effectiveArea <= 2000
+                    ? 'Memenuhi batas luas maksimum hunian rumah tapak WNA.'
+                    : 'Melebihi 2.000 m²: wajib izin Menteri ATR/BPN.'}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* KPI Cards Row */}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="rounded-lg border border-slate-200 bg-white p-3.5 hc-card">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 hc-muted">
+              Luas Bidang Induk
+            </div>
+            <div className="font-mono-num mt-1 text-lg font-extrabold text-[#183a63]">
+              {areaDisplay}
+            </div>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3.5 hc-card">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 hc-muted">
+              Keliling Total
+            </div>
+            <div className="font-mono-num mt-1 text-lg font-extrabold text-slate-900">
+              {stats.perim.toFixed(1)} m
+            </div>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3.5 hc-card">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 hc-muted">
+              Titik Patok / Kavling
+            </div>
+            <div className="font-mono-num mt-1 text-lg font-extrabold text-slate-900">
+              {sketch.points.length} patok
+              {subParcels.length >= 2 ? ` · ${subParcels.length} bagi` : ''}
+            </div>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3.5 hc-card">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 hc-muted">
+              Status Geometri
+            </div>
+            <div
+              className={`mt-1 text-sm font-bold ${
+                stats.selfIntersect
+                  ? 'text-red-700'
+                  : stats.valid
+                  ? 'text-emerald-700'
+                  : 'text-amber-700'
+              }`}
+            >
+              {stats.selfIntersect
+                ? 'Garis Berpotongan (Perbaiki)'
+                : stats.valid
+                ? 'Poligon Valid'
+                : 'Min. 3 Titik'}
+            </div>
+          </div>
+        </div>
+
+        {/* Alerts: Pulau Lembeh & Self-Intersection */}
+        {(stats.selfIntersect || inLembeh) && (
+          <div className="space-y-2">
+            {stats.selfIntersect && (
+              <div className="flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 p-3 text-xs text-red-950 hc-alert">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <div>
+                  <strong>Geometri Poligon Berpotongan (Self-Intersecting):</strong> Geser titik patok (P1..Pn) pada peta agar urutan sisi tidak saling menyilang.
+                </div>
+              </div>
+            )}
+            {inLembeh && (
+              <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 hc-alert">
+                <Compass className="mt-0.5 h-4 w-4 shrink-0" />
+                <div>
+                  <strong>Deteksi Wilayah Pulau Kecil (Pulau Lembeh — Permen ATR/BPN 17/2016):</strong> Perhatikan batas maksimum penguasaan 70% pulau kecil, kewajiban KKPRL bila menjorok ke wilayah perairan, serta moda transportasi laut untuk perhitungan TAK.
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Main Interactive Map + Right Tools Column */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          {/* Left: Interactive Map / Offline SVG Canvas + ArcGIS Pro Divide Panel */}
+          <div className="space-y-4 lg:col-span-8">
+            <div className="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white hc-card">
+              {/* Map Mode, Basemap & 3-Way Click Tool Toolbar */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 hc-surface">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="inline-flex h-8 overflow-hidden rounded border border-slate-300 bg-white hc-card">
+                    {(['geo', 'local'] as SketchMode[]).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => {
+                          setManualCutPts([]);
+                          onUpdateSketch((prev) => ({
+                            ...prev,
+                            mode: m,
+                            points: [],
+                            subParcels: [],
+                            rasterDataUrl: '',
+                          }));
+                        }}
+                        className={`px-2.5 text-xs font-semibold ${
+                          sketch.mode === m
+                            ? 'bg-[#183a63] text-white hc-active'
+                            : 'text-slate-600 hover:bg-slate-100'
+                        }`}
+                      >
+                        {m === 'geo' ? 'Peta Satelit' : 'Kanvas Offline (m)'}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* 3-Way Click Mode Selector */}
+                  <div
+                    className="inline-flex h-8 overflow-hidden rounded border border-slate-300 bg-white hc-card"
+                    role="group"
+                    aria-label="Mode Klik Peta"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setClickTool('vertex')}
+                      className={`px-2.5 text-xs font-semibold ${
+                        clickTool === 'vertex'
+                          ? 'bg-slate-900 text-white hc-active'
+                          : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      + Patok
+                    </button>
+                    {sketch.mode === 'geo' && (
+                      <button
+                        type="button"
+                        onClick={() => setClickTool('pinpoint')}
+                        className={`px-2.5 text-xs font-semibold ${
+                          clickTool === 'pinpoint'
+                            ? 'bg-red-700 text-white'
+                            : 'text-slate-600 hover:bg-slate-100'
+                        }`}
+                      >
+                        Pinpoint
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setClickTool('manual_cut');
+                        setDivideMode('manual');
+                      }}
+                      className={`inline-flex items-center gap-1 px-2.5 text-xs font-semibold ${
+                        clickTool === 'manual_cut'
+                          ? 'bg-rose-600 text-white'
+                          : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      <Scissors className="h-3 w-3" />
+                      <span>Garis Bagi</span>
+                    </button>
+                  </div>
+
+                  {sketch.mode === 'geo' && (
+                    <div className="inline-flex items-center gap-1">
+                      <Layers className="h-3.5 w-3.5 text-slate-400" />
+                      <select
+                        value={sketch.basemap}
+                        onChange={(e) =>
+                          onUpdateSketch((prev) => ({
+                            ...prev,
+                            basemap: e.target.value as BasemapKey,
+                            rasterDataUrl: '',
+                          }))
+                        }
+                        className="h-8 min-w-0 max-w-full rounded border border-slate-300 bg-white px-2 text-xs font-medium"
+                      >
+                        {Object.entries(BASEMAP_TILES).map(([k, v]) => (
+                          <option key={k} value={k}>
+                            {v.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {sketch.mode === 'local' && (
+                    <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700">
+                      <span>Grid (m):</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={sketch.scaleM}
+                        onChange={(e) =>
+                          onUpdateSketch((prev) => ({
+                            ...prev,
+                            scaleM: Math.max(1, Number(e.target.value) || 5),
+                          }))
+                        }
+                        className="font-mono-num h-8 w-16 rounded border border-slate-300 bg-white px-2 text-xs"
+                      />
+                    </label>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={toggleAllMapLabels}
+                    className={`inline-flex h-8 items-center gap-1 rounded border px-2.5 text-xs font-semibold transition-colors ${
+                      hasAnyLabelVisible
+                        ? 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 hc-card'
+                        : 'border-amber-300 bg-amber-50 text-amber-900 hc-card'
+                    }`}
+                    title={
+                      hasAnyLabelVisible
+                        ? 'Sembunyikan semua label peta agar garis & patok bersih'
+                        : 'Tampilkan kembali semua label peta'
+                    }
+                  >
+                    {hasAnyLabelVisible ? (
+                      <Eye className="h-3.5 w-3.5 text-[#183a63]" />
+                    ) : (
+                      <EyeOff className="h-3.5 w-3.5 text-amber-700" />
+                    )}
+                    <span>{hasAnyLabelVisible ? 'Label Peta' : 'Label Sembunyi'}</span>
+                  </button>
+                  {sketch.mode === 'geo' && (
+                    <button
+                      type="button"
+                      onClick={handleFocusKecamatan}
+                      className="inline-flex h-8 items-center gap-1 rounded border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 hc-card"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>Fokus Kec.</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Map Viewport */}
+              {sketch.mode === 'geo' ? (
+                <div className="relative h-[440px] w-full bg-slate-200">
+                  <div ref={mapContainerRef} className="h-full w-full" />
+                  {clickTool === 'manual_cut' && (
+                    <div className="pointer-events-none absolute top-3 left-1/2 z-[400] -translate-x-1/2 rounded-md border border-rose-300 bg-rose-600/95 px-3 py-1.5 text-xs font-semibold text-white shadow">
+                      Mode Gambar Garis Bagi Aktif: Klik 2 titik melintasi bidang lalu klik &ldquo;Potong Bidang&rdquo;
+                    </div>
+                  )}
+                  {clickTool === 'georef_anchor' && (
+                    <div className="pointer-events-none absolute top-3 left-1/2 z-[400] -translate-x-1/2 rounded-md border border-violet-300 bg-violet-700/95 px-3 py-1.5 text-xs font-semibold text-white shadow">
+                      Mode Letakkan Hasil Jiplakan: Klik titik lokasi lahan di peta satelit
+                    </div>
+                  )}
+                  {georefOverlay?.active && (
+                    <div className="absolute right-3 bottom-3 left-3 z-[400] flex flex-wrap items-center justify-between gap-2 rounded-md border border-violet-300 bg-white/95 px-3 py-2 text-xs shadow-lg backdrop-blur hc-card">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded bg-violet-700 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          Preview Geser
+                        </span>
+                        <span className="font-mono-num font-bold text-slate-800">
+                          ~{georefOverlay.areaM2.toFixed(1)} m² · Rotasi{' '}
+                          {georefOverlay.rotationDeg > 0
+                            ? `+${georefOverlay.rotationDeg}°`
+                            : `${georefOverlay.rotationDeg}°`}
+                        </span>
+                        <span className="hidden text-[11px] text-slate-500 sm:inline">
+                          (Seret pin ungu lalu klik Terapkan)
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setGeorefHidePreviewSeq((s) => s + 1)}
+                          className="h-7 rounded border border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 hc-card"
+                        >
+                          Sembunyikan
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setGeorefApplySeq((s) => s + 1)}
+                          className="inline-flex h-7 items-center gap-1 rounded bg-[#183a63] px-3 text-[11px] font-semibold text-white hover:bg-[#122c4d] hc-active"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span>Terapkan Posisi Ini</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {georefOverlay && !georefOverlay.active && georefOverlay.points.length >= 3 && (
+                    <div className="absolute right-3 bottom-3 z-[400]">
+                      <button
+                        type="button"
+                        onClick={() => setGeorefShowPreviewSeq((s) => s + 1)}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-violet-300 bg-white/95 px-3 text-xs font-semibold text-violet-900 shadow-md backdrop-blur hover:bg-violet-50 hc-card"
+                      >
+                        <Compass className="h-3.5 w-3.5" />
+                        <span>Geser / Putar Hasil Jiplakan Lagi</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="relative flex h-[440px] w-full items-center justify-center bg-slate-50 p-3">
+                  <svg
+                    ref={svgRef}
+                    viewBox={`0 0 ${SVG_W} ${SVG_H}`}
+                    onPointerDown={handleSvgClick}
+                    onPointerMove={handleSvgPointerMove}
+                    onPointerUp={() => setDragIdx(null)}
+                    onPointerLeave={() => setDragIdx(null)}
+                    className="h-full w-full cursor-crosshair rounded border border-slate-300 bg-white touch-none"
+                  >
+                    {/* Grid lines */}
+                    {Array.from({ length: 19 }).map((_, idx) => {
+                      const x = (SVG_W / 20) * (idx + 1);
+                      return (
+                        <line
+                          key={`gx-${idx}`}
+                          x1={x}
+                          y1={0}
+                          x2={x}
+                          y2={SVG_H}
+                          stroke="#e2e8f0"
+                          strokeWidth="1"
+                        />
+                      );
+                    })}
+                    {Array.from({ length: 11 }).map((_, idx) => {
+                      const y = (SVG_H / 12) * (idx + 1);
+                      return (
+                        <line
+                          key={`gy-${idx}`}
+                          x1={0}
+                          y1={y}
+                          x2={SVG_W}
+                          y2={y}
+                          stroke="#e2e8f0"
+                          strokeWidth="1"
+                        />
+                      );
+                    })}
+
+                    {/* Divided Sub-Parcels on Offline SVG */}
+                    {subParcels.map((sp) => {
+                      const spSvg = sp.points.map((p) => svgProj.toSvg(p.x, p.y));
+                      const cx = spSvg.reduce((s, p) => s + p[0], 0) / (spSvg.length || 1);
+                      const cy = spSvg.reduce((s, p) => s + p[1], 0) / (spSvg.length || 1);
+                      return (
+                        <g key={sp.id}>
+                          <polygon
+                            points={spSvg.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')}
+                            fill={`${sp.color}33`}
+                            stroke={sp.color}
+                            strokeWidth="2"
+                          />
+                          <text
+                            x={cx}
+                            y={cy}
+                            textAnchor="middle"
+                            fontSize="11"
+                            fontWeight="700"
+                            fill="#0f172a"
+                          >
+                            {sp.label} ({sp.area.toFixed(1)} m²)
+                          </text>
+                        </g>
+                      );
+                    })}
+
+                    {/* Parent Polygon */}
+                    {svgPoints.length >= 3 && (
+                      <polygon
+                        points={svgPoints.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')}
+                        fill={
+                          subParcels.length >= 2
+                            ? 'none'
+                            : stats.selfIntersect
+                            ? 'rgba(220,38,38,0.18)'
+                            : 'rgba(24,58,99,0.12)'
+                        }
+                        stroke={stats.selfIntersect ? '#dc2626' : '#183a63'}
+                        strokeWidth="2.2"
+                      />
+                    )}
+                    {svgPoints.length === 2 && (
+                      <line
+                        x1={svgPoints[0][0]}
+                        y1={svgPoints[0][1]}
+                        x2={svgPoints[1][0]}
+                        y2={svgPoints[1][1]}
+                        stroke="#183a63"
+                        strokeWidth="2.2"
+                      />
+                    )}
+
+                    {/* Reference Edge Highlight (Cyan) */}
+                    {svgPoints.length >= 3 && divideMode !== 'manual' && (
+                      <line
+                        x1={svgPoints[safeRefEdgeIdx][0]}
+                        y1={svgPoints[safeRefEdgeIdx][1]}
+                        x2={svgPoints[(safeRefEdgeIdx + 1) % svgPoints.length][0]}
+                        y2={svgPoints[(safeRefEdgeIdx + 1) % svgPoints.length][1]}
+                        stroke="#06b6d4"
+                        strokeWidth="4.5"
+                        strokeDasharray="8 5"
+                      />
+                    )}
+
+                    {/* Manual Cut Line on Offline SVG */}
+                    {manualCutPts.length >= 2 && (
+                      <polyline
+                        points={manualCutPts
+                          .map((p) => {
+                            const [sx, sy] = svgProj.toSvg(p.x, p.y);
+                            return `${sx.toFixed(1)},${sy.toFixed(1)}`;
+                          })
+                          .join(' ')}
+                        fill="none"
+                        stroke="#e11d48"
+                        strokeWidth="3"
+                        strokeDasharray="6 4"
+                      />
+                    )}
+                    {manualCutPts.map((p, idx) => {
+                      const [sx, sy] = svgProj.toSvg(p.x, p.y);
+                      return (
+                        <circle
+                          key={`mc-${idx}`}
+                          cx={sx}
+                          cy={sy}
+                          r="5"
+                          fill="#e11d48"
+                          stroke="#ffffff"
+                          strokeWidth="1.5"
+                        />
+                      );
+                    })}
+
+                    {/* Edge lengths */}
+                    {stats.sides.map((len, i) => {
+                      const a = svgPoints[i];
+                      const b = svgPoints[(i + 1) % svgPoints.length];
+                      if (!a || !b) return null;
+                      const mx = (a[0] + b[0]) / 2;
+                      const my = (a[1] + b[1]) / 2;
+                      return (
+                        <text
+                          key={`el-${i}`}
+                          x={mx}
+                          y={my - 5}
+                          textAnchor="middle"
+                          fontSize="11"
+                          fontWeight="600"
+                          fill="#0f172a"
+                        >
+                          {len.toFixed(1)} m
+                        </text>
+                      );
+                    })}
+
+                    {/* Draggable Vertices */}
+                    {svgPoints.map((p, idx) => (
+                      <g
+                        key={`v-${idx}`}
+                        data-vertex="true"
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          setDragIdx(idx);
+                        }}
+                        className="cursor-move"
+                      >
+                        <circle
+                          cx={p[0]}
+                          cy={p[1]}
+                          r="8"
+                          fill="#c9972c"
+                          stroke="#0f172a"
+                          strokeWidth="2"
+                        />
+                        <text
+                          x={p[0] + 12}
+                          y={p[1] - 6}
+                          fontSize="11"
+                          fontWeight="700"
+                          fill="#0f172a"
+                        >
+                          P{idx + 1}
+                        </text>
+                      </g>
+                    ))}
+                  </svg>
+                </div>
+              )}
+
+              <div className="border-t border-slate-100 bg-slate-50 px-3 py-2 text-[11px] text-slate-600 hc-muted">
+                {clickTool === 'georef_anchor'
+                  ? 'Mode Letakkan Georeferensi: Klik lokasi lahan pada peta satelit untuk memindahkan pusat poligon jiplakan.'
+                  : clickTool === 'manual_cut'
+                  ? 'Mode Garis Bagi Manual: Klik 2 titik melintasi bidang untuk menggambar garis potong merah, lalu tekan "Potong Bidang".'
+                  : sketch.mode === 'geo'
+                  ? 'Klik peta untuk menambah patok P1..Pn (atau Pinpoint). Garis biru putus-putus menandakan Garis Referensi Bagi Bidang.'
+                  : 'Mode Kanvas Offline (meter): Klik kanvas untuk menambah patok, seret lingkaran emas untuk menggeser.'}
+              </div>
+            </div>
+
+            {/* GEOREFERENSI & JIPLAK BIDANG DARI GAMBAR / KAMERA */}
+            <div ref={georefSectionRef}>
+              <GeorefTracePanel
+                defaultAnchorLat={defaultGeorefAnchor.lat}
+                defaultAnchorLon={defaultGeorefAnchor.lon}
+                externalAnchor={georefExternalAnchor}
+                externalApplySeq={georefApplySeq}
+                externalHidePreviewSeq={georefHidePreviewSeq}
+                externalShowPreviewSeq={georefShowPreviewSeq}
+                externalExpandSeq={georefExpandSeq}
+                isPickingAnchor={clickTool === 'georef_anchor'}
+                onTogglePickAnchor={handleToggleGeorefPickAnchor}
+                onOverlayChange={setGeorefOverlay}
+                onFocusOverlayOnMap={handleFocusGeorefOverlay}
+                onApplyToTab4={handleApplyGeorefToTab4}
+                onNotify={onNotify}
+                formContext={{
+                  serviceId: state.activeServiceId,
+                  kel: state.form.kel,
+                  kec: state.form.kec,
+                  nama: state.form.nama,
+                  luasM2: formLuasM2,
+                }}
+              />
+            </div>
+
+            {/* ARCGIS PRO-STYLE DIVIDE (MENU BAGI BIDANG) PANEL */}
+            <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <Scissors className="h-4 w-4 text-[#183a63]" />
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#183a63]">
+                      Menu Bagi Bidang (Divide — Gaya ArcGIS Pro)
+                    </h3>
+                    <p className="text-[11px] text-slate-500 hc-muted">
+                      Pilih garis referensi antar 2 patok (garis biru putus-putus di peta), lalu bagi rata, pecah sesuai luas (m²), atau potong manual.
+                    </p>
+                  </div>
+                </div>
+                {subParcels.length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateSketch((prev) => ({
+                        ...prev,
+                        subParcels: [],
+                        rasterDataUrl: '',
+                      }))
+                    }
+                    className="inline-flex h-7 items-center gap-1 rounded border border-red-200 bg-red-50 px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-100 hc-card"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>Reset Pembagian</span>
+                  </button>
+                )}
+              </div>
+
+              {/* 3 Divide Method Tabs */}
+              <div className="mb-3 grid grid-cols-3 gap-1.5 rounded-md border border-slate-200 bg-slate-50 p-1 hc-surface">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDivideMode('equal');
+                    if (clickTool === 'manual_cut') setClickTool('vertex');
+                  }}
+                  className={`h-8 rounded text-xs font-semibold transition-colors ${
+                    divideMode === 'equal'
+                      ? 'bg-[#183a63] text-white hc-active'
+                      : 'text-slate-600 hover:bg-white'
+                  }`}
+                >
+                  Bagi Rata (Equal)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDivideMode('by_area');
+                    if (clickTool === 'manual_cut') setClickTool('vertex');
+                  }}
+                  className={`h-8 rounded text-xs font-semibold transition-colors ${
+                    divideMode === 'by_area'
+                      ? 'bg-[#183a63] text-white hc-active'
+                      : 'text-slate-600 hover:bg-white'
+                  }`}
+                >
+                  Pecah Sesuai Luas
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDivideMode('manual');
+                    setClickTool('manual_cut');
+                  }}
+                  className={`h-8 rounded text-xs font-semibold transition-colors ${
+                    divideMode === 'manual'
+                      ? 'bg-rose-600 text-white'
+                      : 'text-slate-600 hover:bg-white'
+                  }`}
+                >
+                  Gambar Manual di Peta
+                </button>
+              </div>
+
+              {sketch.points.length < 3 ? (
+                <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-center text-xs text-slate-500">
+                  Gambar atau plot minimal <strong>3 titik patok</strong> bidang terlebih dahulu agar Menu Bagi Bidang dapat digunakan.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {/* Shared Reference Edge + Direction Controls for Equal & By Area */}
+                  {(divideMode === 'equal' || divideMode === 'by_area') && (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          Garis Referensi (Antar 2 Patok)
+                        </label>
+                        <select
+                          value={safeRefEdgeIdx}
+                          onChange={(e) => setRefEdgeIdx(Number(e.target.value))}
+                          className="font-mono-num h-9 w-full min-w-0 max-w-full rounded-md border border-cyan-500 bg-cyan-50/40 px-2 text-xs font-semibold text-slate-900 outline-none focus:border-[#183a63]"
+                        >
+                          {sketch.points.map((_, idx) => {
+                            const nextIdx = (idx + 1) % sketch.points.length;
+                            const dir = getEdgeCardinalDirection(sketch, idx);
+                            const len = stats.sides[idx] ?? 0;
+                            return (
+                              <option key={idx} value={idx}>
+                                Sisi {idx + 1}: P{idx + 1} → P{nextIdx + 1} ({formatLengthCompact(len)} · {dir.code})
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          Arah Garis Pembagi
+                        </label>
+                        <select
+                          value={divideOrientation}
+                          onChange={(e) => setDivideOrientation(e.target.value as DivideOrientation)}
+                          className="h-9 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-2 text-xs outline-none focus:border-[#183a63]"
+                        >
+                          <option value="perpendicular">
+                            Tegak Lurus Garis Referensi (Membagi Lebar Muka)
+                          </option>
+                          <option value="parallel">
+                            Sejajar Garis Referensi (Irisan Lapis Depan–Belakang)
+                          </option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          Urutan Mulai Pembagian
+                        </label>
+                        <select
+                          value={divideStartSide}
+                          onChange={(e) => setDivideStartSide(e.target.value as DivideStartSide)}
+                          className="h-9 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-2 text-xs outline-none focus:border-[#183a63]"
+                        >
+                          <option value="from_ref">Mulai dari Patok Awal / Sisi Referensi</option>
+                          <option value="from_opposite">Balik Arah (Dari Patok Akhir / Seberang)</option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Mode 1: Equal Parts */}
+                  {divideMode === 'equal' && (
+                    <div className="flex flex-wrap items-end justify-between gap-3 rounded-md border border-slate-200 bg-slate-50 p-3 hc-alert">
+                      <div className="flex flex-wrap items-end gap-3">
+                        <div>
+                          <label className="mb-1 block text-xs font-semibold text-slate-700">
+                            Jumlah Bagian (Kavling)
+                          </label>
+                          <input
+                            type="number"
+                            min={2}
+                            max={50}
+                            value={equalPartsCount}
+                            onChange={(e) =>
+                              setEqualPartsCount(Math.max(2, Math.min(50, Number(e.target.value) || 2)))
+                            }
+                            className="font-mono-num h-9 w-28 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-bold"
+                          />
+                        </div>
+                        <div className="pb-1.5 text-xs text-slate-600 hc-muted">
+                          Luas per kavling:{' '}
+                          <strong className="font-mono-num text-[#183a63]">
+                            {(stats.area / Math.max(2, equalPartsCount)).toLocaleString('id-ID', {
+                              maximumFractionDigits: 2,
+                            })}{' '}
+                            m²
+                          </strong>{' '}
+                          (presisi otomatis mengikuti bentuk bidang)
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleRunEqualDivide}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#183a63] px-4 text-xs font-semibold text-white hover:bg-[#122c4d] hc-active"
+                      >
+                        <Scissors className="h-3.5 w-3.5" />
+                        <span>Bagi Rata ({equalPartsCount} Bagian)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Mode 2: By Area */}
+                  {divideMode === 'by_area' && (
+                    <div className="space-y-2.5 rounded-md border border-slate-200 bg-slate-50 p-3 hc-alert">
+                      <div className="flex flex-wrap items-end gap-3">
+                        <div className="min-w-[220px] flex-1">
+                          <label className="mb-1 block text-xs font-semibold text-slate-700">
+                            Target Luas per Kavling dalam m² (pisahkan koma jika lebih dari 1)
+                          </label>
+                          <input
+                            type="text"
+                            value={targetAreasText}
+                            onChange={(e) => setTargetAreasText(e.target.value)}
+                            placeholder="Contoh: 150 atau 150, 200, 120"
+                            className="font-mono-num h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleRunAreaDivide}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#183a63] px-4 text-xs font-semibold text-white hover:bg-[#122c4d] hc-active"
+                        >
+                          <Scissors className="h-3.5 w-3.5" />
+                          <span>Pecah Sesuai Luas</span>
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <label className="inline-flex cursor-pointer items-center gap-2 text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={includeRemainder}
+                            onChange={(e) => setIncludeRemainder(e.target.checked)}
+                            className="h-4 w-4 rounded accent-[#183a63]"
+                          />
+                          <span>Jadikan sisa luas otomatis sebagai kavling terakhir</span>
+                        </label>
+                        <span className="font-mono-num text-[11px] font-semibold text-slate-600">
+                          Diminta: {parsedTargetSum.toFixed(1)} m² · Sisa:{' '}
+                          <strong
+                            className={
+                              stats.area - parsedTargetSum < 0 ? 'text-red-700' : 'text-emerald-700'
+                            }
+                          >
+                            {(stats.area - parsedTargetSum).toFixed(1)} m²
+                          </strong>
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Mode 3: Manual Cut Line on Map */}
+                  {divideMode === 'manual' && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-rose-200 bg-rose-50/70 p-3 text-xs hc-alert">
+                      <div className="space-y-0.5">
+                        <div className="font-bold text-rose-950">
+                          Gambar Garis Potong Manual di Peta ({manualCutPts.length} titik garis)
+                        </div>
+                        <p className="text-[11px] text-rose-900/90">
+                          Klik 2 titik melintasi bidang di peta di atas, lalu tekan <strong>Potong Bidang</strong>. Dapat diulang berkali-kali untuk membelah kavling hasil bagi.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setClickTool('manual_cut')}
+                          className={`h-8 rounded-md px-2.5 text-xs font-semibold ${
+                            clickTool === 'manual_cut'
+                              ? 'bg-rose-700 text-white'
+                              : 'border border-rose-300 bg-white text-rose-800'
+                          }`}
+                        >
+                          {clickTool === 'manual_cut' ? 'Mode Gambar Aktif' : 'Aktifkan Gambar'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={manualCutPts.length < 2}
+                          onClick={handleRunManualCut}
+                          className="inline-flex h-8 items-center gap-1 rounded-md bg-[#183a63] px-3 text-xs font-semibold text-white hover:bg-[#122c4d] disabled:opacity-40 hc-active"
+                        >
+                          <Scissors className="h-3.5 w-3.5" />
+                          <span>Potong Bidang</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={manualCutPts.length === 0}
+                          onClick={() => setManualCutPts((prev) => prev.slice(0, -1))}
+                          className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-700 disabled:opacity-40 hc-card"
+                        >
+                          Undo
+                        </button>
+                        <button
+                          type="button"
+                          disabled={manualCutPts.length === 0}
+                          onClick={() => setManualCutPts([])}
+                          className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs text-red-700 disabled:opacity-40 hc-card"
+                        >
+                          Hapus Garis
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Results Table for Divided Sub-Parcels */}
+                  {subParcels.length >= 2 && (
+                    <div className="overflow-hidden rounded-md border border-slate-200">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
+                        <span className="text-xs font-bold text-slate-800">
+                          Hasil Pembagian ({subParcels.length} Kavling)
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={handleCopySubParcelsSummary}
+                            className="inline-flex h-7 items-center gap-1 rounded border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 hc-card"
+                          >
+                            <Copy className="h-3 w-3" />
+                            <span>Salin Ringkasan</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleExportSubParcelsGeoJson}
+                            className="inline-flex h-7 items-center gap-1 rounded bg-[#183a63] px-2.5 text-[11px] font-semibold text-white hover:bg-[#122c4d] hc-active"
+                          >
+                            <Download className="h-3 w-3" />
+                            <span>Ekspor {subParcels.length} Kavling (GeoJSON)</span>
+                          </button>
+                        </div>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full border-collapse text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-slate-200 bg-white text-[11px] font-bold text-slate-500">
+                              <th className="px-3 py-1.5">Kavling</th>
+                              <th className="px-3 py-1.5">Luas (m²)</th>
+                              <th className="px-3 py-1.5">Persen</th>
+                              <th className="px-3 py-1.5">Keliling</th>
+                              <th className="px-3 py-1.5 text-right">Aksi</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {subParcels.map((sp) => {
+                              const total = subParcels.reduce((s, p) => s + p.area, 0) || 1;
+                              return (
+                                <tr key={sp.id}>
+                                  <td className="px-3 py-2 font-semibold text-slate-900">
+                                    <span className="inline-flex items-center gap-2">
+                                      <span
+                                        className="inline-block h-2.5 w-2.5 rounded-sm"
+                                        style={{ backgroundColor: sp.color }}
+                                      />
+                                      <span>{sp.label}</span>
+                                    </span>
+                                  </td>
+                                  <td className="font-mono-num px-3 py-2 font-bold text-[#183a63]">
+                                    {sp.area.toLocaleString('id-ID', {
+                                      maximumFractionDigits: 2,
+                                    })}{' '}
+                                    m²
+                                  </td>
+                                  <td className="font-mono-num px-3 py-2 text-slate-600">
+                                    {((sp.area / total) * 100).toFixed(1)}%
+                                  </td>
+                                  <td className="font-mono-num px-3 py-2 text-slate-600">
+                                    {sp.perim.toFixed(1)} m
+                                  </td>
+                                  <td className="px-3 py-2 text-right">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleUseSubParcelAsActive(sp)}
+                                      className="h-6 rounded border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 hc-card"
+                                      title="Jadikan kavling ini sebagai poligon aktif"
+                                    >
+                                      Jadikan Aktif
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Right Column: Upgraded Coordinate Importer, Pinpoint 10m Validator, & Print Options */}
+          <div className="space-y-4 lg:col-span-4">
+            {/* Forgiving Multi-Format Coordinate / DMS / TM-3° / UTM / WKT Importer */}
+            <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#183a63]">
+                  Input Koordinat (Multi-Format)
+                </h3>
+                <button
+                  type="button"
+                  onClick={handleInsertSampleCoords}
+                  className="inline-flex h-6 items-center gap-1 rounded border border-[#b5851d]/40 bg-amber-50 px-2 text-[10px] font-semibold text-[#855e0d] hover:bg-amber-100 hc-card"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  <span>Contoh Bitung</span>
+                </button>
+              </div>
+
+              <div className="mb-2">
+                <label className="mb-1 block text-[11px] font-semibold text-slate-600 hc-muted">
+                  Sistem Koordinat Input
+                </label>
+                <select
+                  value={coordCrs}
+                  onChange={(e) => setCoordCrs(e.target.value as CoordinateCrs)}
+                  className="h-8 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-2 text-xs outline-none focus:border-[#183a63]"
+                >
+                  <option value="auto">Otomatis (WGS84 / DMS / TM-3° 51.2 / UTM 51N)</option>
+                  <option value="wgs84">WGS84 Geografis (Lat, Lon atau DMS)</option>
+                  <option value="tm3_512">TM-3° Zona 51.2 — BPN Sulawesi Utara (X, Y)</option>
+                  <option value="utm_51n">UTM Zona 51N — WGS84 (Easting, Northing)</option>
+                  <option value="local">Koordinat Lokal Meter (X, Y)</option>
+                </select>
+              </div>
+
+              <textarea
+                rows={5}
+                value={coordInput}
+                onChange={(e) => setCoordInput(e.target.value)}
+                placeholder={`Mendukung semua format umum:\n• 1.441800, 125.188500\n• P1: 1,441800; 125,188500\n• 1°26'30.5"LU 125°11'18.6"BT\n• TM-3° 51.2 / UTM 51N / WKT / GeoJSON`}
+                className="font-mono-num w-full rounded-md border border-slate-300 p-2 text-[11px] outline-none focus:border-[#183a63]"
+              />
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleParseCoords}
+                  className="inline-flex h-8 flex-1 items-center justify-center rounded-md bg-[#183a63] px-3 text-xs font-semibold text-white hover:bg-[#122c4d] hc-active"
+                >
+                  Plot ke Peta
+                </button>
+                <button
+                  type="button"
+                  onClick={() => uploadRef.current?.click()}
+                  className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hc-card"
+                >
+                  <FileUp className="h-3.5 w-3.5" />
+                  <span>GeoJSON / CSV</span>
+                </button>
+                <input
+                  ref={uploadRef}
+                  type="file"
+                  accept=".geojson,.json,.csv,.txt,.wkt"
+                  onChange={handleUploadFile}
+                  className="hidden"
+                />
+              </div>
+              <p className="mt-1.5 text-[10px] leading-relaxed text-slate-500 hc-muted">
+                Dukung pemisah koma/titik-koma/tab Excel, koma desimal Indonesia, label P1/Titik 1, DMS (N/S/E/W &amp; LU/LS/BT/BB), tautan Google Maps, TM-3° 51.2, UTM 51N, WKT &amp; GeoJSON.
+              </p>
+            </div>
+
+            {/* 10m Pinpoint Radius Validator */}
+            <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
+              <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#183a63]">
+                Validator Pinpoint Radius 10 Meter (s48 / s64b)
+              </h3>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={pinInput}
+                  onChange={(e) => setPinInput(e.target.value)}
+                  placeholder="Lat, Lon / DMS / Link Google Maps"
+                  className="font-mono-num h-8 flex-1 rounded-md border border-slate-300 px-2 text-xs outline-none focus:border-[#183a63]"
+                />
+                <button
+                  type="button"
+                  onClick={handleParsePin}
+                  className="h-8 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 hc-card"
+                >
+                  Pasang
+                </button>
+              </div>
+              {pinValidation && (
+                <div
+                  className={`mt-2 rounded-md border p-2.5 text-xs hc-alert ${
+                    pinValidation.ok
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+                      : 'border-red-300 bg-red-50 text-red-950'
+                  }`}
+                >
+                  {pinValidation.text}
+                </div>
+              )}
+            </div>
+
+            {/* Print & Label Options for tandabatas16 */}
+            <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#183a63]">
+                  Opsi Cetak &amp; Label Peta (tandabatas16)
+                </h3>
+                <button
+                  type="button"
+                  onClick={toggleAllMapLabels}
+                  className="text-[11px] font-semibold text-[#183a63] underline-offset-2 hover:underline"
+                >
+                  {hasAnyLabelVisible ? 'Sembunyikan Semua' : 'Tampilkan Semua'}
+                </button>
+              </div>
+              <div className="space-y-2 text-xs">
+                {(
+                  [
+                    ['includeBasemap', 'Sertakan Citra Peta Satelit (Raster Basemap)'],
+                    ['showEdgeBoundaries', 'Tampilkan Label Tetangga Batas di Setiap Sisi'],
+                    ['showSideLengths', 'Tampilkan Panjang Sisi (meter)'],
+                    ['showVertexLabels', 'Tampilkan Nomor Patok (P1, P2, ...)'],
+                    ['showCoordTable', 'Lampiran Tabel Koordinat Titik Sudut'],
+                  ] as Array<[keyof SketchOptions, string]>
+                ).map(([key, label]) => (
+                  <label key={key} className="flex cursor-pointer items-center gap-2 text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(opts[key])}
+                      onChange={() => toggleOpt(key)}
+                      className="h-4 w-4 rounded accent-[#183a63]"
+                    />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </div>
+
+              <div className="mt-3 grid grid-cols-1 gap-2 border-t border-slate-100 pt-2.5 text-xs sm:grid-cols-2">
+                <div>
+                  <span className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    Ukuran Label
+                  </span>
+                  <div className="inline-flex h-7 w-full overflow-hidden rounded border border-slate-300 bg-white hc-card">
+                    {(
+                      [
+                        ['sm', 'Kecil'],
+                        ['md', 'Sedang'],
+                        ['lg', 'Besar'],
+                      ] as Array<[SketchLabelScale, string]>
+                    ).map(([val, lbl]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => updateOptsPatch({ labelScale: val })}
+                        className={`flex-1 text-[11px] font-semibold ${
+                          (opts.labelScale || 'md') === val
+                            ? 'bg-[#183a63] text-white hc-active'
+                            : 'text-slate-600 hover:bg-slate-100'
+                        }`}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <span className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    Jarak dari Garis
+                  </span>
+                  <div className="inline-flex h-7 w-full overflow-hidden rounded border border-slate-300 bg-white hc-card">
+                    {(
+                      [
+                        ['compact', 'Dekat'],
+                        ['auto', 'Otomatis'],
+                        ['far', 'Jauh'],
+                      ] as Array<[SketchLabelOffset, string]>
+                    ).map(([val, lbl]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => updateOptsPatch({ labelOffset: val })}
+                        className={`flex-1 text-[11px] font-semibold ${
+                          (opts.labelOffset || 'auto') === val
+                            ? 'bg-[#183a63] text-white hc-active'
+                            : 'text-slate-600 hover:bg-slate-100'
+                        }`}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom Row: Per-Edge Cardinal Boundary Editor + Coordinate Table */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {/* Per-Edge Boundary Editor */}
+          <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#183a63]">
+                Editor Tetangga Batas per Sisi Poligon
+              </h3>
+              <button
+                type="button"
+                onClick={handlePullBoundariesFromForm}
+                className="h-7 rounded border border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 hc-card"
+              >
+                Ambil dari Formulir
+              </button>
+            </div>
+            {sketch.points.length < 3 ? (
+              <p className="py-4 text-center text-xs text-slate-500">
+                Gambar minimal 3 titik untuk mengedit nama tetangga batas setiap sisi.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {sketch.points.map((_, idx) => {
+                  const nextIdx = (idx + 1) % sketch.points.length;
+                  const dir = getEdgeCardinalDirection(sketch, idx);
+                  const len = stats.sides[idx] ?? 0;
+                  return (
+                    <div key={idx} className="flex items-center gap-2 text-xs">
+                      <span className="font-mono-num w-36 shrink-0 truncate text-[11px] font-semibold text-slate-600 hc-muted">
+                        P{idx + 1}→P{nextIdx + 1} ({dir.code} · {formatLengthCompact(len)})
+                      </span>
+                      <input
+                        type="text"
+                        value={sketch.edgeBoundaries?.[idx] || ''}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          onUpdateSketch((prev) => ({
+                            ...prev,
+                            edgeBoundaries: { ...prev.edgeBoundaries, [idx]: val },
+                            rasterDataUrl: '',
+                          }));
+                        }}
+                        placeholder={`Tetangga sisi ${dir.label}`}
+                        className="h-8 flex-1 rounded border border-slate-300 px-2 text-xs outline-none focus:border-[#183a63]"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Coordinate Table */}
+          <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
+            <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#183a63]">
+                Tabel Koordinat Titik Sudut ({sketch.points.length})
+              </h3>
+              <button
+                type="button"
+                onClick={handleCopyCoordTable}
+                disabled={sketch.points.length === 0}
+                className="inline-flex h-7 items-center gap-1 rounded border border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 hc-card"
+              >
+                <Copy className="h-3 w-3" />
+                <span>Salin Tabel</span>
+              </button>
+            </div>
+            {sketch.points.length === 0 ? (
+              <p className="py-4 text-center text-xs text-slate-500">
+                Belum ada titik sudut yang ditambahkan.
+              </p>
+            ) : (
+              <div className="workspace-scroll max-h-60 overflow-auto">
+                <table className="w-full min-w-[340px] border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-500">
+                      <th className="px-2 py-1.5">Titik</th>
+                      <th className="px-2 py-1.5">
+                        {sketch.mode === 'geo' ? 'Lintang (Lat)' : 'Y (m)'}
+                      </th>
+                      <th className="px-2 py-1.5">
+                        {sketch.mode === 'geo' ? 'Bujur (Lon)' : 'X (m)'}
+                      </th>
+                      <th className="px-2 py-1.5">Sisi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 font-mono-num text-[11px]">
+                    {sketch.points.map((p, i) => {
+                      const dir =
+                        sketch.points.length >= 3
+                          ? getEdgeCardinalDirection(sketch, i).code
+                          : '-';
+                      const len =
+                        stats.sides[i] !== undefined ? formatLengthCompact(stats.sides[i]) : '-';
+                      return (
+                        <tr key={i}>
+                          <td className="px-2 py-1.5 font-bold text-[#183a63]">P{i + 1}</td>
+                          <td className="px-2 py-1.5">
+                            {sketch.mode === 'geo' ? p.y.toFixed(6) : p.y.toFixed(2)}
+                          </td>
+                          <td className="px-2 py-1.5">
+                            {sketch.mode === 'geo' ? p.x.toFixed(6) : p.x.toFixed(2)}
+                          </td>
+                          <td className="px-2 py-1.5">
+                            {dir} ({len})
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

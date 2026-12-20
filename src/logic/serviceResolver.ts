@@ -1,0 +1,1628 @@
+import type {
+  AlertItem,
+  AppState,
+  FormDataState,
+  ResolvedServiceConfig,
+  ResolvedToggle,
+  SchemeItem,
+  SketchState,
+} from '../types';
+import { COMPANION_CATALOG } from '../data/companionCatalog';
+import {
+  getServiceById,
+  PNBP_PASAL10_NOTE,
+  SERVICE_SCHEMES,
+  TAK_FIELD_SERVICES,
+} from '../data/services';
+
+export const STORAGE_KEY = 'simpel_pertanahan_bitung_v30_react';
+const LEGACY_STORAGE_KEYS = [
+  'simpel_pertanahan_bitung_v29_carbon_merged',
+  'simpel_pertanahan_bitung_v28_carbon_merged',
+];
+
+export function createDefaultForm(): FormDataState {
+  const today = new Date().toISOString().slice(0, 10);
+  return {
+    nama: '',
+    nik: '',
+    umur: '',
+    agama: '',
+    pekerjaan: '',
+    hp: '',
+    alamat: '',
+    kec: '',
+    kel: '',
+    letak: '',
+    noHak: '',
+    luas: '',
+    nib: '',
+    dasarPerolehan: '',
+    penggunaan: '',
+    tahunKuasai: '',
+    perolehDari: '',
+    batasU: '',
+    batasT: '',
+    batasS: '',
+    batasB: '',
+    saksi1: '',
+    saksi2: '',
+    tanggal: today,
+    namaBH: '',
+    jabatan: '',
+    npwp: '',
+    pihakLain: '',
+    noDokPendukung: '',
+    jenisHak: '',
+  };
+}
+
+export function createDefaultSketch(): SketchState {
+  return {
+    mode: 'geo',
+    scaleM: 5,
+    basemap: 'google_hybrid',
+    points: [],
+    pinpoint: null,
+    edgeBoundaries: {},
+    opts: {
+      includeBasemap: true,
+      showEdgeBoundaries: true,
+      showSideLengths: true,
+      showCoordTable: false,
+    },
+    rasterDataUrl: '',
+    subParcels: [],
+  };
+}
+
+export function createDefaultState(): AppState {
+  return {
+    activeServiceId: 's1',
+    activeSubTab: 'sub-permohonan',
+    activeCompanionKey: '',
+    paperSize: 'f4',
+    schemeSelection: {},
+    form: createDefaultForm(),
+    dynState: {},
+    manualChecks: {},
+    takSnapshot: null,
+    sketch: createDefaultSketch(),
+  };
+}
+
+export function loadPersistedState(): AppState {
+  const fallback = createDefaultState();
+  try {
+    let raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      for (const legacy of LEGACY_STORAGE_KEYS) {
+        const hit = localStorage.getItem(legacy);
+        if (hit) {
+          raw = hit;
+          break;
+        }
+      }
+    }
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<AppState>;
+    const mergedForm = { ...fallback.form, ...(parsed.form || {}) };
+    const isUntouchedDefaultS45 =
+      parsed.activeServiceId === 's45' &&
+      !mergedForm.nama.trim() &&
+      !mergedForm.nik.trim() &&
+      !mergedForm.luas.trim() &&
+      (!Array.isArray(parsed.sketch?.points) || parsed.sketch.points.length === 0);
+
+    return {
+      ...fallback,
+      ...parsed,
+      activeServiceId: isUntouchedDefaultS45 ? 's1' : parsed.activeServiceId || fallback.activeServiceId,
+      form: mergedForm,
+      schemeSelection: { ...(parsed.schemeSelection || {}) },
+      dynState: { ...(parsed.dynState || {}) },
+      manualChecks: { ...(parsed.manualChecks || {}) },
+      sketch: {
+        ...fallback.sketch,
+        ...(parsed.sketch || {}),
+        points: Array.isArray(parsed.sketch?.points) ? parsed.sketch.points : [],
+        edgeBoundaries: parsed.sketch?.edgeBoundaries ? { ...parsed.sketch.edgeBoundaries } : {},
+        opts: { ...fallback.sketch.opts, ...(parsed.sketch?.opts || {}) },
+        subParcels: Array.isArray(parsed.sketch?.subParcels) ? parsed.sketch.subParcels : [],
+      },
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function savePersistedState(state: AppState): void {
+  try {
+    // Avoid storing huge base64 PNG rasters if localStorage is tight
+    const compact: AppState = {
+      ...state,
+      sketch: {
+        ...state.sketch,
+        rasterDataUrl:
+          state.sketch.rasterDataUrl && state.sketch.rasterDataUrl.length < 350_000
+            ? state.sketch.rasterDataUrl
+            : '',
+      },
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
+  } catch {
+    // Fallback without rasterDataUrl if quota exceeded
+    try {
+      const stripped: AppState = {
+        ...state,
+        sketch: { ...state.sketch, rasterDataUrl: '' },
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(stripped));
+    } catch {
+      // Ignore storage quota errors in private mode
+    }
+  }
+}
+
+export function parseLuasToM2(str: string): number {
+  if (!str) return 0;
+  const s = String(str).trim().toLowerCase();
+  const isHa = /ha|hektar/.test(s);
+  const cleaned = s
+    .replace(/m2|m²|ha|hektar/gi, '')
+    .replace(/\s+/g, '')
+    .replace(/\.(?=\d{3}(?:\D|$))/g, '')
+    .replace(',', '.');
+  const num = parseFloat(cleaned);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return isHa ? num * 10000 : num;
+}
+
+export interface WnaValidationResult {
+  valid: boolean;
+  level: 'info' | 'warning' | 'success';
+  title: string;
+  message: string;
+}
+
+export function validateWnaHunian(
+  luasM2: number,
+  jumlahBidang: number,
+  isPerwakilanAsing: boolean
+): WnaValidationResult {
+  if (isPerwakilanAsing) {
+    return {
+      valid: true,
+      level: 'info',
+      title: 'Pengecualian Perwakilan Asing (Pasal 186 ayat (3) Permen 18/2021)',
+      message:
+        'Pembatasan luas 2.000 m² dan 1 bidang dikecualikan bagi Perwakilan Negara Asing dan/atau Perwakilan Badan Internasional.',
+    };
+  }
+  const luas = Number(luasM2) || 0;
+  const bidang = Number(jumlahBidang) || 1;
+  if (luas > 2000 || bidang > 1) {
+    return {
+      valid: false,
+      level: 'warning',
+      title: 'PERHATIAN: Melebihi Batas Hunian WNA (Pasal 186 ayat (1)-(2) Permen 18/2021)',
+      message: `Kepemilikan rumah tapak Orang Asing dibatasi kategori rumah mewah, maks. 1 bidang per orang/keluarga, dan luas paling luas 2.000 m² (terbaca: ${
+        luas > 0 ? luas.toLocaleString('id-ID') + ' m²' : 'belum diisi'
+      }, ${bidang} bidang). Permohonan melebihi batas ini WAJIB melampirkan IZIN MENTERI ATR/BPN dengan pertimbangan dampak positif ekonomi dan sosial.`,
+    };
+  }
+  return {
+    valid: true,
+    level: 'success',
+    title: 'Memenuhi Batas Hunian WNA (Pasal 186 Permen 18/2021)',
+    message: `${
+      luas > 0
+        ? `Luas ${luas.toLocaleString('id-ID')} m² memenuhi batas <= 2.000 m² dan 1 bidang.`
+        : 'Isi kolom Luas Tanah untuk verifikasi otomatis (batas <= 2.000 m², 1 bidang).'
+    } Pastikan kategori rumah mewah dan memenuhi batasan harga minimal sesuai Kepmen ATR/BPN.`,
+  };
+}
+
+export function getActiveScheme(
+  serviceId: string,
+  schemeSelection: Record<string, string>
+): SchemeItem | null {
+  const def = SERVICE_SCHEMES[serviceId];
+  if (!def || !def.items.length) return null;
+  const chosenId = schemeSelection[serviceId] || def.items[0].id;
+  return def.items.find((it) => it.id === chosenId) || def.items[0];
+}
+
+export function resolveServiceConfig(
+  serviceId: string,
+  dyn: Record<string, boolean>,
+  form: Pick<FormDataState, 'luas' | 'penggunaan'>,
+  schemeSelection: Record<string, string>
+): ResolvedServiceConfig {
+  const srv = getServiceById(serviceId);
+  const toggles: ResolvedToggle[] = [];
+  const extraReqs: string[] = [];
+  const alerts: AlertItem[] = [];
+  let outputBadge = '';
+  let effectiveSla = srv.sla;
+  let tujuanSurat = 'Kepala Kantor Pertanahan Kota Bitung';
+  let tujuanSuratHtml =
+    'Kepada Yth.<br/><strong>Kepala Kantor Pertanahan Kota Bitung</strong><br/>di –<br/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<strong>Bitung</strong>';
+
+  const addToggle = (key: string, label: string, note = '') => {
+    if (!toggles.some((t) => t.key === key)) {
+      toggles.push({ key, label, note });
+    }
+  };
+  const addReq = (txt: string) => {
+    if (txt && !extraReqs.includes(txt) && !srv.baseReqs.includes(txt)) {
+      extraReqs.push(txt);
+    }
+  };
+
+  const scheme = getActiveScheme(serviceId, schemeSelection);
+  if (scheme) {
+    if (scheme.sla) effectiveSla = scheme.sla;
+    (scheme.extraDocs || []).forEach(addReq);
+    (scheme.toggles || []).forEach((t) => {
+      addToggle(t.key, t.label, t.note || '');
+      if (dyn[t.key]) (t.extraDocs || []).forEach(addReq);
+    });
+  }
+
+  // --- KLASTER A (Kelompok 1, 2, 3) ---
+  if (['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8'].includes(serviceId)) {
+    addToggle(
+      'cond_tanah_pertanian',
+      'Objek berupa Tanah Pertanian (Pasal 99 Permen 16/2021)',
+      'PPAT wajib menjelaskan maksud & isi pernyataan kepada calon penerima hak sebelum penandatanganan akta.'
+    );
+    addToggle(
+      'cond_beban_ht',
+      'Objek sedang dibebani Hak Tanggungan (Pasal 104A Permen 16/2021)',
+      'Sesuai Pasal 104A ayat (3), Hak Tanggungan tetap melekat pada Hak Atas Tanah atau HMSRS yang dialihkan.'
+    );
+    addToggle(
+      'cond_catatan_perkara_30h',
+      'Terdapat Catatan Perkara Pengadilan (> 30 hari kalender tanpa perintah status quo/sita)',
+      'Sesuai Pasal 126B ayat (2), pendaftaran peralihan hak TIDAK menghapus catatan perkara pada Buku Tanah.'
+    );
+    addToggle(
+      'cond_sita_pidana',
+      'Terdapat Catatan Sita Pidana pada Buku Tanah (Pasal 127 ayat (7))',
+      'Tanpa izin tertulis penyidik dan/atau Ketua PN, pendaftaran peralihan atas objek Sita Pidana wajib ditolak.'
+    );
+    addToggle(
+      'cond_diatas_hpl_alih',
+      'Objek merupakan HGU/HGB/Hak Pakai di atas tanah Hak Pengelolaan / HPL (Pasal 49 Permen 18/2021)',
+      'Pasal 49 ayat (1)-(4) Permen 18/2021: Peralihan karena PEWARISAN tidak memerlukan persetujuan pemegang HPL; peralihan karena LELANG cukup pemberitahuan kepada pemegang HPL; rekomendasi/persetujuan pemegang HPL TIDAK dikenakan tarif/UWT/biaya lainnya.'
+    );
+
+    if (dyn.cond_tanah_pertanian) {
+      addReq(
+        'Surat Pernyataan Calon Penerima Hak atas Tanah Pertanian (tidak melebihi batas maksimum & tidak absentee/guntai): dibuat sebelum Akta PPAT (Pasal 99 ayat (1) Permen ATR/BPN 16/2021)'
+      );
+    }
+    if (dyn.cond_beban_ht) {
+      addReq(
+        'Surat Persetujuan Tertulis dari Pemegang Hak Tanggungan (Kreditur) dan diketahui oleh Penerima Peralihan Hak: wajib ada sebelum pembuatan Akta PPAT'
+      );
+      addReq('Surat Perjanjian Pengakuan Utang (apabila dipersyaratkan bersama persetujuan pemegang HT)');
+    }
+    if (dyn.cond_catatan_perkara_30h) {
+      addReq(
+        'Surat Pernyataan Para Pihak (Pihak yang Mengalihkan dan Penerima Peralihan) mengetahui objek dalam perkara dan tunduk pada putusan inkracht, ATAU Surat Izin Ketua PN setempat (Pasal 126 ayat (2)-(3) Permen 16/2021)'
+      );
+    }
+    if (dyn.cond_sita_pidana) {
+      addReq(
+        'Surat Izin Tertulis dari Penyidik dan/atau Surat Izin Ketua Pengadilan Negeri setempat untuk pencatatan peralihan/pembebanan hak'
+      );
+    }
+    if (dyn.cond_diatas_hpl_alih) {
+      if (serviceId === 's2') {
+        alerts.push({
+          level: 'success',
+          title: 'Pengecualian Persetujuan HPL (Pasal 49 ayat (4) Permen 18/2021)',
+          text: 'Peralihan Hak Atas Tanah di atas HPL karena PEWARISAN tidak memerlukan rekomendasi/persetujuan dari pemegang HPL.',
+        });
+      } else if (serviceId === 's7') {
+        addReq(
+          'Surat Pemberitahuan pelaksanaan lelang kepada Pemegang Hak Pengelolaan (tidak memerlukan persetujuan — Pasal 49 ayat (2) Permen 18/2021)'
+        );
+      } else {
+        addReq(
+          'Surat Rekomendasi / Persetujuan tertulis dari Pemegang Hak Pengelolaan (TIDAK dikenakan tarif/UWT/biaya lainnya — Pasal 49 ayat (3) Permen 18/2021)'
+        );
+      }
+    }
+    if (serviceId === 's2') {
+      addToggle(
+        'cond_waris_lebih_1',
+        'Ahli Waris lebih dari 1 (satu) orang (Pasal 111 ayat (2)–(5) Permen 16/2021)',
+        'Jika belum ada pembagian waris, hak didaftar sebagai pemilikan bersama seluruh ahli waris.'
+      );
+      alerts.push({
+        level: 'info',
+        title: 'Biaya Pewarisan ≤ 6 Bulan (Pasal 61 ayat (3) PP 24/1997)',
+        text: 'Pendaftaran peralihan hak karena pewarisan yang diajukan dalam waktu 6 (enam) bulan sejak tanggal meninggalnya pewaris tidak dipungut biaya pendaftaran. Surat tanda bukti ahli waris mengacu tempat tinggal pewaris pada waktu meninggal dunia (Pasal 111 ayat (1) huruf c).',
+      });
+      if (dyn.cond_waris_lebih_1) {
+        addReq(
+          'Akta Pembagian Waris (dibuat di bawah tangan oleh semua ahli waris disaksikan 2 saksi ATAU Akta Notaris) / Putusan atau Penetapan Pengadilan — apabila hak akan didaftar atas nama 1 penerima waris tertentu (Pasal 111 ayat (2)–(5))'
+        );
+      }
+    }
+    if (serviceId === 's7') {
+      alerts.push({
+        level: 'warning',
+        title: 'Ketentuan Khusus Lelang (Pasal 35 Permen 13/2017 & Juknis PMNA 3/1997)',
+        text: '1) Objek Sita Perkara yang dilelang eksekusi tetap dapat didaftar peralihannya dengan mencatat gugatan pada Buku Tanah, namun pemenang lelang DILARANG mengalihkan kembali sebelum putusan inkracht (Pasal 35 ayat (3)-(5) Permen 13/2017). 2) Khusus pembeli lelang yang ditunjuk Bank, pendaftaran risalah lelang wajib diajukan paling lama 1 (satu) tahun sejak tanggal Risalah Lelang (jika lewat wajib AJB PPAT).',
+      });
+    }
+    if (serviceId === 's8') {
+      alerts.push({
+        level: 'info',
+        title: 'Merger dengan Likuidasi (Pasal 43 ayat (2) PP 24/1997)',
+        text: 'Penggabungan/peleburan tanpa likuidasi memakai akta penggabungan/peleburan (Pasal 113 Permen 16/2021); bila didahului likuidasi wajib dibuktikan dengan akta pemindahan hak PPAT.',
+      });
+    }
+    alerts.push({
+      level: 'info',
+      title: 'Kewajiban PPAT 7 HK & Izin Alih (Pasal 40 PP 24/1997; Pasal 97–98 Permen 16/2021)',
+      text: 'PPAT wajib menyampaikan akta ke Kantah paling lambat 7 HK sejak penandatanganan (Pasal 40), memastikan kesesuaian sertipikat-el & objek tidak sengketa (Pasal 97), serta memperoleh izin alih sebelum akta bila dipersyaratkan/HP Tanah Negara (Pasal 98). Penolakan tertulis diatur Pasal 45 PP 24/1997.',
+    });
+    if (serviceId === 's1') {
+      alerts.push({
+        level: 'info',
+        title: 'PPJB dari Notaris di Luar Letak Tanah (Pasal 127A Permen ATR/BPN 16/2021)',
+        text: 'Apabila akta PPAT dibuat berdasarkan PPJB yang dibuat di hadapan Notaris dengan tempat kedudukan TIDAK sesuai dengan letak tanah yang diperjanjikan, PPAT wajib meneliti kelengkapan dokumen dengan menerapkan asas kehati-hatian untuk melindungi pemilik sebenarnya dan mengurangi konflik pertanahan.',
+      });
+    }
+    addToggle(
+      'cond_bphtb_belum_verif',
+      'SSPD BPHTB Belum Terverifikasi (SEB 16/SE-HR.01/VIII/2026 angka 9)',
+      'Pendaftaran tanah tetap dilanjutkan dengan Surat Pernyataan Kesediaan Membayar Kekurangan Bayar BPHTB dan pembekuan sementara layanan pertanahan berikutnya.'
+    );
+    addToggle(
+      'cond_bphtb_nihil',
+      'BPHTB Nihil Belum Terverifikasi (SEB 16/SE-HR.01/VIII/2026 angka 10)',
+      'Wajib telah mengajukan permohonan surat keterangan bukan objek BPHTB kepada kepala daerah.'
+    );
+    if (dyn.cond_bphtb_belum_verif) {
+      addReq(
+        'Surat Pernyataan Kesediaan Membayar Kekurangan Bayar BPHTB (Otomatis dibuat — Templat [BPHTB-16], SEB 16/SE-HR.01/VIII/2026 angka 9)'
+      );
+    }
+    if (dyn.cond_bphtb_nihil) {
+      addReq(
+        'Tanda Terima Permohonan Surat Keterangan Bukan Objek BPHTB kepada Kepala Daerah (SEB 16/SE-HR.01/VIII/2026 angka 10 huruf b)'
+      );
+      addReq('Surat Pernyataan Kesediaan Membayar Kekurangan Bayar BPHTB (Otomatis dibuat — Templat [BPHTB-16])');
+    }
+    alerts.push({
+      level: 'info',
+      title: 'Mekanisme BPHTB & NTPD 2026 (SEB ATR/BPN 16/SE-HR.01/VIII/2026 & Mendagri 900.1.13.1/5782/SJ)',
+      text: '1) Pemeriksaan & kode billing BPHTB: paling lama 1 HK untuk berkas lengkap & terintegrasi elektronik (angka 4), atau paling lama 3 HK bila terindikasi nilai tidak wajar / perlu tinjauan lapangan / NOP PBB-P2 belum sesuai / perbedaan material data (angka 3); lewat batas dianggap lengkap & terbit billing (angka 6). 2) NTPD terbit di hari yang sama (hari kerja berikutnya bila libur, angka 7–8). 3) Kekurangan bayar BPHTB ditagih Pemda melalui STPD/SKPDKB (angka 12); pembekuan sementara layanan berikutnya dipantau bersama bila belum selesai dalam 90 hari kalender sejak pencatatan (angka 15).',
+    });
+    alerts.push({
+      level: 'info',
+      title: 'Larangan Perbuatan Hukum Tanah Telantar (Pasal 28 PP 48/2025 jo. Pasal 59 Permen 20/2021)',
+      text: 'Sesuai PP Nomor 48 Tahun 2025 (mencabut PP 20/2021) Pasal 28 & Penjelasan jo. Pasal 59 Permen ATR/BPN 20/2021, bidang tanah yang diusulkan untuk ditetapkan sebagai Tanah Telantar TIDAK dapat dilakukan: (1) peralihan hak, (2) pemecahan, (3) penggabungan, (4) perpanjangan, (5) pembaruan, (6) pembebanan Hak Tanggungan, dan/atau (7) pengusahaan, penggunaan, dan/atau pemanfaatan tanah sampai diterbitkan Keputusan Menteri.',
+    });
+  }
+
+  if (['s9', 's10', 's11'].includes(serviceId)) {
+    addReq('Foto tanda batas/patok yang telah terpasang (geotagging/koordinat) sesuai Pasal 19A Permen 16/2021');
+    addToggle('badanHukum', 'Subjek Badan Hukum / Developer (Site Plan Pemkot Bitung)');
+    addToggle(
+      'cond_beban_ht',
+      'Objek dibebani Hak Tanggungan / beban terdaftar (Pasal 48–50 PP 24/1997)',
+      'Wajib persetujuan tertulis pemegang HT / pihak berwenang sebelum pemecahan, pemisahan, atau penggabungan.'
+    );
+    if (dyn.cond_beban_ht) {
+      addReq(
+        'Surat Persetujuan Tertulis Pemegang Hak Tanggungan / pihak berwenang (Pasal 48 ayat (3), Pasal 49 ayat (3), & Pasal 50 ayat (3) PP 24/1997)'
+      );
+    }
+    addToggle(
+      'perubahanPtp',
+      'Disertai Perubahan Penggunaan Tanah / Rencana Kavling (Juknis PTP 2025)',
+      'Pengukuran kembali memperhatikan batas minimal & maksimum tanah pertanian (Pasal 48(4) PP 24/1997 jo. UU 56/1960) dan kesesuaian RTRW/fungsi sosial (Pasal 42 ayat (4) Permen 16/2021).'
+    );
+    if (dyn.badanHukum) addReq('Site Plan yang disahkan Pemerintah Kota Bitung & Akta Badan Hukum');
+    if (dyn.perubahanPtp) {
+      addReq(
+        'Pertimbangan Teknis Pertanahan (PTP) dalam rangka Penyelenggaraan Kebijakan Penggunaan dan Pemanfaatan Tanah'
+      );
+      addReq(
+        'Sketsa Rencana Pemecahan Bidang Tanah berupa Rencana Tapak Kavling (Siteplan) dari pemohon (khusus Pemecahan Bidang)'
+      );
+    }
+    alerts.push({
+      level: 'info',
+      title: 'Mitigasi Pengukuran, SLA & Syarat Ukur Penggabungan (Perkaban 1/2010 & Pasal 42(1) Permen 16/2021)',
+      text: '1) Pemecahan mengganti sertipikat asal (Pasal 48); Pemisahan mengambil sebagian & sertipikat induk tetap ada (Pasal 49); Penggabungan mensyaratkan sisa jangka waktu sama (Pasal 50). SLA 15 HK berlaku s.d. 5 bidang (>5 bidang waktu disesuaikan; perorangan >5 bidang hanya untuk pewarisan). 2) Khusus Penggabungan (s11): pengukuran kembali wajib apabila sertipikat belum dilampiri GS/SU atau terjadi perubahan tanda batas. 3) Bila hasil ukur lebih kecil dari luas sertipikat induk/siteplan, wajib Berita Acara Menerima Kekurangan Luas.',
+    });
+    alerts.push({
+      level: 'warning',
+      title: 'Larangan Mutlak (Pasal 42(3) Permen 16/2021; Pasal 21(2) Permen 9/2025; Pasal 28 PP 48/2025)',
+      text: '1) Tanah Ulayat MHA DILARANG dipecah atas nama perorangan kecuali diperbolehkan peraturan. 2) Penerima pelimpahan kewenangan DILARANG memecah bidang untuk mengakali batas luas kewenangan penetapan hak (Pasal 21 ayat (2) Permen 9/2025). 3) Bidang usulan Tanah Telantar tidak dapat dipecah/digabung hingga terbit Keputusan Menteri (PP 48/2025).',
+    });
+  }
+
+  if (['s12', 's14', 's17'].includes(serviceId)) {
+    addToggle(
+      'cond_mbr_lintas_sektor',
+      'Pemohon MBR — Program Pendaftaran Tanah Lintas Sektor (SEB 13/SE-HR.01/VII/2026)',
+      'Sporadik (atau PTSL bila lokasi ditetapkan PTSL). Sumber data: BSPS/Bedah Rumah, pembebasan BPHTB/PBG, pembiayaan bank, atau permohonan mandiri MBR.'
+    );
+    if (dyn.cond_mbr_lintas_sektor) {
+      addReq(
+        'Surat Keterangan MBR dari Kepala Desa / Lurah setempat: pekerja formal mengacu Permen PKP 5/2025 jo. Permen PKP 1/2026 (+ keterangan penghasilan); pekerja nonformal berdasarkan DTSEN (Inpres 4/2025)'
+      );
+      alerts.push({
+        level: 'info',
+        title:
+          'Percepatan Pendaftaran Tanah Lintas Sektor bagi MBR (SEB 13/SE-HR.01/VII/2026, PKP 01/SE/M/2026, BPS 2/2026)',
+        text: 'Dilaksanakan secara sporadik (atau melalui PTSL jika lokasi ditetapkan PTSL) untuk penerima BSPS/Bedah Rumah, pembebasan BPHTB/retribusi PBG, pembiayaan perbankan program MBR, maupun pemohon mandiri MBR.',
+      });
+    }
+  }
+  if (serviceId === 's12') {
+    alerts.push({
+      level: 'warning',
+      title: 'Peringatan Status Tahun 2026: Mekanisme Pengakuan Hak (Pasal 76A Permen 16/2021)',
+      text: 'Sejak 5 tahun berlakunya PP 18/2021 (diundangkan 2 Februari 2021, berakhir 2 Februari 2026 — Pasal 96 PP 18/2021 & Pasal 97 surat keterangan desa/lurah/camat), alat bukti tertulis tanah bekas milik adat (Petuk Pajak Bumi/Landrente, Girik, Pipil, Kekitir, Verponding Indonesia, dsb.) tidak lagi berlaku sebagai alat pembuktian hak dan hanya berfungsi sebagai PETUNJUK. Pendaftaran wajib melalui mekanisme Pengakuan Hak dengan SPPFBT Lampiran III Permen 16/2021 (penguasaan fisik berturut-turut minimal 20 tahun, 2 saksi non-keluarga s.d. derajat ke-2) dan pengumuman DI 201B/201C selama 30 hari kalender.',
+    });
+  }
+
+  // --- KLASTER B1 (Kelompok 4 & 5: s14..s34) ---
+  const isPemberian = [
+    's14', 's15', 's16', 's17', 's18', 's19', 's20', 's21', 's22', 's23', 's24', 's25', 's26', 's27', 's28',
+  ].includes(serviceId);
+  const isPerpanjangan = ['s29', 's30', 's31', 's32', 's33', 's34'].includes(serviceId);
+
+  if (['s31', 's32'].includes(serviceId)) {
+    addToggle(
+      'cond_hgu_perorangan_g5',
+      'Pemohon HGU adalah Orang Perseorangan (bukan Badan Hukum — batas 5–25 Ha, Pasal 11 Permen 5/2025)'
+    );
+  }
+  if (serviceId === 's20' || (['s31', 's32'].includes(serviceId) && !dyn.cond_hgu_perorangan_g5)) {
+    addReq(
+      'Surat Pernyataan Pemilik Manfaat (Beneficial Ownership) bagi perusahaan yang wajib melaporkan pemilik manfaat (Pasal 64 ayat (1) huruf h & Pasal 73 ayat (1) huruf j Permen 18/2021 jo. Perpres 13/2018)'
+    );
+    addReq(
+      'Akta Notariil Pernyataan Penguasaan Fisik Bidang Tanah (SPPFBT Badan Hukum) memuat klausul lengkap: kewajiban CSR, pemeliharaan HCV & sempadan badan air, penerapan pusat penanganan krisis pemadaman kebakaran dini (crisis center), dan kesediaan tidak mengusahakan lahan dengan cara membakar'
+    );
+    if (['s31', 's32'].includes(serviceId)) {
+      addReq('Penilaian Kelas Kebun atau Klasifikasi Kegiatan Usaha Lainnya dari instansi teknis terkait (Pasal 73 ayat (1) huruf f)');
+      addReq(
+        'Bukti pelaksanaan kewajiban memfasilitasi pembangunan kebun masyarakat sekitar 20% (PKS kemitraan, daftar CPCL ditetapkan Bupati/Wali Kota, dan progres realisasi) bagi perusahaan perkebunan yang belum melaksanakannya saat pemberian hak (Pasal 73 & Pasal 82)'
+      );
+      addReq('Bukti pelaksanaan Tanggung Jawab Sosial dan Lingkungan / CSR (Pasal 73 ayat (1) huruf h)');
+      addToggle('cond_hgu_ubah_komoditas', 'Terdapat Perubahan Komoditas Usaha (Pasal 73 ayat (1) huruf c angka 2)');
+      if (dyn.cond_hgu_ubah_komoditas) addReq('Surat Persetujuan Perubahan Komoditas dari instansi teknis terkait');
+    }
+  }
+
+  if (['s17', 's24', 's29', 's30', 's33', 's34'].includes(serviceId)) {
+    if (['s29', 's30', 's33', 's34'].includes(serviceId)) {
+      addToggle('badanHukum', 'Pemohon adalah Badan Hukum (Wajib Akta Notariil SPPFBT Badan Hukum: Pasal 98 / 125)');
+    }
+    addToggle(
+      'cond_sarusun_slf',
+      'Di atas tanah dibangun Satuan Rumah Susun / Sarusun (Pasal 96 & 102)',
+      'Sesuai Pasal 96 Permen 18/2021, HGB Sarusun di atas Tanah Negara dapat mengajukan Perpanjangan sekaligus Pemberian; di atas HPL dapat Perpanjangan & Pembaruan sekaligus.'
+    );
+    addToggle('cond_bh_sda_csr', 'Badan Hukum bergerak di bidang / berkaitan dengan Sumber Daya Alam (SDA)');
+    if (dyn.cond_sarusun_slf) addReq('Sertifikat Laik Fungsi (SLF) bangunan Satuan Rumah Susun');
+    if (dyn.cond_bh_sda_csr) {
+      addReq(
+        'Bukti pelaksanaan CSR (untuk Perpanjangan/Pembaruan) atau klausul kesanggupan CSR dalam Akta Notariil SPPFBT (untuk Pemberian)'
+      );
+    }
+    if (['s17', 's24'].includes(serviceId) || dyn.badanHukum) {
+      addReq(
+        'SPPFBT dalam bentuk Akta Notariil bagi Pemohon Badan Hukum (bertanggung jawab secara perdata dan pidana; memuat pernyataan pemanfaatan bangunan efektif untuk HGB Pasal 98 / terlaksana seluruhnya untuk Hak Pakai Pasal 125)'
+      );
+    }
+  }
+
+  if (isPemberian || serviceId === 's66') {
+    addToggle(
+      'belumPbt',
+      serviceId === 's66'
+        ? 'Belum memiliki PBT / Sekaligus Pengukuran Baru (Default aktif untuk s66 / Permen 14/2024)'
+        : 'Belum memiliki PBT / Sekaligus Pengukuran Baru'
+    );
+    if (['s19', 's20', 's26', 's27'].includes(serviceId)) {
+      addToggle('luasBesar1000', 'Luas > 1.000 Ha (Lampiran VI Juknis 2021)');
+    }
+    if (dyn.belumPbt || serviceId === 's66') {
+      addReq('Foto tanda batas/patok/tugu yang telah terpasang (geotagging/koordinat) sesuai Permen 16/2021');
+    }
+    if (dyn.luasBesar1000) {
+      addReq('Daftar Koordinat Tugu Batas, Rekapitulasi Perolehan Lahan, & file .shp/.dwg');
+    }
+  }
+
+  if (isPemberian) {
+    if (serviceId === 's15') {
+      addReq(
+        'SK Penunjukan Badan Hukum yang dapat memperoleh Hak Milik dari Menteri ATR/BPN berdasarkan rekomendasi Menteri Agama (badan keagamaan) atau Menteri Sosial (badan sosial) — Pasal 52 ayat (2) Permen 18/2021 jo. PP 38/1963'
+      );
+      addReq(
+        'Surat Izin Memperoleh Hak Milik dari pejabat berwenang (hanya untuk tempat ibadah, gedung dakwah, panti asuhan/jompo/yatim piatu, atau faskes/pendidikan penunjang langsung — Pasal 52 ayat (3))'
+      );
+    }
+    if (['s16', 's17', 's18', 's19', 's20', 's21', 's22', 's23', 's24', 's25', 's26', 's27'].includes(serviceId)) {
+      addReq(
+        'Dokumen Perencanaan Peruntukan, Penggunaan, dan Pemanfaatan Tanah (DP3T) memuat zona peruntukan, penggunaan, pemanfaatan, & jenis usaha (Pasal 23(3), 34, 88, 114–115 & Lamp. I.C Permen 18/2021)'
+      );
+    }
+    if (['s16', 's17', 's21', 's24'].includes(serviceId)) {
+      addToggle(
+        'cond_hgb_hp_diatas_hm',
+        'HGB / Hak Pakai diberikan di atas tanah Hak Milik (Pasal 88(3) & 114(3) Permen 18/2021)',
+        'Langsung didaftarkan di Kantor Pertanahan tanpa pemeriksaan Panitia A.'
+      );
+      if (dyn.cond_hgb_hp_diatas_hm) {
+        addReq('Akta Pemberian HGB / Hak Pakai di atas Hak Milik yang dibuat oleh PPAT');
+      }
+    }
+    if (serviceId === 's23') {
+      addReq(
+        'Peraturan perundang-undangan mengenai pembentukan lembaga & Surat Pernyataan Penguasaan Aset (Pasal 14(2) huruf b & Pasal 115 Permen 18/2021)'
+      );
+      addToggle(
+        'cond_s23_perwakilan_asing',
+        'Pemohon adalah Perwakilan Negara Asing / Badan Internasional (Pasal 111(3) huruf d & Pasal 115)'
+      );
+      if (dyn.cond_s23_perwakilan_asing) {
+        addReq('Rekomendasi dari Kementerian Luar Negeri / kementerian bidang fasilitas diplomatik + visa/paspor/izin tinggal');
+      }
+    }
+    if (['s26', 's27'].includes(serviceId)) {
+      if (serviceId === 's27') {
+        addReq(
+          'Penyesuaian Anggaran Dasar dan Rumah Tangga (AD/ART) bagi BUMN/BUMD, atau persetujuan tertulis Menteri terkait bagi BHMN/BHMD (Pasal 31 Permen 18/2021)'
+        );
+      }
+      addToggle('cond_hpl_kawasan_hutan', 'Objek berasal dari Kawasan Hutan Negara (Pasal 16 Permen 18/2021)');
+      if (dyn.cond_hpl_kawasan_hutan) {
+        addReq('SK Pelepasan Status Kawasan Hutan Negara dari Kementerian Kehutanan / instansi berwenang');
+      }
+    }
+    if (['s14', 's15'].includes(serviceId)) {
+      addToggle('cond_asal_hpl_hm', 'Tanah berasal dari bagian tanah Hak Pengelolaan / HPL (Pasal 45 ayat (3))');
+      if (dyn.cond_asal_hpl_hm) {
+        addReq(
+          'Surat Pernyataan Pelepasan Sebagian Tanah Hak Pengelolaan dan Persetujuan Permohonan Hak Milik dari Pemegang HPL sesuai format Lampiran II.B Permen ATR/BPN 18/2021'
+        );
+        addReq('Perjanjian Pemanfaatan Tanah antara Pemegang HPL dan Pemohon (jika ada)');
+      }
+    }
+    if (['s16', 's17', 's18', 's19', 's20', 's21', 's22', 's23', 's24', 's25'].includes(serviceId)) {
+      addToggle('cond_asal_hpl_hat', 'Pemberian Hak di atas tanah Hak Pengelolaan / HPL');
+      if (dyn.cond_asal_hpl_hat) {
+        addReq(
+          'Perjanjian Pemanfaatan Tanah (PPT) dengan Pemegang HPL yang memuat kewajiban CSR bila terkait SDA, tidak menutup akses publik & jalan air, konservasi sempadan badan air/HCV, serta (khusus HGU) crisis center kebakaran dini & larangan membakar'
+        );
+        addReq(
+          'Khusus Hak Pakai Selama Dipergunakan: Surat Persetujuan Pemberian Hak Pakai Selama Dipergunakan atas bagian tanah HPL dari Pemegang HPL'
+        );
+      }
+    }
+    if (serviceId !== 's28') {
+      addToggle('cond_perolehan_lebih_5_bidang', 'Perolehan tanah lebih dari 5 (lima) bidang (Pasal 18 ayat (1))');
+      if (dyn.cond_perolehan_lebih_5_bidang) {
+        addReq('Daftar dan Peta Perolehan Tanah sesuai format Lampiran I.A Permen ATR/BPN 18/2021');
+      }
+    }
+    if (!['s14', 's15', 's28'].includes(serviceId)) {
+      addToggle('cond_tanah_reklamasi', 'Objek berupa Tanah Hasil Reklamasi (Pasal 189 Permen 18/2021)');
+      if (dyn.cond_tanah_reklamasi) {
+        addReq(
+          'Izin Reklamasi / Perizinan Berusaha untuk pelaksanaan reklamasi dari Pemerintah Pusat atau Pemerintah Daerah sesuai kewenangan (reklamasi tanpa izin wajib penelitian teknis & tata ruang terlebih dahulu — Pasal 192 Permen 18/2021)'
+        );
+      }
+    }
+    if (serviceId !== 's28') {
+      addToggle(
+        'cond_pulau_kecil_pesisir',
+        'Objek berada di Wilayah Pesisir / Pulau Kecil (mis. Pulau Lembeh — Permen ATR/BPN 17/2016)',
+        'Pasal 9 Permen 17/2016: Penguasaan HAT di pulau kecil (≤2.000 km²) maks. 70% luas pulau & min. 30% dikuasai langsung Negara untuk kawasan lindung/publik.'
+      );
+      addToggle(
+        'cond_wilayah_perairan',
+        'Objek berada di Wilayah Perairan — Kegiatan Usaha (Pasal 197 Permen 18/2021 — relevan Pesisir/Lembeh Bitung)',
+        'Pemberian HPL/HAT untuk kegiatan usaha di Wilayah Perairan wajib melampirkan Persetujuan KKPRL atau Konfirmasi KKPRL dari Kementerian Kelautan dan Perikanan.'
+      );
+      addToggle(
+        'cond_perairan_permukiman_20th',
+        'Objek permukiman di Wilayah Perairan dikuasai turun-temurun ≥20 tahun (Pasal 198 ayat (2) Permen 18/2021)'
+      );
+      if (dyn.cond_pulau_kecil_pesisir) {
+        addReq(
+          'Keterangan kesesuaian RTRW / Rencana Zonasi Wilayah Pesisir & Pulau-Pulau Kecil (RZWP3K) serta bukti tidak melampaui batas penguasaan 70% pulau kecil (minimal 30% kawasan lindung/area publik dikuasai Negara — Pasal 9 Permen ATR/BPN 17/2016)'
+        );
+      }
+      if (dyn.cond_wilayah_perairan) {
+        addReq(
+          'Persetujuan Kesesuaian Kegiatan Pemanfaatan Ruang Laut (KKPRL) atau Konfirmasi KKPRL dari Kementerian Kelautan dan Perikanan (Pasal 197 Permen ATR/BPN 18/2021)'
+        );
+      }
+      if (dyn.cond_perairan_permukiman_20th) {
+        addReq(
+          'Surat Pernyataan telah tinggal dan menetap di Wilayah Perairan secara turun-temurun selama 20 (dua puluh) tahun atau lebih berturut-turut (Otomatis dibuat — Pasal 198 ayat (2) Permen 18/2021)'
+        );
+      }
+      if (dyn.cond_pulau_kecil_pesisir || dyn.cond_wilayah_perairan || dyn.cond_perairan_permukiman_20th) {
+        alerts.push({
+          level: 'warning',
+          title: 'Larangan Pesisir, Pulau Kecil & KKPRL (Permen 17/2016, Permen 18/2021, Permen KP 28/2021, Kepdirjen PRL 50/2023)',
+          text: '1) Permen 17/2016 Pasal 8–9: Dilarang HAT atas bangunan luar batas laut provinsi, instalasi migas/tambang/panas bumi, kabel/pipa bawah laut, & bangunan terapung; pulau kecil (≤2.000 km², termasuk Pulau Lembeh) penguasaan HAT maks. 70% & min. 30% dikuasai Negara. 2) Permen 18/2021 Pasal 194–196: Tanah 1 pulau utuh atau berbatasan pantai tidak dapat diberikan kepada 1 orang/1 badan hukum; pulau ≤100 km² (PMA belum ada RTR) wajib rekomendasi instansi kelautan/perikanan; pulau ≤10.000 m²/terluar tanpa penguasaan diberikan ke Pemerintah Pusat. 3) Permen KP 28/2021 Pasal 115: KKPRL tidak dapat diberikan di zona inti konservasi laut; di luar zona inti dilarang tambang terbuka, dumping, & reklamasi (kecuali PSN/pengelolaan konservasi). 4) Kepdirjen PRL 50/2023: KKPRL berlaku 2 tahun apabila perizinan berusaha/nonberusaha belum diterbitkan.',
+        });
+      }
+    }
+    if (serviceId === 's17') {
+      addToggle(
+        'cond_hgb_bh_mbr',
+        'Pembangunan Rumah bagi Masyarakat Berpenghasilan Rendah / MBR (Kewenangan Kepala Kantah tanpa batas luas — Pasal 12 ayat (1) huruf c Permen 9/2025)'
+      );
+    }
+    if (serviceId === 's28') {
+      outputBadge = 'Produk Akhir: Sertipikat-el';
+      addToggle(
+        'cond_tora_wakaf_nazhir_sementara',
+        'Objek TORA berupa rumah ibadah / fasos untuk tanah wakaf yang belum ada Nazhir ditetapkan (Lampiran 10 Juklak Redistribusi 2025/2026)'
+      );
+      addToggle(
+        'cond_tora_bphtb_terutang',
+        'Penerima hak Redistribusi belum mampu melunasi BPHTB — Lampirkan Surat Pernyataan BPHTB Terutang (Juklak Redistribusi 2025/2026)',
+        'Sertipikat-el tetap dapat diterbitkan dengan mengunggah Surat Pernyataan BPHTB Terutang, dan larangan pengalihan dicatat pada kolom Batasan Buku Tanah & Sertipikat.'
+      );
+      addToggle(
+        'cond_tora_hpl_bbt',
+        'TORA dilaksanakan di atas HPL Badan Bank Tanah (Lampiran 3 Juklak Penetapan TORA 2026)',
+        'Surat Pernyataan Persetujuan calon subjek Reforma Agraria (Lampiran 3) WAJIB dibuat secara INDIVIDUAL per bidang tanah (dilarang kolektif).'
+      );
+      addToggle(
+        'cond_tora_sempadan_rrr',
+        'Objek TORA berada pada Kawasan Lindung Sempadan (Pantai / Sungai / Danau-Waduk — Juklak Redistribusi 2026)',
+        'Diberikan Hak Pakai Perorangan Berjangka Waktu dengan pembatasan & kewajiban RRR (Right, Restriction, and Responsibility); hak dapat dibatalkan bila RRR dilanggar.'
+      );
+      if (dyn.cond_tora_wakaf_nazhir_sementara) {
+        addReq('Surat Penunjukan dan Pernyataan Nazhir Sementara Tanah Wakaf TORA (Otomatis dibuat — Lampiran 10 Juklak Redistribusi)');
+      }
+      if (dyn.cond_tora_bphtb_terutang) {
+        addReq('Surat Pernyataan BPHTB Terutang oleh Penerima Hak Redistribusi Tanah (Otomatis dibuat — Juklak Redistribusi Tanah TA 2025/2026)');
+      }
+      if (dyn.cond_tora_hpl_bbt) {
+        addReq(
+          'Surat Pernyataan Persetujuan Calon Subjek Reforma Agraria di atas HPL Badan Bank Tanah (Lampiran 3 Juklak Penetapan TORA 2026 — INDIVIDUAL per bidang, dilarang kolektif)'
+        );
+        addReq('Perjanjian Pemanfaatan Tanah antara Badan Bank Tanah dan Subjek Reforma Agraria');
+      }
+      if (dyn.cond_tora_sempadan_rrr) {
+        addReq(
+          'Kesediaan mematuhi ketentuan RRR (Right, Restriction, and Responsibility) kawasan lindung sempadan (diberikan Hak Pakai Perorangan Berjangka Waktu)'
+        );
+      }
+      alerts.push({
+        level: 'warning',
+        title: 'Ketentuan Redistribusi Tanah 2026 (UU 10/2026, Surat Menteri No. B/LR.03.01/48/I/2026 & Juklak 2026)',
+        text: '1) UU 10/2026 (Reforma Agraria) Pasal 36 ayat (4): Tanah hasil Reforma Agraria dilarang dialihkan sepanjang mengakibatkan konsentrasi penguasaan/pemilikan/pemanfaatan tanah; pelepasan aset/kawasan hutan Objek Reforma Agraria maks. 1 tahun sejak penetapan. 2) Juklak 2026: SK, Buku Tanah, & Sertipikat-el wajib mencantumkan larangan pengalihan < 10 (sepuluh) tahun (dikecualikan fasum/fasos termasuk tanah wakaf atas nama Nazhir) serta kewajiban memelihara tanah/kesuburannya; pengecualian diajukan ke Bank Tanah tembusan Kepala Kantah (Lamp. 37) dan HKB wajib persetujuan tertulis anggota kelompok (Lamp. 38).',
+      });
+      alerts.push({
+        level: 'info',
+        title: 'Tarif Pendaftaran Pemberian Hak Bekas Tanah Terlantar (PP 128/2015 Pasal 20 ayat (1))',
+        text: '1) Perorangan melalui Reforma Agraria: Rp0,00. 2) Instansi Pemerintah (tugas/fungsi non-profit): Rp0,00. 3) Yayasan bidang pendidikan & kesehatan: 25% dari nilai tanah. 4) BUMN / BHMN / BUMD: 75% dari nilai tanah. 5) Badan Hukum Swasta: 100% dari nilai tanah.',
+      });
+    }
+
+    const luasM2G4 = parseLuasToM2(form.luas);
+    const isTani = /tani|kebun|sawah|ladang/i.test(String(form.penggunaan || ''));
+    let kewenanganNote =
+      'Permen ATR/BPN 5/2025 jo. 9/2025 (mencabut Permen 16/2022 & menghapus kategori daerah): ';
+    if (serviceId === 's14') {
+      if (!isTani && luasM2G4 > 15000) {
+        tujuanSurat = 'Menteri ATR/Kepala BPN melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Menteri Agraria dan Tata Ruang / Kepala Badan Pertanahan Nasional</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kewenanganNote +=
+          'HM Perorangan non-pertanian >15.000 m² menjadi kewenangan Menteri ATR/BPN (diajukan melalui Kantah Kota Bitung).';
+      } else if ((!isTani && luasM2G4 > 5000) || (isTani && luasM2G4 > 50000)) {
+        tujuanSurat = 'Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kewenanganNote +=
+          'HM Perorangan non-pertanian >5.000–15.000 m² atau pertanian >50.000 m² (s.d. batas maksimum) menjadi kewenangan Kepala Kanwil BPN (Pasal 5 Permen 5/2025).';
+      } else {
+        kewenanganNote +=
+          'HM Perorangan pertanian ≤50.000 m² atau non-pertanian ≤5.000 m² menjadi kewenangan Kepala Kantor Pertanahan Kota Bitung (Pasal 10 Permen 5/2025).';
+      }
+    } else if (serviceId === 's15') {
+      tujuanSurat = 'Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara / Menteri ATR/BPN melalui Kepala Kantor Pertanahan Kota Bitung';
+      tujuanSuratHtml =
+        'Kepada Yth.<br/><strong>Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara / Menteri ATR/Kepala BPN</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+      kewenanganNote +=
+        'HM Badan Hukum Keagamaan/Sosial (PP 38/1963) ditetapkan Kepala Kanwil (Pasal 5 ayat (1) huruf c); izin perolehan HM oleh Kepala Kantah (Pasal 10 ayat (2)).';
+    } else if (serviceId === 's16') {
+      if (luasM2G4 > 20000) {
+        tujuanSurat = 'Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara / Dirjen PHPT melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kewenanganNote +=
+          'PERHATIAN Pasal 7 ayat (2) Permen 9/2025: Pemberian HGB Perorangan >20.000 m² WAJIB berbentuk Badan Hukum dan dilengkapi Perizinan Berusaha!';
+      } else if (luasM2G4 > 10000) {
+        tujuanSurat = 'Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kewenanganNote +=
+          'HGB Perorangan di atas TN/HPL >10.000–20.000 m² menjadi kewenangan Kepala Kanwil BPN (Pasal 7 ayat (1) huruf a Permen 9/2025).';
+      } else {
+        kewenanganNote +=
+          'HGB Perorangan di atas TN/HPL ≤10.000 m² menjadi kewenangan Kepala Kantor Pertanahan Kota Bitung (Pasal 12 ayat (1) huruf a Permen 9/2025).';
+      }
+    } else if (serviceId === 's17' || serviceId === 's18') {
+      if (serviceId === 's17' && dyn.cond_hgb_bh_mbr) {
+        kewenanganNote +=
+          'HGB Badan Hukum untuk pembangunan rumah MBR menjadi kewenangan Kepala Kantor Pertanahan Kota Bitung tanpa batas luas (Pasal 12 ayat (1) huruf c Permen 9/2025).';
+      } else if (luasM2G4 > 1000000) {
+        tujuanSurat = 'Menteri ATR/Kepala BPN melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Menteri Agraria dan Tata Ruang / Kepala Badan Pertanahan Nasional</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kewenanganNote +=
+          'HGB Badan Hukum di atas Tanah Negara/HPL >1.000.000 m² menjadi kewenangan Menteri ATR/BPN (catatan: khusus kawasan tertentu seperti Batam/IKN berlaku pengecualian HPL >1.000.000–2.000.000 m² di Kanwil — Pasal 7 ayat (1) angka 2 Permen 9/2025).';
+      } else if (luasM2G4 > 250000) {
+        tujuanSurat =
+          'Direktur Jenderal Penetapan Hak dan Pendaftaran Tanah (PHPT) melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Direktur Jenderal Penetapan Hak dan Pendaftaran Tanah</strong><br/>Kementerian ATR/BPN di Jakarta<br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kewenanganNote +=
+          'HGB Badan Hukum di atas TN/HPL >250.000–1.000.000 m² menjadi kewenangan Dirjen PHPT (Pasal 4B Permen 9/2025).';
+      } else if (luasM2G4 > 30000) {
+        tujuanSurat = 'Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kewenanganNote +=
+          'HGB Badan Hukum di atas TN/HPL >30.000–250.000 m² menjadi kewenangan Kepala Kanwil BPN (Pasal 7 ayat (1) huruf b Permen 9/2025).';
+      } else {
+        kewenanganNote +=
+          'HGB Badan Hukum di atas TN/HPL ≤30.000 m² menjadi kewenangan Kepala Kantor Pertanahan Kota Bitung (Pasal 12 ayat (1) huruf b Permen 9/2025).';
+      }
+    } else if (serviceId === 's19') {
+      if (luasM2G4 > 250000) {
+        tujuanSurat = 'Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kewenanganNote +=
+          'PERHATIAN Pasal 11 ayat (2) Permen ATR/BPN 5/2025: HGU orang perseorangan >250.000 m² (25 Ha) WAJIB berbentuk Badan Hukum dan dilengkapi Perizinan Berusaha!';
+      } else if (luasM2G4 > 0 && luasM2G4 < 50000) {
+        kewenanganNote +=
+          'PERHATIAN Pasal 11 ayat (1) Permen ATR/BPN 5/2025: HGU perorangan berlaku untuk luas 50.000 m² (5 Ha) s.d. 250.000 m² (25 Ha). Untuk luas di bawah 5 Ha, pertimbangkan Hak Milik atau Hak Pakai.';
+      } else {
+        kewenanganNote +=
+          'HGU orang perseorangan luas 50.000–250.000 m² (5–25 Ha) menjadi kewenangan Kepala Kantor Pertanahan Kota Bitung (Pasal 11 ayat (1) Permen 5/2025).';
+      }
+    } else if (serviceId === 's20') {
+      if (luasM2G4 > 10000000) {
+        tujuanSurat = 'Menteri ATR/Kepala BPN melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Menteri Agraria dan Tata Ruang / Kepala Badan Pertanahan Nasional</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kewenanganNote +=
+          'HGU Badan Hukum (luar Jawa-Bali) >10.000.000 m² (1.000 Ha) menjadi kewenangan Menteri ATR/BPN (Permen 9/2025).';
+      } else if (luasM2G4 > 5000000) {
+        tujuanSurat =
+          'Direktur Jenderal Penetapan Hak dan Pendaftaran Tanah (PHPT) melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Direktur Jenderal Penetapan Hak dan Pendaftaran Tanah</strong><br/>Kementerian ATR/BPN di Jakarta<br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kewenanganNote +=
+          'HGU Badan Hukum (luar Jawa-Bali / Sulawesi Utara) >5.000.000–10.000.000 m² menjadi kewenangan Dirjen PHPT (Pasal 4A huruf b Permen 9/2025).';
+      } else {
+        tujuanSurat = 'Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kewenanganNote +=
+          'HGU Badan Hukum (luar Jawa-Bali / Sulawesi Utara) ≤5.000.000 m² (500 Ha) menjadi kewenangan Kepala Kanwil BPN (Pasal 6 huruf b Permen 9/2025).';
+      }
+    } else if (serviceId === 's26' || serviceId === 's27') {
+      tujuanSurat = 'Menteri ATR/Kepala BPN melalui Kepala Kantor Pertanahan Kota Bitung';
+      tujuanSuratHtml =
+        'Kepada Yth.<br/><strong>Menteri Agraria dan Tata Ruang / Kepala Badan Pertanahan Nasional</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+      kewenanganNote +=
+        'Penetapan Hak Pengelolaan (HPL) merupakan kewenangan Menteri ATR/BPN (diajukan melalui Kantah Kota Bitung).';
+    } else if (['s21', 's22'].includes(serviceId)) {
+      if ((!isTani && luasM2G4 > 20000) || (isTani && luasM2G4 > 250000)) {
+        tujuanSurat = 'Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara / Dirjen PHPT melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kewenanganNote +=
+          'PERHATIAN Pasal 8 ayat (2) Permen 9/2025: Pemberian Hak Pakai Perorangan non-pertanian >20.000 m² atau pertanian >250.000 m² WAJIB berbentuk Badan Hukum dan dilengkapi Perizinan Berusaha!';
+      } else if ((!isTani && luasM2G4 > 10000) || (isTani && luasM2G4 > 50000)) {
+        tujuanSurat = 'Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kewenanganNote +=
+          'HP Perorangan non-pertanian >10.000–20.000 m² atau pertanian >50.000–250.000 m² menjadi kewenangan Kepala Kanwil BPN (Pasal 8 ayat (1) huruf a-b Permen 9/2025).';
+      } else {
+        kewenanganNote +=
+          'HP Perorangan non-pertanian ≤10.000 m² atau pertanian ≤50.000 m² menjadi kewenangan Kepala Kantah Kota Bitung (Pasal 13 ayat (1) huruf a-b Permen 9/2025).';
+      }
+    } else if (serviceId === 's24' || serviceId === 's25') {
+      if (luasM2G4 > 1000000) {
+        tujuanSurat = 'Menteri ATR/Kepala BPN melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Menteri Agraria dan Tata Ruang / Kepala Badan Pertanahan Nasional</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kewenanganNote +=
+          'Hak Pakai Badan Hukum di atas TN/HPL >1.000.000 m² menjadi kewenangan Menteri ATR/BPN (Permen 9/2025).';
+      } else if (luasM2G4 > 250000) {
+        tujuanSurat =
+          'Direktur Jenderal Penetapan Hak dan Pendaftaran Tanah (PHPT) melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Direktur Jenderal Penetapan Hak dan Pendaftaran Tanah</strong><br/>Kementerian ATR/BPN di Jakarta<br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kewenanganNote +=
+          'Hak Pakai Badan Hukum di atas TN/HPL >250.000–1.000.000 m² menjadi kewenangan Dirjen PHPT (Pasal 4C Permen 9/2025).';
+      } else if (luasM2G4 > 30000) {
+        tujuanSurat = 'Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kewenanganNote +=
+          'Hak Pakai Badan Hukum di atas TN/HPL >30.000–250.000 m² menjadi kewenangan Kepala Kanwil BPN (Pasal 8 ayat (1) huruf c Permen 9/2025).';
+      } else {
+        kewenanganNote +=
+          'Hak Pakai Badan Hukum di atas TN/HPL ≤30.000 m² menjadi kewenangan Kepala Kantor Pertanahan Kota Bitung (Pasal 13 ayat (1) huruf c Permen 9/2025).';
+      }
+    } else if (serviceId === 's23') {
+      kewenanganNote +=
+        'Hak Pakai selama dipergunakan bagi Instansi Pemerintah/Pemda/Desa/Perwakilan Asing menjadi kewenangan Kepala Kantah Kota Bitung (Pasal 13 ayat (1) huruf d Permen 9/2025).';
+    } else {
+      kewenanganNote +=
+        'Penetapan objek redistribusi oleh Kepala Kanwil (Pasal 9); pemberian HM hasil redistribusi oleh Kepala Kantah (Pasal 10 ayat (1) huruf c Permen 5/2025).';
+    }
+    kewenanganNote +=
+      ' Larangan Pasal 21 ayat (2) Permen 9/2025: dilarang memecah bidang tanah untuk mengakali batas kewenangan.';
+    alerts.push({
+      level: 'info',
+      title: 'Kewenangan Penetapan Hak (Permen ATR/BPN 5/2025 jo. 9/2025)',
+      text: kewenanganNote,
+    });
+    alerts.push({
+      level: 'info',
+      title: 'Batas & Perpanjangan Pendaftaran SK (Pasal 201 ayat (1)–(3) Permen 18/2021)',
+      text: 'Keputusan Pemberian Hak wajib didaftarkan paling lama 6 (enam) bulan sejak tanggal keputusan (atau 3 bulan sesuai diktum SK HGB Lampiran). Bila terkendala keadaan tertentu, pemegang hak dapat mengajukan perpanjangan pendaftaran SK 1 (satu) kali paling lama 6 bulan SEBELUM jangka waktu berakhir.',
+    });
+  }
+
+  if (isPerpanjangan) {
+    if (['s29', 's30'].includes(serviceId)) {
+      alerts.push({
+        level: 'info',
+        title: 'Syarat Pendaftaran Perpanjangan/Pembaruan Sarusun (Permen 18/2021 Pasal 105)',
+        text: 'Untuk Perpanjangan dan/atau Pembaruan HGB yang dibangun Satuan Rumah Susun, keputusan didaftarkan kembali setelah melampirkan Sertifikat Laik Fungsi (SLF).',
+      });
+    }
+    addToggle('cond_perpanjangan_diatas_hpl', 'Perpanjangan / Pembaruan Hak di atas tanah Hak Pengelolaan / HPL');
+    addToggle('cond_perpanjangan_ht_atau_luas', 'Hak dibebani Hak Tanggungan dan/atau terjadi Perubahan Luas Tanah');
+    if (dyn.cond_perpanjangan_diatas_hpl) {
+      addReq(
+        'Surat Rekomendasi Perpanjangan atau Pembaruan Hak dari Pemegang HPL (untuk Hak Pakai wajib memuat keterangan bahwa pemanfaatan tanah dan/atau bangunan telah terlaksana seluruhnya: Pasal 125 ayat (2) huruf c)'
+      );
+    }
+    if (dyn.cond_perpanjangan_ht_atau_luas) {
+      addReq(
+        'Surat Persetujuan Tertulis dari Pemegang Hak Tanggungan (Kreditur) agar HT tetap dipertahankan/melekat pada hak yang diperpanjang atau diperbarui'
+      );
+      addReq('Peta Bidang Tanah (PBT) baru apabila dilakukan pengukuran ulang akibat perubahan luas/tata batas');
+    }
+    addToggle(
+      'cond_akhir_1_siklus',
+      'Hak akan/telah berakhir 1 (satu) siklus — Rekomendasi Penetapan Hak Kembali (Pasal 80/108/132 Permen 18/2021 jo. Juknis 1/2026)',
+      'Dalam tenggang waktu 5 tahun sebelum 1 siklus berakhir, Kepala Kantah melaksanakan tahapan Inventarisasi, Identifikasi & Penelitian Lapang, Pengolahan Data/Evaluasi, Ekspose, dan Penyusunan Rekomendasi berdasarkan Juknis No. 1/Juknis-HK.02.01/VIII/2026 (27 Agustus 2026, mencabut Juknis No. 5/JUKNIS-700.TL.02.01/II/2022). Sesuai Pasal 4 ayat (2) Permen 9/2025, rekomendasi diberikan oleh Menteri (bila penetapan hak kembali kewenangan Menteri atau Kepala Kanwil) atau Kepala Kanwil (bila penetapan hak kembali kewenangan Kepala Kantah).'
+    );
+    if (dyn.cond_akhir_1_siklus) {
+      addReq(
+        'Hasil Penelitian Penggunaan, Pemanfaatan, dan Pemilikan Tanah oleh Kepala Kantah & Rekomendasi Penetapan Hak Atas Tanah Kembali (Juknis No. 1/Juknis-HK.02.01/VIII/2026 & Pasal 4 ayat (2) Permen 9/2025)'
+      );
+    }
+    addReq('Surat Keterangan Pendaftaran Tanah (SKPT) / Layanan Informasi Pertanahan & bukti perpajakan terkait tanah (bila ada)');
+
+    const luasM2G5 = parseLuasToM2(form.luas);
+    let kwG5 = 'Kewenangan Perpanjangan/Pembaruan (Pasal 22(1)b Permen 9/2025): ';
+    if (['s31', 's32'].includes(serviceId)) {
+      if (dyn.cond_hgu_perorangan_g5) {
+        if (luasM2G5 > 250000) {
+          tujuanSurat = 'Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara melalui Kepala Kantor Pertanahan Kota Bitung';
+          tujuanSuratHtml =
+            'Kepada Yth.<br/><strong>Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+          kwG5 += 'PERHATIAN Pasal 11 ayat (2) Permen 5/2025: HGU Perorangan >25 Ha wajib berbentuk Badan Hukum & Perizinan Berusaha.';
+        } else {
+          kwG5 += 'HGU Perorangan 5–25 Ha menjadi kewenangan Kepala Kantor Pertanahan Kota Bitung (Pasal 11 ayat (1) Permen 5/2025).';
+        }
+      } else if (luasM2G5 > 10000000) {
+        tujuanSurat = 'Menteri ATR/Kepala BPN melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Menteri Agraria dan Tata Ruang / Kepala Badan Pertanahan Nasional</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kwG5 += 'HGU Badan Hukum >10.000.000 m² (1.000 Ha, luar Jawa-Bali) menjadi kewenangan Menteri ATR/BPN.';
+      } else if (luasM2G5 > 5000000) {
+        tujuanSurat = 'Dirjen PHPT melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Direktur Jenderal Penetapan Hak dan Pendaftaran Tanah</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kwG5 += 'HGU Badan Hukum >5.000.000–10.000.000 m² (500–1.000 Ha, luar Jawa-Bali) menjadi kewenangan Dirjen PHPT (Pasal 4A huruf b Permen 9/2025).';
+      } else {
+        tujuanSurat = 'Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kwG5 += 'HGU Badan Hukum ≤5.000.000 m² (500 Ha, luar Jawa-Bali) menjadi kewenangan Kepala Kanwil BPN (Pasal 6 huruf b Permen 9/2025).';
+      }
+    } else {
+      if (luasM2G5 > 1000000) {
+        tujuanSurat = 'Menteri ATR/Kepala BPN melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Menteri Agraria dan Tata Ruang / Kepala Badan Pertanahan Nasional</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kwG5 += 'HGB/HP >1.000.000 m² (100 Ha) menjadi kewenangan Menteri ATR/BPN.';
+      } else if (luasM2G5 > 250000) {
+        tujuanSurat = 'Dirjen PHPT melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Direktur Jenderal Penetapan Hak dan Pendaftaran Tanah</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kwG5 += 'HGB/HP >250.000–1.000.000 m² (25–100 Ha) menjadi kewenangan Dirjen PHPT (Pasal 4B/4C Permen 9/2025).';
+      } else if (luasM2G5 > 30000) {
+        tujuanSurat = 'Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara melalui Kepala Kantor Pertanahan Kota Bitung';
+        tujuanSuratHtml =
+          'Kepada Yth.<br/><strong>Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara</strong><br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+        kwG5 += 'HGB/HP >30.000–250.000 m² (3–25 Ha) menjadi kewenangan Kepala Kanwil BPN (Pasal 7/8 Permen 9/2025).';
+      } else {
+        kwG5 += 'HGB/HP ≤30.000 m² menjadi kewenangan Kepala Kantor Pertanahan Kota Bitung.';
+      }
+    }
+    alerts.push({
+      level: 'info',
+      title: 'Batas Pengajuan 2 Tahun, Siklus Hak & Kewenangan (Permen 18/2021 & Permen 9/2025)',
+      text:
+        kwG5 +
+        ' Permohonan Pembaruan diajukan paling lama 2 (dua) tahun setelah jangka waktu hak/perpanjangan berakhir (Pasal 79, 95(2), 131). Siklus: HGU 35+25+35 th; HGB/HP 30+20+30 th. Status perkara/sita tidak menghalangi proses; bidang usulan Tanah Telantar tidak dapat diperpanjang/diperbarui (PP 48/2025).',
+    });
+  }
+
+  if (serviceId === 's22') {
+    addToggle(
+      'cond_wna_perwakilan_asing',
+      'Pemohon adalah Perwakilan Negara Asing / Badan Internasional (Dikecualikan: Pasal 186 ayat (3))'
+    );
+    addToggle('cond_wna_lebih_1_bidang', 'Permohonan > 1 bidang per orang/keluarga (Wajib Izin Menteri ATR/BPN)');
+    const luasM2 = parseLuasToM2(form.luas);
+    const v = validateWnaHunian(luasM2, dyn.cond_wna_lebih_1_bidang ? 2 : 1, !!dyn.cond_wna_perwakilan_asing);
+    if (!v.valid) {
+      addReq(
+        'IZIN MENTERI ATR/BPN (khusus hunian rumah tapak WNA yang melebihi 2.000 m² atau > 1 bidang: Pasal 186 ayat (2) Permen 18/2021)'
+      );
+    }
+    alerts.push({
+      level: 'info',
+      title: 'Perolehan dari HM / HGB Wajib Berubah ke Hak Pakai (Pasal 187 ayat (3) Permen 18/2021)',
+      text: 'Apabila rumah tapak yang diperoleh WNA berasal dari tanah Hak Milik atau Hak Guna Bangunan, wajib dilakukan perubahan hak menjadi Hak Pakai.',
+    });
+  }
+
+  // --- KLASTER B2 ---
+  if (['s35', 's36'].includes(serviceId)) {
+    addToggle('cond_ht_s35_s36', 'Objek sedang dibebani Hak Tanggungan (Perkaban 1/2010)');
+    if (dyn.cond_ht_s35_s36) {
+      addReq('Surat Persetujuan tertulis dari Kreditor (Pemegang Hak Tanggungan)');
+    }
+    alerts.push({
+      level: 'info',
+      title: 'Batas Luas Layanan Prioritas, Definisi Rukan & Batas 5 Bidang (Kepmen 440/2023, Permen 18/2021, Perkaban 1/2010)',
+      text: 'Layanan Prioritas 5 HK (Kepmen 440/SK-HR.02/III/2023 Diktum KESATU angka 7): rumah tinggal s.d. 600 m² dan ruko/rukan s.d. 120 m². Sesuai Pasal 149 ayat (2) Permen 18/2021, rumah kantor (rukan) merupakan rumah tunggal untuk rumah sekaligus kantor. Wajib pernyataan menguasai tanah tidak lebih dari 5 bidang untuk rumah tinggal.',
+    });
+  }
+
+  if (serviceId === 's37') {
+    addToggle(
+      'cond_s41_lelang_bh',
+      'Perubahan HM ke HGB dalam rangka Lelang Umum oleh Badan Hukum (Pasal 159 ayat (2) Permen 18/2021 jo. Pasal 20 ayat (1) huruf a Permen 5/2025)'
+    );
+    addToggle(
+      'cond_hm_ke_hgb_pelepasan',
+      'Perubahan HM ke HGB non-lelang melalui Pelepasan Hak menjadi Tanah Negara (Pasal 20 ayat (1) huruf b Permen 5/2025)'
+    );
+    if (dyn.cond_s41_lelang_bh) {
+      addReq('Kutipan Risalah Lelang asli dari KPKNL (permohonan Perubahan Hak diajukan sekaligus dengan pendaftaran Peralihan Hak)');
+      addReq('Bukti pelunasan BPHTB dan PPh Final Lelang');
+    }
+    if (dyn.cond_hm_ke_hgb_pelepasan) {
+      addReq(
+        'Akta / Surat Pernyataan Pelepasan Hak Milik menjadi Tanah Negara untuk diproses melalui mekanisme Pemberian HGB sesuai kewenangan Permen ATR/BPN 5/2025 jo. 9/2025'
+      );
+    }
+    alerts.push({
+      level: 'warning',
+      title: 'KOREKSI REGULASI 2025 — Perubahan HM menjadi HGB (Pasal 20 ayat (1) Permen ATR/BPN 5/2025)',
+      text: 'Perubahan Hak Milik menjadi Hak Guna Bangunan HANYA dapat dilakukan: (a) dalam rangka lelang; atau (b) dengan pelepasan hak menjadi Tanah Negara dan diproses melalui pemberian hak sesuai pelimpahan kewenangan Permen 5/2025 jo. 9/2025.',
+    });
+    alerts.push({
+      level: 'info',
+      title: 'Ketentuan Pasal 158, 160, 161, & 162 Permen 18/2021',
+      text: 'Orang Asing / Badan Hukum Asing HANYA dapat mengubah HM atau HGB menjadi Hak Pakai (Pasal 158 ayat (2)). Bila terdapat perubahan kondisi fisik/tata batas di lapangan dapat dilakukan pengukuran ulang dan/atau penataan batas (Pasal 160 ayat (3)). Jangka waktu HM menjadi HGB/HP paling lama 30 tahun (Pasal 161); HGB menjadi HP atau sebaliknya mengikuti sisa jangka waktu hak asal (Pasal 162).',
+    });
+  }
+
+  if (serviceId === 's37b') {
+    addToggle('cond_s41_hgu_revisi_rtr', 'Perubahan HGU disebabkan oleh Revisi Rencana Tata Ruang / RTR (Pasal 165)');
+    if (dyn.cond_s41_hgu_revisi_rtr) {
+      addReq(
+        'Bukti / Surat Pernyataan kesediaan menyerahkan paling sedikit 20% (dua puluh persen) kepada Negara dari luas bidang tanah HGU yang diubah (jika aset BUMN/BUMD mengikuti regulasi pengelolaan aset BUMN/BUMD)'
+      );
+    }
+    alerts.push({
+      level: 'info',
+      title: 'Pemeriksaan & Jangka Waktu Perubahan HGU (Pasal 167–168 Permen 18/2021)',
+      text: 'Bila terdapat perubahan kondisi fisik/tata batas di lapangan dapat dilakukan pengukuran ulang dan/atau penataan batas (Pasal 167 ayat (3)). Jangka waktu HGB atau Hak Pakai hasil perubahan dari HGU adalah SISA jangka waktu HGU semula (Pasal 168 ayat (1)).',
+    });
+  }
+
+  if (['s38', 's39', 's40', 's41'].includes(serviceId)) {
+    if (serviceId === 's38') {
+      addReq(
+        'Surat Kuasa Membebankan Hak Tanggungan / SKMHT apabila pemberian HT melalui kuasa (Pasal 15 UU 4/1996: 1 bln hak terdaftar / 3 bln belum terdaftar; dikecualikan untuk kredit program/kredit kecil/KPR tertentu — ayat (5))'
+      );
+      addToggle(
+        'cond_ht_diatas_hpl',
+        'Objek merupakan HGU / HGB / Hak Pakai di atas tanah Hak Pengelolaan / HPL (Pasal 49 ayat (1) & (3) Permen 18/2021)'
+      );
+      if (dyn.cond_ht_diatas_hpl) {
+        addReq(
+          'Surat Rekomendasi / Persetujuan tertulis dari Pemegang Hak Pengelolaan (TIDAK dikenakan tarif/UWT/biaya lainnya — Pasal 49 ayat (3) Permen 18/2021)'
+        );
+      }
+      alerts.push({
+        level: 'warning',
+        title: 'Larangan Pembebanan HT atas Tanah Telantar (Pasal 28 PP 48/2025 jo. Pasal 59 Permen 20/2021)',
+        text: 'Bidang tanah yang diusulkan untuk ditetapkan sebagai Tanah Telantar DILARANG dibebani Hak Tanggungan (maupun peralihan/pemecahan/penggabungan/perpanjangan/pembaruan/pengusahaan) sampai diterbitkan Keputusan Menteri.',
+      });
+      alerts.push({
+        level: 'info',
+        title: 'Lahirnya HT, Syarat SKMHT & Force Majeure (UU 4/1996 Pasal 12, 13, 15; Permen 5/2020 Pasal 20, 25–26)',
+        text: '1) Janji yang memberi kewenangan kreditor memiliki objek HT bila debitor cidera janji batal demi hukum (Pasal 12 UUHT). 2) HT lahir pada tanggal buku-tanah HT yaitu hari ketujuh setelah dokumen lengkap diterima (hari kerja berikutnya bila libur — Pasal 13 ayat (4)–(5) UUHT). 3) SKMHT wajib akta Notaris/PPAT tanpa kuasa substitusi (Pasal 15 ayat (1)); batas 1 bln/3 bln dikecualikan untuk kredit program/kredit kecil/KPR tertentu (Pasal 15 ayat (5)). 4) Kebenaran materiil dokumen menjadi tanggung jawab pengirim (Pasal 20 Permen 5/2020); bila layanan batal karena force majeure/gangguan sistem, biaya yang sudah dibayar dapat dipakai untuk daftar ulang subjek & objek sama atau dikembalikan (Pasal 25–26).',
+      });
+    }
+    if (serviceId === 's39') {
+      addToggle('cond_roya_parsial', 'Roya Parsial (penghapusan sebagian objek HT — Pasal 2 ayat (2) UUHT)');
+      if (dyn.cond_roya_parsial) {
+        addReq('Surat Persetujuan Roya Parsial & daftar bidang/unit yang dihapus dari pembebanan HT (tarif Rp50.000/SHT — PP 128/2015)');
+      }
+      alerts.push({
+        level: 'info',
+        title: 'Roya Pasca-Lelang Eksekusi (Pasal 54 ayat (2) PP 24/1997)',
+        text: 'Apabila objek telah dilelang untuk pelunasan utang, pendaftaran hapusnya HT (roya) dapat didasarkan pada surat pernyataan kreditor melepaskan HT untuk jumlah yang melebihi hasil lelang beserta kutipan Risalah Lelang.',
+      });
+    }
+    if (serviceId === 's40') {
+      addReq(
+        'Bukti beralihnya piutang juga mencakup Bukti Pewarisan atau Akta Penggabungan (Merger)/Peleburan/Pemisahan Perseroan/Koperasi Kreditor (Pasal 114 Permen 16/2021 jo. Pasal 16 UUHT)'
+      );
+    }
+    alerts.push({
+      level: 'info',
+      title: 'Batas 7 HK APHT, Hari Ke-5 HT-el & Penolakan Sita/Blokir (UU 4/1996 & Permen 5/2020)',
+      text: 'UUHT Pasal 13 ayat (2): PPAT wajib mendaftarkan APHT selambat-lambatnya 7 hari kerja setelah penandatanganan. Pasal 9 Permen 5/2020: HT baru (s38) & Peralihan HT (s40) disampaikan PPAT (wajib Lampiran I); Roya (s39), Ganti Nama (s41), & Perbaikan/Alih Media oleh KREDITOR. Pasal 13(4)-(5): Kekurangan berkas wajib dilengkapi maks. HARI KE-5 atau OTOMATIS BATAL. Pasal 24: Dapat ditolak bila timbul sita/blokir dalam masa proses.',
+    });
+  }
+
+  if (['s44', 's45', 's46'].includes(serviceId)) {
+    addToggle(
+      'cond_pengukuran_terjadwal',
+      'Gunakan Jalur Layanan Pengukuran Terjadwal (B/UK.01.01/40-300.14/III/2026)',
+      'Wajib e-mail/WA aktif, share location, foto patok permanen unik sesuai jumlah titik batas, & Surat Pernyataan Tidak Menuntut Pengembalian PNBP bermeterai.'
+    );
+    if (dyn.cond_pengukuran_terjadwal) {
+      addReq('Alamat e-mail dan/atau nomor telepon (WhatsApp) aktif pada surat permohonan pengukuran');
+      addReq('Cuplikan lokasi yang dimohon (share location / titik koordinat dapat diakses)');
+      addReq('Foto patok / batas permanen yang sesuai jumlah titik batas dan tidak terduplikasi (unique)');
+      addReq(
+        'Surat Pernyataan Penutupan Berkas Permohonan dan Tidak Menuntut Pengembalian PNBP bermeterai cukup (Otomatis dibuat — Templat [UKUR-2026])'
+      );
+    }
+    alerts.push({
+      level: 'info',
+      title: 'Kewenangan Pengukuran Berdasarkan Luas (Pasal 14 ayat (2) Permen ATR/BPN 5/2025)',
+      text: 'Luas ≤25 Ha dilaksanakan oleh Kantor Pertanahan Kota Bitung; >25 Ha s.d. 1.000 Ha dilaksanakan oleh Kantor Wilayah BPN Provinsi Sulawesi Utara; dan >1.000 Ha dilaksanakan oleh Kementerian ATR/BPN.',
+    });
+    alerts.push({
+      level: 'info',
+      title: 'Alur Pengukuran Terjadwal & Block Adjustment 2026 (B/UK.01.01/40-300.14/III/2026; SE 1/SE-UK.01.01/I/2026)',
+      text: '1) Pemohon memilih jadwal (Senin–Jumat) & petugas ukur (ASN/KJSB). 2) Pemberitahuan SPS: 7 hari sebelum jadwal; pembayaran SPS paling lambat 1 hari sebelum tanggal pengukuran (jika lewat, jadwal batal). 3) Berita Acara Pengukuran Lapangan dibuat hari yang sama; verifikasi Kasi SP hari berikutnya; kutipan PBT (tanpa TTE) & tautan Bhumi dikirim via WA/e-mail. 4) Pengolahan data wajib block adjustment dengan bidang terdaftar sekitarnya (output Berita Acara Peningkatan Kualitas Data Bidang Tanah sesuai SE Sekjen 1/SE-UK.01.01/I/2026).',
+    });
+  }
+
+  if (serviceId === 's45') {
+    addToggle('luasBesar1000', 'Luas > 1.000 Ha (Lampiran VI Juknis 2021)');
+    addToggle('badanHukum', 'Subjek Badan Hukum (PT / Yayasan / Koperasi)');
+    if (dyn.luasBesar1000) {
+      addReq('Daftar Koordinat Tugu Batas (Lampiran VI Juknis 2021)');
+      addReq('Rekapitulasi Perolehan Lahan');
+      addReq('File Digital Peta Batas format .shp / .dwg (dikirim ke dit.pengukurankdast@atrbpn.go.id)');
+    }
+    if (dyn.badanHukum) addReq('Akta Pendirian & SK Pengesahan Badan Hukum (Kementerian Hukum / eks Kemenkumham)');
+  }
+
+  if (serviceId === 's44') {
+    addToggle('perluPenegasanFisik', 'Perlu penegasan penguasaan fisik / tidak sengketa (SPPFBT Lampiran III)');
+    addToggle('badanHukum', 'Subjek Badan Hukum');
+    if (dyn.badanHukum) addReq('Akta Pendirian & SK Pengesahan Badan Hukum');
+    alerts.push({
+      level: 'warning',
+      title: 'Syarat Mutlak Ketersediaan Gambar Ukur (GU) & Output Resmi (Juknis Pengukuran 2021 hal. 33–35)',
+      text: 'Pengembalian Batas HANYA dapat dilaksanakan apabila Gambar Ukur (GU) tersimpan lengkap di Kantah/Kanwil dan kondisi fisik batas tidak berubah. Apabila di lapangan ditemukan perubahan fisik/patok tidak sesuai semula, dibuat Berita Acara tidak dapat dilaksanakan dan pemohon diarahkan mengajukan Pengukuran Batas Bidang Tanah baru. Output resmi berupa Berita Acara Pengembalian Batas dan Daftar Koordinat patok di lapangan.',
+    });
+  }
+
+  if (serviceId === 's46') {
+    addToggle('cond_ubah_batal_pbt', 'Perubahan dan/atau Pembatalan PBT (Pasal 35B Permen ATR/BPN 16/2021)');
+    if (dyn.cond_ubah_batal_pbt) {
+      addReq('Rekomendasi panitia pemeriksaan tanah / permohonan pemilik (keberatan batas) / Berita Acara reviu kajian teknis');
+    }
+    alerts.push({
+      level: 'info',
+      title: '9 Unsur Tematik PBT Kewenangan Kanwil / Kementerian (Pasal 35A Permen ATR/BPN 16/2021)',
+      text: 'PBT untuk penetapan pemberian HAT kewenangan Kanwil/Kementerian wajib memuat unsur tematik: (a) kawasan hutan; (b) pola ruang RTR; (c) PIPPIB; (d) konservasi sempadan/kelerengan >40%; (e) perizinan kehutanan; (f) perizinan pertambangan; (g) kebun kemitraan HGU; (h) perizinan SDA lainnya; dan/atau (i) Peta Tematik Kawasan (P4T).',
+    });
+  }
+
+  if (serviceId === 's48') {
+    alerts.push({
+      level: 'info',
+      title: 'Kewajiban Plotting/Re-plotting, Perbaikan Peta & Validasi (Pasal 43 & 41A Permen 16/2021; Pasal 28 Permen 5/2020)',
+      text: 'Pasal 43: Bidang terdaftar belum terpetakan wajib di-plotting; yang belum tepat posisinya wajib di-re-plotting (melalui peningkatan kualitas data, permohonan pemilik, atau layanan elektronik). Pasal 41A: Perbaikan peta pendaftaran, Gambar Ukur, & data ukur (5 dasar) WAJIB dituangkan dalam Berita Acara. Validasi tekstual/spasial menjadi syarat menuju Buku Tanah Elektronik (Pasal 28 Permen 5/2020) dan diselaraskan dengan block adjustment / Berita Acara Peningkatan Kualitas Data Bidang Tanah (SE Sekjen 1/SE-UK.01.01/I/2026).',
+    });
+  }
+
+  if (serviceId === 's47') {
+    alerts.push({
+      level: 'info',
+      title: 'Wajib Legalisasi GU oleh Kasi Survei & Pemetaan — Tarif Tsl 30% (Juknis Pengukuran 2021 hal. 10 & 61; PP 128/2015)',
+      text: 'Sebelum PBT diterbitkan oleh Surveyor Berlisensi/KJSB (ditandatangani Surveyor Berlisensi & diketahui Pimpinan KJSB), Gambar Ukur WAJIB dilegalisasi terlebih dahulu oleh Kepala Seksi yang membidangi Survei dan Pemetaan / Seksi Wilayah (menyesuaikan transisi OTK Permen ATR/BPN 9/2026) pada Kantah Kota Bitung. Tarif PNBP Legalisasi GU: Tsl = 30% × Tu (simulasi tersedia di Tab 2 Kalkulator). Verifikasi Gambar Kartir/GU produk KJSB mengikuti alur Layanan Pengukuran Terjadwal (B/UK.01.01/40-300.14/III/2026).',
+    });
+  }
+
+  if (['s42', 's43', 's53'].includes(serviceId)) {
+    outputBadge = 'Produk Akhir: Sertipikat-el';
+    const notesMap: Record<string, string> = {
+      s42: 'Sertipikat Hilang: Wajib Laporan Kehilangan Kepolisian, Berita Acara Pengambilan Sumpah di hadapan Kepala Kantah/pejabat ditunjuk, serta Pengumuman selama 30 hari kalender di media massa/website Kementerian atas biaya pemohon sebelum Sertipikat-el pengganti diterbitkan.',
+      s43: 'Sertipikat Rusak / Blangko Lama: Sertipikat analog wajib diserahkan fisik aslinya untuk divalidasi kecocokannya dengan Buku Tanah dan ditarik dari peredaran sebelum terbit Sertipikat-el pengganti.',
+      s53: 'Alih Media Sertipikat-el: Sertipikat analog asli ditarik dari peredaran dan divalidasi dengan Buku Tanah untuk diterbitkan Sertipikat Elektronik (akses via aplikasi Sentuh Tanahku). Hasil pindai dokumen cetak dalam alih media disahkan menggunakan Segel Elektronik (Permen ATR/BPN 3/2023 Pasal 4–6 & 33–35).',
+    };
+    alerts.push({
+      level: 'info',
+      title: 'Penegasan Sertipikat Elektronik (Permen ATR/BPN 3/2023)',
+      text: notesMap[serviceId],
+    });
+    if (['s42', 's43'].includes(serviceId)) {
+      alerts.push({
+        level: 'info',
+        title: 'Ukur Ulang & Kasus Ke-4 Lelang Eksekusi (Pasal 139 Permen 16/2021; Pasal 57 & 60 PP 24/1997)',
+        text: '1) Pasal 139 Permen 16/2021: Bila ada perubahan bentuk/letak batas dilakukan penetapan batas & pengukuran kembali tanpa ubah nomor hak; bila batas tidak berubah & patok hilang cukup pengembalian batas sepanjang GU sesuai. 2) Kasus ke-4 sertipikat pengganti (PP 24/1997 Pasal 57(1) & 60): sertipikat yang tidak diserahkan kepada pembeli lelang eksekusi diterbitkan penggantinya berdasarkan Surat Keterangan Kepala Kantah + pengumuman 1× di surat kabar harian setempat.',
+      });
+    }
+  }
+
+  if (serviceId === 's58') {
+    outputBadge = 'Produk Akhir: Sertipikat-el';
+    addToggle('cond_ganti_nama_bh', 'Pemegang Hak adalah Badan Hukum (Perubahan Nama PT/Yayasan/Koperasi)');
+    if (dyn.cond_ganti_nama_bh) {
+      addReq('Akta Perubahan Nama Badan Hukum (Notariil)');
+      addReq(
+        'SK Persetujuan / Penerimaan Pemberitahuan Perubahan Anggaran Dasar dari Kementerian Hukum (AHU / eks Kemenkumham) atau instansi berwenang'
+      );
+    }
+    alerts.push({
+      level: 'info',
+      title: 'Penerbitan Sertipikat-el (Permen 3/2023)',
+      text: 'Pencatatan perubahan nama pada Kantor Pertanahan Kota Bitung sekaligus diterbitkan dalam format Sertipikat Elektronik (Sertipikat-el).',
+    });
+  }
+
+  // --- KLASTER C (Kelompok 10-14 & PNBP) ---
+  if (['s49', 's50'].includes(serviceId)) {
+    addToggle('cond_info_instansi_mitra', 'Pemohon adalah Instansi Pemerintah / Mitra Kerja / Kuasa Hukum');
+    if (dyn.cond_info_instansi_mitra) {
+      addReq('Surat Penugasan atau Perjanjian Kerja Sama/Kuasa resmi dari instansi/pihak terkait (Pasal 5 ayat (2) huruf d Permen 19/2020)');
+    }
+    alerts.push({
+      level: 'info',
+      title: 'Masa Berlaku, Batas Bayar 3 Hari & WNA (Permen ATR/BPN 19/2020)',
+      text: 'Hasil Pengecekan Sertipikat berlaku 7 (tujuh) hari kalender (Pasal 11 ayat (3)). Pembayaran PNBP elektronik wajib dilunasi paling lambat 3 (tiga) hari sejak pendaftaran atau harus daftar ulang (Pasal 9 ayat (1)). WNA hanya dapat mengakses SKPT dan Informasi Nilai Tanah (Pasal 4 ayat (3)).',
+    });
+    alerts.push({
+      level: 'info',
+      title: 'Segel Elektronik pada Layanan Informasi (Permen ATR/BPN 3/2023 Pasal 4–6 & Pasal 32)',
+      text: 'Dokumen elektronik hasil pindai dokumen cetak dan hasil layanan informasi pertanahan dibubuhi Segel Elektronik sebagai alat bukti hukum yang sah serta tidak dicatat pada Buku Tanah Elektronik (BT-el).',
+    });
+  }
+
+  if (serviceId === 's54') {
+    alerts.push({
+      level: 'warning',
+      title: 'Batas 1x Permohonan & Masa Berlaku 30 Hari (Pasal 3, 9, & 13 Permen ATR/BPN 13/2017)',
+      text: 'Pencatatan blokir hanya dapat diajukan paling banyak 1 (satu) kali oleh 1 (satu) pemohon pada 1 (satu) objek tanah yang sama (Pasal 3 ayat (2) huruf b); untuk sebagian hak, letak & batas tanah harus diketahui terlebih dahulu (Pasal 10 ayat (4)). Proses pengkajian & pencatatan maks. 3 HK (Pasal 9 ayat (2)) memuat waktu (jam, menit, detik), tanggal, subjek, dan alasan (Pasal 11 ayat (5)). Catatan blokir perorangan/BH berlaku 30 hari kalender dan hapus otomatis tanpa penetapan pengadilan (Pasal 13).',
+    });
+  }
+
+  if (serviceId === 's57b') {
+    alerts.push({
+      level: 'info',
+      title: 'PPJB oleh Notaris di Luar Letak Tanah (Pasal 127A Permen ATR/BPN 16/2021)',
+      text: 'Dalam hal PPAT membuat akta berdasarkan PPJB yang dibuat di hadapan Notaris dengan tempat kedudukan tidak sesuai letak tanah, PPAT wajib meneliti kelengkapan dokumen dengan asas kehati-hatian.',
+    });
+  }
+
+  if (serviceId === 's56') {
+    alerts.push({
+      level: 'warning',
+      title: 'Larangan Objek Sita, Sita Persamaan, & Layanan yang Tetap Diperbolehkan (Pasal 25(4) & 34 Permen 13/2017; Pasal 127(5)-(6) Permen 16/2021)',
+      text: '1) Sita TIDAK dapat dilakukan terhadap tanah aset BMN/BMD; bila objek dibebani HT atau sita lain, PN meletakkan SITA PERSAMAAN (Pasal 34). 2) Hak dalam keadaan sita TETAP dapat di-roya, diperpanjang, dan/atau diperbarui dengan pemberitahuan ke Ketua PN, para pihak, & penyidik (Pasal 25 ayat (4)). 3) Khusus Sita Pidana sementara (60 hari kalender tanpa izin Ketua PN): Kepala Kantah wajib memberitahukan penyidik 10 HK sebelum berakhir (tembusan Menteri & Kanwil); bila belum dilengkapi, catatan hapus otomatis (Pasal 127 ayat (5) & (6) huruf c Permen 16/2021).',
+    });
+  }
+
+  if (serviceId === 's52') {
+    alerts.push({
+      level: 'info',
+      title: 'Transisi Regulasi Penataan Ruang (PP Nomor 34 Tahun 2026)',
+      text: 'PP Nomor 34 Tahun 2026 tentang Penyelenggaraan Penataan Ruang (LN 2026 No. 93, ditetapkan & diundangkan 28 Juli 2026) mencabut dan menggantikan PP Nomor 21 Tahun 2021 (Pasal 290–291). Pastikan rujukan tata ruang menggunakan PP 34/2026.',
+    });
+  }
+
+  if (['s59', 's60'].includes(serviceId)) {
+    alerts.push({
+      level: 'info',
+      title: 'Transisi Regulasi Penataan Ruang (PP Nomor 34 Tahun 2026)',
+      text: 'PP Nomor 34 Tahun 2026 tentang Penyelenggaraan Penataan Ruang (berlaku 28 Juli 2026) mencabut PP Nomor 21 Tahun 2021 (Pasal 290–291) sebagai payung pembacaan KKPR dan tata ruang.',
+    });
+    addToggle('cond_ptp_bukan_pemilik', 'Pemohon Penyelesaian Administrasi (Rekomendasi KKPR OSS) BUKAN Pemilik Tanah');
+    addToggle('cond_ptp_ubah_poligon', 'Perubahan Data Poligon Permohonan PTP (Lampiran 20 Juknis PTP)');
+    if (dyn.cond_ptp_bukan_pemilik) {
+      addReq('Fotokopi Sertipikat Hak atas Tanah');
+      addReq('Surat Pernyataan Kesediaan Pemilik Tanah untuk Dilepaskan Haknya kepada Pemohon (Otomatis dibuat: Templat C4)');
+    }
+    if (dyn.cond_ptp_ubah_poligon) {
+      addReq('Surat Permohonan Perubahan Data Poligon Permohonan PTP sesuai format Lampiran 20 Juknis PTP');
+    }
+    alerts.push({
+      level: 'info',
+      title: 'Pengajuan OSS, Fiktif Positif 10 HK & Sifat PTP (Permen 12/2021; Juknis PTP 2025 hal. 25, 38, 41)',
+      text: 'Permohonan PTP.01 (PKKPR Berusaha) melalui OSS. Bila belum terbit dalam 10 HK sejak pendaftaran/pelunasan PNBP, berlaku notifikasi Fiktif Positif pada GISTARU-KKPR (dokumen PTP tetap wajib diterbitkan). Bila bidang melintasi 2+ kab/kota atau 2+ provinsi, Kantah wajib memberitahukan Kanwil/Kementerian maks. 1 HK untuk KKPR (Pasal 15–16 Permen 12/2021). Penyerahan PTP KKPR dapat melalui KKP-web; PTP.04/PTP.05 melalui loket (Pasal 24). Tarif PNBP PTP mengacu PMK 180/PMK.02/2021. PTP BUKAN alas Hak Atas Tanah ataupun izin membuka tanah (Juknis PTP 2025 hal. 38). Bila terjadi keadaan darurat/kahar, Kepala Kantah wajib memberitahukan tertulis sebelum batas 10 HK berakhir (Pasal 23 ayat (6)).',
+    });
+    if (serviceId === 's60' || (scheme && scheme.id === 'PTP.04')) {
+      alerts.push({
+        level: 'warning',
+        title: 'Ambang Luas 100 m² Tanah Timbul (Pasal 15 ayat (3)–(4) Permen ATR/BPN 17/2016)',
+        text: 'Tanah timbul merupakan tanah dikuasai langsung oleh Negara. Tanah timbul dengan luas ≤100 m² merupakan milik pemilik tanah yang berbatasan langsung; sedangkan tanah timbul luas >100 m² dapat diberikan HAT setelah memperoleh Rekomendasi Kementerian ATR/BPN (PTP.04) dan sesuai RTRW/RZWP3K.',
+      });
+    }
+  }
+
+  if (serviceId === 's61') {
+    tujuanSurat =
+      'Menteri Agraria dan Tata Ruang / Kepala Badan Pertanahan Nasional c.q. Direktur Jenderal Pengendalian dan Penertiban Tanah dan Ruang (PPTR)';
+    tujuanSuratHtml =
+      'Kepada Yth.<br/><strong>Menteri Agraria dan Tata Ruang / Kepala Badan Pertanahan Nasional</strong><br/>c.q. Direktur Jenderal Pengendalian dan Penertiban Tanah dan Ruang (PPTR)<br/>di – <strong>Jakarta</strong>';
+    addToggle(
+      'cond_lsd_berusaha',
+      'Permohonan berkaitan dengan Kegiatan Berusaha (Pasal 13 ayat (5) Permen ATR/BPN 2/2024)',
+      'Wajib melampirkan NIB (jika telah terdaftar dalam Sistem OSS) dan Kode serta Nama KBLI yang diajukan.'
+    );
+    if (dyn.cond_lsd_berusaha) {
+      addReq('Nomor Induk Berusaha (NIB) jika telah terdaftar dalam Sistem OSS (Pasal 13 ayat (5) huruf a Permen 2/2024)');
+      addReq('Kode dan Nama KBLI yang diajukan (Pasal 13 ayat (5) huruf b Permen 2/2024)');
+    }
+    alerts.push({
+      level: 'info',
+      title: 'Tujuan, Larangan & Masa Berlaku Rekomendasi LSD (Permen 2/2024; Perpres 4/2026; Permenko Pangan 2/2026)',
+      text: 'LSD yang belum ditetapkan sebagai KP2B/LP2B dalam RTR dilarang dialihfungsikan sebelum mendapat rekomendasi Menteri (Pasal 12). Permohonan ditujukan kepada Menteri ATR/Kepala BPN c.q. Dirjen PPTR di Jakarta (SLA maks. 14 Hari Kerja sejak berkas lengkap & sesuai — Pasal 14 ayat (10)). Keputusan Rekomendasi LSD berlaku selama 3 (tiga) tahun sejak ditetapkan (Diktum KETUJUH).',
+    });
+  }
+
+  if (['s62', 's63', 's64'].includes(serviceId)) {
+    if (serviceId === 's62') {
+      addToggle('cond_hmsrs_pecah_gabung', 'Pemecahan atau Penggabungan HMSRS (Pasal 68 PP 18/2021)');
+      if (dyn.cond_hmsrs_pecah_gabung) {
+        addReq('Perubahan Akta Pemisahan HMSRS yang sudah disetujui/disahkan oleh pejabat yang berwenang (Pasal 68 ayat (1) PP 18/2021)');
+      }
+    }
+    alerts.push({
+      level: 'info',
+      title: 'Catatan Operasional HMSRS (PP 18/2021 Pasal 68 & Permen 18/2021 Pasal 87(2), 96, 188)',
+      text: '1) Pasal 87(2) Permen 18/2021: HGB Sarusun di atas Tanah Negara dapat diberikan sekaligus perpanjangan maks. 50 (lima puluh) tahun; di atas HPL sekaligus perpanjangan & pembaruan maks. 80 (delapan puluh) tahun setelah memperoleh SLF. 2) Pasal 188: WNA dapat memiliki HMSRS komersial (di atas HGB, NPP hanya mencakup bagian & benda bersama). 3) SLA Perkaban 1/2010: Pendaftaran 30/60/90 HK; Perpanjangan 20/40/90 HK.',
+    });
+  }
+
+  if (serviceId === 's64b') {
+    outputBadge = 'FIFO & Fiktif Positif · 10 HK';
+    addToggle('cond_bphtb_belum_verif', 'SSPD BPHTB Belum Terverifikasi (SEB 16/SE-HR.01/VIII/2026 angka 9)');
+    addToggle('cond_bphtb_nihil', 'BPHTB Nihil Belum Terverifikasi (SEB 16/SE-HR.01/VIII/2026 angka 10)');
+    if (dyn.cond_bphtb_belum_verif || dyn.cond_bphtb_nihil) {
+      addReq('Surat Pernyataan Kesediaan Membayar Kekurangan Bayar BPHTB (Otomatis dibuat — Templat [BPHTB-16])');
+    }
+    if (dyn.cond_bphtb_nihil) {
+      addReq('Tanda Terima Permohonan Surat Keterangan Bukan Objek BPHTB kepada Kepala Daerah (SEB 16/SE-HR.01/VIII/2026 angka 10 huruf b)');
+    }
+    alerts.push({
+      level: 'danger',
+      title: 'KOREKSI RUANG LINGKUP PERINTIS 10 HARI (Kepmen ATR/BPN 1803/2026)',
+      text: 'HANYA berlaku untuk 5 jenis Akta PPAT Elektronik: Jual Beli (AJB), Hibah, Tukar Menukar, APHB, dan Inbreng. Pewarisan / SKW non-akta PPAT TIDAK termasuk skema PERINTIS 10 Hari (gunakan layanan s2 pada Kelompok 1).',
+    });
+    alerts.push({
+      level: 'warning',
+      title: 'Simpul Waktu 10 HK (3+2+5), SEB 16/2026 & Syarat Teknis Pinpoint',
+      text: 'Skema operasional 10 Hari Kerja: 3 HK penelitian BPHTB kategori khusus Pemda (atau 1 HK untuk berkas lengkap terintegrasi — SEB 16/SE-HR.01/VIII/2026 angka 3–4; fiktif positif angka 6) + 2 HK pembuatan/penyampaian akta PPAT + 5 HK pendaftaran di Kantor Pertanahan. Wajib Penandaan Lokasi (Pinpoint) radius maks. 10 meter (HMSRS wajib Nomor Unit & Lantai) serta Pengecekan Sertipikat-el berstatus BERSIH / SIAP TRANSAKSI.',
+    });
+  }
+
+  if (serviceId === 's65') {
+    alerts.push({
+      level: 'info',
+      title: 'Prosedur Pelepasan Hak Pengadaan Tanah (Permen 19/2021 Pasal 130(3), 132, 134, 136, 137, 140–141; PP 39/2023)',
+      text: '1) Pelepasan hak (format Angka LXIII — Pasal 130 ayat (3)) dilaksanakan di hadapan Kepala Kantah/pejabat ditunjuk bersamaan Ganti Kerugian; SPTJM (Pasal 132 ayat (1) huruf b); kuasa perorangan terbatas s.d. hubungan darah derajat ke-2 atau suami/istri (Pasal 132 ayat (2) huruf a). 2) Konsinyasi/penitipan ganti kerugian di PN diatur Pasal 137 (penetapan PN disampaikan maks. 3 HK; BA Angka LXV Pasal 132 ayat (6)–(7)); pencatatan hapusnya hak tanah terdaftar/belum terdaftar diatur Pasal 134 ayat (3) & Pasal 136. 3) Penyerahan hasil pengadaan maks. 14 HK (Pasal 140 ayat (4)) dan Instansi wajib mendaftarkan sertipikat maks. 30 HK sejak serah terima (Pasal 141). 4) PP 39/2023: Objek tanah wakaf wajib izin Kemenag/Kanwil Kemenag atas persetujuan BWI/BWI Prov. (Pasal 41 ayat (2)); skala kecil ≤5 Ha dapat langsung atau lewat Penlok Bupati/Wali Kota (Pasal 126).',
+    });
+    alerts.push({
+      level: 'warning',
+      title: 'Ketentuan Penilai Pertanahan (Permen ATR/BPN Nomor 11 Tahun 2026)',
+      text: 'Pasal 12: Lingkup Penilai Pertanahan meliputi Pengadaan Tanah (perencanaan, pelaksanaan, skala kecil ≤5 Ha), P3MB/Prk.5, konsolidasi tanah, ruang atas/bawah tanah, santunan dampak sosial kemasyarakatan, & dana kerohiman tanah musnah. Pasal 16 ayat (4): Penilai tahap perencanaan TIDAK dapat ditunjuk lagi pada tahap pelaksanaan Pengadaan Tanah yang sama. Pasal 29: Dilarang rangkap jabatan sebagai ASN/BUMN/BUMD, pejabat negara, Notaris/PPAT, Surveyor Berlisensi/ASB, dan/atau Mediator Pertanahan Berlisensi.',
+    });
+  }
+
+  if (serviceId === 's65b') {
+    tujuanSurat = 'Menteri ATR/Kepala BPN u.p. Kepala Kanwil BPN Prov. Sulawesi Utara melalui Kepala Kantor Pertanahan Kota Bitung';
+    tujuanSuratHtml =
+      'Kepada Yth.<br/><strong>Menteri Agraria dan Tata Ruang / Kepala Badan Pertanahan Nasional</strong><br/>u.p. Kepala Kantor Wilayah BPN Provinsi Sulawesi Utara<br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+    addToggle('cond_pelepasan_hak_183', 'Melibatkan Pelepasan Hak Atas Tanah / HPL kepada Negara (Pasal 183 ayat (4))');
+    if (dyn.cond_pelepasan_hak_183) {
+      addReq(
+        'Surat Pernyataan Pelepasan Hak Atas Tanah atau Hak Pengelolaan sesuai format Lampiran IX.F Permen ATR/BPN 18/2021 (jika sertipikat tidak diserahkan, diumumkan 30 hari kalender; aset BUMN/BUMD mengikuti ketentuan aset BUMN/BUMD)'
+      );
+    }
+    alerts.push({
+      level: 'success',
+      title: 'Pengecualian Izin Peralihan Hak (Pasal 173 ayat (2) Permen ATR/BPN 18/2021)',
+      text: 'Izin Peralihan Hak TIDAK DIPERLUKAN LAGI untuk: (a) pemindahan hak dalam rangka pelaksanaan KKPR; (b) pemasaran hasil pengembangan HGB/HP induk oleh perusahaan perumahan/kawasan industri; (c) peralihan hak karena LELANG; atau (d) pengadaan tanah kepentingan umum, PSN, maupun KEK.',
+    });
+    alerts.push({
+      level: 'info',
+      title: 'Jenis Hak Wajib Izin & Legalisir Fotokopi (Pasal 170(2) & Pasal 173(1) Permen 18/2021)',
+      text: 'Izin peralihan hak wajib untuk: (a) HM badan hukum keagamaan/sosial/yang ditunjuk Pemerintah; (b) HGU badan hukum; (c) Hak Pakai tanah pertanian di atas Tanah Negara; dan/atau (d) HAT lain yang menurut sifatnya memerlukan izin peralihan hak (tercatat pada buku tanah/sertipikat). Seluruh fotokopi dokumen persyaratan wajib dilegalisir pejabat penerbit/pejabat umum (Pasal 170 ayat (2)).',
+    });
+    alerts.push({
+      level: 'warning',
+      title: 'Batas Pelaksanaan 3 Bulan Setelah Izin Terbit (Pasal 182 & Lampiran IX.D Permen 18/2021)',
+      text: 'Izin peralihan HAT diberikan untuk jangka waktu 3 (tiga) bulan; apabila berakhir dan hak belum dialihkan, pemegang hak wajib mengajukan permohonan izin kembali (Pasal 182 ayat (1)–(2)).',
+    });
+  }
+
+  if (serviceId === 's66') {
+    if (scheme && scheme.id === 'ulayat_hpl') {
+      tujuanSurat = 'Menteri Agraria dan Tata Ruang / Kepala Badan Pertanahan Nasional di Jakarta melalui Kepala Kantor Pertanahan Kota Bitung';
+      tujuanSuratHtml =
+        'Kepada Yth.<br/><strong>Menteri Agraria dan Tata Ruang / Kepala Badan Pertanahan Nasional</strong><br/>di Jakarta<br/>melalui Kepala Kantor Pertanahan Kota Bitung<br/>di – <strong>Bitung</strong>';
+    }
+    alerts.push({
+      level: 'info',
+      title: 'Format Khusus Tanah Ulayat MHA (Permen ATR/BPN 14/2024)',
+      text: 'Salinan Daftar Tanah Ulayat disampaikan maks. 14 HK (Pasal 14 ayat (2)); Tanah Ulayat yang tidak diajukan HPL tetap berstatus Tanah Ulayat dan dapat dikerjasamakan dengan pihak ketiga (Pasal 16). HPL Tanah Ulayat diajukan kepada Menteri ATR/BPN melalui Kepala Kantah (Lamp. III.A) disertai DP3T (Lamp. III.B) & Tanda Batas MHA (Lamp. I). HM Kelompok Anggota MHA menggunakan SPPFBT 10 Butir MHA (Lamp. V), Dokumen Silsilah, pengumuman data fisik/yuridis & PBT selama 30 hari kalender (Pasal 25 ayat (1)), serta insentif penghapusan BPHTB/PNBP (Pasal 27 ayat (6)).',
+    });
+  }
+
+  if (serviceId === 's67') {
+    alerts.push({
+      level: 'warning',
+      title: 'Ketentuan Pasal 12–15 & 18 Permen 17/2021 jo. Permen 3/2024',
+      text: 'Pengumuman dilakukan tertulis & terbuka di kantor kelurahan/desa, Kantor Pertanahan, atau website Kementerian selama 14 hari kalender (Pasal 12). Pernyataan rekonstruksi/reklamasi wajib disampaikan selama masa pengumuman dengan batas penyelesaian maks. 1 tahun (Pasal 13–14). Bila direkonstruksi/digunakan Pemerintah untuk kepentingan umum, pemegang hak tidak diberi prioritas rekonstruksi & diberi bantuan dana kerohiman (Pasal 15). Penyerahan sertipikat untuk hapusnya hak maks. 14 hari kalender sejak SK Penetapan.',
+    });
+    alerts.push({
+      level: 'info',
+      title: 'Penilaian Dana Kerohiman Tanah Musnah (Permen ATR/BPN 11/2026 Pasal 12)',
+      text: 'Penghitungan besaran bantuan dana kerohiman atas tanah yang teridentifikasi sebagai tanah musnah dalam rangka pembangunan untuk kepentingan umum termasuk lingkup pekerjaan Penilai Pertanahan berlisensi (Permen 11/2026 Pasal 12).',
+    });
+  }
+
+  if (serviceId === 's68') {
+    alerts.push({
+      level: 'warning',
+      title: 'Catatan Wajib Pasal 10 Permen ATR/BPN 25/2016',
+      text: PNBP_PASAL10_NOTE,
+    });
+    alerts.push({
+      level: 'info',
+      title: 'Payung Hukum Umum PNBP (PP Nomor 44 Tahun 2025)',
+      text: 'PP Nomor 44 Tahun 2025 mengatur tarif berbasis kontrak/bentuk yang dipersamakan dengan kontrak (Pasal 17) serta kebijakan keringanan PNBP dengan pertimbangan tertentu — kegiatan sosial/keagamaan/pemerintahan, keadaan kahar, masyarakat tidak mampu/UMKM, pertumbuhan ekonomi, dan dukungan fiskal (Pasal 25).',
+    });
+  }
+
+  // --- Patch v2.11: 3 Alert Regulasi Baru (Notebook Penanganan & Penyelesaian Kasus Pertanahan) ---
+  if (['s59', 's60', 's61'].includes(serviceId)) {
+    alerts.push({
+      level: 'info',
+      title: 'Ketentuan Pembatalan KKPR (PP 34/2026 Pasal 276)',
+      text: 'KKPR dapat dibatalkan bila: (a) prosedur penerbitan tidak benar; (b) tidak sesuai RTR; (c) ketidaksesuaian data; (d) inisiasi pemegang; (e) tidak melapor berkala; atau (f) perubahan RTR. Khusus huruf (b) dan (f) diberikan ganti kerugian yang layak sesuai ketentuan peraturan perundang-undangan.',
+    });
+  }
+
+  if (['s51', 's54', 's55'].includes(serviceId)) {
+    alerts.push({
+      level: 'info',
+      title: 'Alur 7 Tahapan Penanganan Kasus (Permen ATR/BPN 21/2020)',
+      text: 'Sengketa/konflik/perkara diproses melalui 7 tahapan: Pengkajian → Gelar Awal → Penelitian → Ekspos Hasil Penelitian → Rapat Koordinasi → Gelar Akhir → Penyelesaian (Kriteria K1/K2/K3), dan dicatat pada aplikasi Penanganan Kasus (Yustisia/SKP). Pelaksanaan hasil mediasi wajib melampirkan Putusan/Akta Perdamaian & dokumen tanah objek kasus.',
+    });
+  }
+
+  if (['s35', 's36', 's36b', 's39', 's40', 's41'].includes(serviceId)) {
+    alerts.push({
+      level: 'info',
+      title: 'Batas Waktu Akta PPAT Elektronik (Pasal 25–27)',
+      text: 'Penyampaian akta PPAT secara elektronik paling lambat 7 (tujuh) hari kerja sejak ditandatangani. Pemeriksaan petugas dilakukan paling lama 5 (lima) hari kerja sejak terkonfirmasi; lewat batas waktu dianggap disetujui (fiktif positif) sesuai ketentuan.',
+    });
+  }
+
+  if (TAK_FIELD_SERVICES.includes(serviceId)) {
+    addToggle(
+      'cond_tak_riil',
+      'Lampirkan Formulir Daftar Pengeluaran Riil TAK — Bukan PNBP ([TAK-1], Lamp. IX PMK 113/2012 jo. PMK 119/2023)'
+    );
+  }
+
+  addToggle('pakaiKuasa', 'Diurus melalui Penerima Kuasa (Otomatis buat Surat Kuasa)');
+
+  return {
+    service: srv,
+    sla: effectiveSla,
+    tujuanSurat,
+    tujuanSuratHtml,
+    outputBadge,
+    scheme,
+    toggles,
+    alerts,
+    requirements: srv.baseReqs.concat(extraReqs),
+  };
+}
+
+export function resolveCompanionDocs(
+  serviceId: string,
+  dyn: Record<string, boolean>,
+  schemeSelection: Record<string, string> = {}
+): string[] {
+  const docs: string[] = [];
+  const add = (k: string) => {
+    if (COMPANION_CATALOG[k] && !docs.includes(k)) docs.push(k);
+  };
+  const scheme = getActiveScheme(serviceId, schemeSelection);
+
+  if (scheme && scheme.autoCompanions) {
+    scheme.autoCompanions.forEach(add);
+  }
+
+  if (['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8'].includes(serviceId)) {
+    if (dyn.cond_tanah_pertanian) add('pernyataan_pertanian_99');
+    if (dyn.cond_catatan_perkara_30h) add('pernyataan_perkara_126');
+    add('keaslian');
+  } else if (['s9', 's10', 's11'].includes(serviceId)) {
+    add('tandabatas16');
+    if (serviceId === 's11') add('pernyataan_merger');
+    if (dyn.perubahanPtp) add('rencana_ptp');
+  } else if (serviceId === 's12') {
+    add('tandabatas16');
+    add('sppfbt16');
+  } else if (serviceId === 's13') {
+    add('tandabatas16');
+    add('pernyataan_wakaf_nazhir');
+  } else if (serviceId === 's13b') {
+    if (!docs.length) add('keaslian');
+  } else if (
+    ['s14', 's15', 's16', 's17', 's18', 's19', 's20', 's21', 's22', 's23', 's24', 's25', 's26', 's27', 's28'].includes(
+      serviceId
+    )
+  ) {
+    if (serviceId === 's20') {
+      add('pernyataan_bo_hgu');
+      add('draft_akta_sppfbt_bh');
+    } else if (serviceId === 's19') {
+      add('akta_hgu');
+    } else if (serviceId === 's17' || serviceId === 's24') {
+      add('draft_akta_sppfbt_bh');
+    } else {
+      add('sppfbt');
+    }
+    if (['s14', 's15'].includes(serviceId) && dyn.cond_asal_hpl_hm) add('pelepasan_sebagian_hpl');
+    if (serviceId === 's28') {
+      add('perintis');
+      if (dyn.cond_tora_wakaf_nazhir_sementara) add('nazhir_sementara_tora');
+      if (dyn.cond_tora_bphtb_terutang) add('bphtb_terutang_tora');
+      if (dyn.cond_tora_hpl_bbt) add('persetujuan_tora_bbt_lamp3');
+    }
+    if (dyn.cond_perairan_permukiman_20th) add('pernyataan_perairan_198');
+    if (dyn.belumPbt) add('tandabatas16');
+    if (dyn.luasBesar1000) add('tidaksengketa_besar');
+  } else if (['s29', 's30', 's31', 's32', 's33', 's34'].includes(serviceId)) {
+    if ((serviceId === 's31' || serviceId === 's32') && !dyn.cond_hgu_perorangan_g5) {
+      add('pernyataan_bo_hgu');
+      add('draft_akta_sppfbt_bh');
+    } else if (dyn.badanHukum) {
+      add('draft_akta_sppfbt_bh');
+    } else {
+      add('sppfbt');
+    }
+  } else if (serviceId === 's35' || serviceId === 's36') {
+    if (!docs.length) add('kepmen1339');
+  } else if (serviceId === 's37' || serviceId === 's37b') {
+    add('keaslian');
+  } else if (serviceId === 's38') {
+    if (!docs.length) add('pernyataan_htel_lamp1');
+  } else if (serviceId === 's40') {
+    add('pernyataan_htel_lamp1');
+  } else if (serviceId === 's42') {
+    add('hilang');
+  } else if (serviceId === 's45') {
+    add('tandabatas16');
+    add('sppfbt16');
+    if (dyn.luasBesar1000 || (scheme && scheme.id === 'ukur_skala_besar_1000ha')) add('tidaksengketa_besar');
+  } else if (serviceId === 's44') {
+    add('tandabatas16');
+    if (dyn.perluPenegasanFisik) add('sppfbt16');
+  } else if (serviceId === 's46' || serviceId === 's47') {
+    add('tandabatas16');
+  } else if (serviceId === 's49' || serviceId === 's50') {
+    add('keaslian_19');
+  } else if (serviceId === 's51' || serviceId === 's52') {
+    if (!docs.length) add('keaslian');
+  } else if (serviceId === 's54') {
+    add('blokir13');
+  } else if (serviceId === 's58') {
+    add('pernyataan_ganti_nama');
+  } else if (serviceId === 's59' || serviceId === 's60') {
+    add('rencana_ptp');
+    if (dyn.cond_ptp_bukan_pemilik) add('kesediaan_pelepasan_ptp');
+  } else if (serviceId === 's61') {
+    add('komitmen_lsd_3tahun');
+  } else if (serviceId === 's65') {
+    add('pelepasan_pengadaan_lxiii');
+  } else if (serviceId === 's66') {
+    if (!docs.length) add('tandabatas_mha_14');
+  } else if (serviceId === 's65b') {
+    add('pernyataan_reputasi_176');
+  } else if (serviceId === 's67') {
+    add('pernyataan_rekonstruksi_17');
+  } else if (serviceId === 's68') {
+    add('permohonan_pnbp_25');
+  } else {
+    add('keaslian');
+  }
+
+  if (
+    ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's64b'].includes(serviceId) &&
+    (dyn.cond_bphtb_belum_verif || dyn.cond_bphtb_nihil)
+  ) {
+    add('pernyataan_kurang_bayar_bphtb');
+  }
+  if (['s44', 's45', 's46'].includes(serviceId) && dyn.cond_pengukuran_terjadwal) {
+    add('pernyataan_tutup_berkas_ukur');
+  }
+  if (dyn.cond_tak_riil) {
+    add('daftar_pengeluaran_riil_tak');
+  }
+  if (!docs.length) add('keaslian');
+  if (dyn.pakaiKuasa) add('kuasa');
+  return docs;
+}
+
+export function evaluateWizardRecommendation(step1: string, step2: string): string {
+  if (step1 === 'ukur' || step2 === 'ukur_luas') return 's45';
+  if (step1 === 'belum') {
+    if (step2 === 'daftar') return 's12';
+    return 's14';
+  }
+  if (step2 === 'alih') return 's1';
+  if (step2 === 'ubah') return 's9';
+  if (step2 === 'hilang') return 's42';
+  return 's49';
+}

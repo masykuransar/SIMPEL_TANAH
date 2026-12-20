@@ -1,0 +1,772 @@
+import { MapServiceProfile, PnbpRule, ServiceDef, ServiceGroup, ServiceSchemeDef } from '../types';
+
+export const SERVICE_GROUPS: ServiceGroup[] = [
+  { id: 'g1', name: '1. Peralihan Hak (Balik Nama)' },
+  { id: 'g2', name: '2. Mutasi Bidang Tanah' },
+  { id: 'g3', name: '3. Konversi, Pengakuan & Wakaf' },
+  { id: 'g4', name: '4. Pemberian Hak Atas Tanah' },
+  { id: 'g5', name: '5. Perpanjangan & Pembaruan Hak' },
+  { id: 'g6', name: '6. Perubahan Hak Atas Tanah' },
+  { id: 'g7', name: '7. Hak Tanggungan & Roya' },
+  { id: 'g8', name: '8. Penggantian Sertipikat (el)' },
+  { id: 'g9', name: '9. Pengukuran & Pemetaan' },
+  { id: 'g10', name: '10. Informasi, Pengecekan & Pengaduan' },
+  { id: 'g11', name: '11. Blokir, Sita, PPJB & Catatan' },
+  { id: 'g12', name: '12. Pertimbangan Teknis (PTP) & LSD' },
+  { id: 'g13', name: '13. Rumah Susun (HMSRS)' },
+  { id: 'g14', name: '14. PERINTIS, Ulayat, Musnah & PNBP' },
+];
+
+export const POPULAR_SERVICE_IDS = ['s1', 's45', 's12', 's35', 's49', 's64b'];
+
+export const SERVICES: ServiceDef[] = [
+  // G1: Peralihan Hak (s1-s8)
+  { id: 's1', group: 'g1', name: 'Peralihan Hak: Jual Beli', sla: '5 Hari Kerja', dasar: 'PP 24/1997 jo. Permen ATR/BPN 16/2021; SEB 16/SE-HR.01/VIII/2026 (BPHTB)', baseReqs: ['Formulir Permohonan ditandatangani pemohon/kuasa', 'Fotokopi KTP & KK Penjual dan Pembeli', 'Sertipikat Asli', 'Akta Jual Beli (AJB) dari PPAT', 'Bukti lunas SSB BPHTB & SSP PPh Final', 'SPPT PBB tahun berjalan'] },
+  { id: 's2', group: 'g1', name: 'Peralihan Hak: Pewarisan', sla: '5 Hari Kerja', dasar: 'PP 24/1997 jo. Permen ATR/BPN 16/2021 Pasal 111', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP & KK para Ahli Waris', 'Sertipikat Asli atas nama Pewaris (atau alat bukti pemilikan tanah lainnya)', 'Surat Kematian dari Lurah/Kades/RS/petugas kesehatan/instansi berwenang', 'Surat Tanda Bukti Ahli Waris (salah satu dari 6 bentuk sah Pasal 111 ayat (1) huruf c: wasiat; putusan pengadilan; penetapan hakim/ketua PN; surat pernyataan ahli waris + 2 saksi diketahui lurah & camat; akta keterangan hak mewaris Notaris; atau SKW Balai Harta Peninggalan)', 'Bukti lunas BPHTB Waris (jika terutang)', 'SPPT PBB tahun berjalan'] },
+  { id: 's3', group: 'g1', name: 'Peralihan Hak: Hibah', sla: '5 Hari Kerja', dasar: 'PP 24/1997 jo. Permen ATR/BPN 16/2021', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP & KK Pemberi & Penerima Hibah', 'Sertipikat Asli', 'Akta Hibah dari PPAT', 'Bukti lunas BPHTB & PPh (jika terutang)'] },
+  { id: 's4', group: 'g1', name: 'Peralihan Hak: Tukar Menukar', sla: '5 Hari Kerja', dasar: 'PP 24/1997 jo. Permen ATR/BPN 16/2021', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP para pihak', 'Sertipikat Asli kedua bidang', 'Akta Tukar Menukar PPAT', 'Bukti lunas BPHTB & PPh'] },
+  { id: 's5', group: 'g1', name: 'Peralihan Hak: Pembagian Hak Bersama (APHB)', sla: '5 Hari Kerja', dasar: 'PP 24/1997 jo. Permen ATR/BPN 16/2021', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP seluruh pemegang hak', 'Sertipikat Asli', 'Akta Pembagian Hak Bersama (APHB) PPAT', 'Bukti lunas BPHTB'] },
+  { id: 's6', group: 'g1', name: 'Peralihan Hak: Pemasukan ke Dalam Perusahaan (Inbreng)', sla: '5 Hari Kerja', dasar: 'PP 24/1997 jo. Permen ATR/BPN 16/2021', baseReqs: ['Formulir Permohonan', 'Akta Inbreng PPAT', 'Akta Pendirian & Pengesahan Badan Hukum', 'Sertipikat Asli', 'Bukti lunas BPHTB & PPh'] },
+  { id: 's7', group: 'g1', name: 'Peralihan Hak: Lelang', sla: '5 Hari Kerja', dasar: 'PP 24/1997 jo. Permen ATR/BPN 16/2021; Lamp. II Perkaban 1/2010', baseReqs: ['Formulir Permohonan', 'Kutipan Risalah Lelang dari KPKNL', 'Sertipikat Asli (atau Surat Keterangan dari KPKNL)', 'Bukti lunas BPHTB & Kwitansi Pelunasan Lelang', 'SPPT PBB tahun berjalan', 'Putusan Pengadilan yang telah berkekuatan hukum tetap / Inkracht (khusus lelang eksekusi pengadilan)'] },
+  { id: 's8', group: 'g1', name: 'Peralihan Hak karena Penggabungan (Merger), Peleburan, atau Pemisahan (Spin-off) Perseroan/Koperasi', sla: '5 Hari Kerja', dasar: 'PP 24/1997; Permen ATR/BPN 16/2021 Pasal 113', baseReqs: ['Formulir Permohonan ditandatangani Direksi/Pengurus atau kuasanya', 'Sertipikat asli Hak Atas Tanah, HMSRS, atau Hak Pengelolaan yang akan dialihkan', 'Akta Penggabungan, Peleburan, atau Pemisahan Perseroan atau Koperasi', 'Surat Pernyataan dari Direksi Perseroan atau Pengurus Koperasi hasil penggabungan/peleburan/pemisahan bahwa perbuatan hukum dilaksanakan TIDAK dengan likuidasi', 'Anggaran Dasar dari Perseroan atau Koperasi hasil penggabungan, peleburan, atau penerima pemisahan yang telah disahkan oleh pejabat yang berwenang', 'Anggaran Dasar dari MASING-MASING Perseroan atau Koperasi yang bergabung, melebur, atau melakukan pemisahan', 'Bukti pelunasan BPHTB (apabila terutang)'] },
+
+  // G2: Mutasi Bidang Tanah (s9-s11)
+  { id: 's9', group: 'g2', name: 'Pemecahan Bidang Tanah', sla: '15 Hari Kerja', dasar: 'PP 24/1997 jo. Permen ATR/BPN 16/2021 Pasal 42', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP & KK Pemohon', 'Sertipikat Asli', 'Rencana Tapak / Sketsa Pemecahan'] },
+  { id: 's10', group: 'g2', name: 'Pemisahan Bidang Tanah', sla: '15 Hari Kerja', dasar: 'PP 24/1997 jo. Permen ATR/BPN 16/2021 Pasal 42', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP & KK Pemohon', 'Sertipikat Asli', 'Sketsa Bidang yang Dipisahkan'] },
+  { id: 's11', group: 'g2', name: 'Penggabungan Bidang Tanah', sla: '15 Hari Kerja', dasar: 'PP 24/1997 jo. Permen ATR/BPN 16/2021 Pasal 42', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP & KK Pemohon', 'Seluruh Sertipikat Asli yang akan digabung (jenis hak, pemegang hak sama, sisa jangka waktu sama & berbatasan langsung — Pasal 50 PP 24/1997)'] },
+
+  // G3: Konversi, Pengakuan & Wakaf (s12-s13b)
+  { id: 's12', group: 'g3', name: 'Konversi / Pengakuan / Penegasan Hak Tanah Bekas Milik Adat (Sporadik)', sla: '98 Hari Kerja', dasar: 'PP 24/1997; PP 18/2021; Permen ATR/BPN 16/2021 Pasal 76A & 86; SEB 13/SE-HR.01/VII/2026 (MBR)', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP & KK Pemohon', 'Alat bukti tertulis tanah bekas milik adat sebagai PETUNJUK (Register Desa/Girik/Petuk/AJB lama)', 'SPPT PBB tahun berjalan', 'Fotokopi KTP 2 orang Saksi (non-keluarga s.d. derajat ke-2) & Tetangga Berbatasan'] },
+  { id: 's13', group: 'g3', name: 'Pendaftaran Tanah Wakaf Belum Bersertipikat (Tanah Milik Adat / Tanah Negara)', sla: '57–98 Hari Kerja (Adat 98h / Negara 57h — Lamp. II Perkaban 1/2010)', dasar: 'UU 41/2004; PP 42/2006; Permen ATR/BPN 2/2017 Pasal 2, 7, 11 & 15 (mencabut Lamp. II Perkaban 1/2010)', baseReqs: ['Surat Permohonan Pendaftaran / Penegasan Tanah Wakaf oleh PPAIW atas nama Nazhir (paling lama 30 hari sejak AIW/APAIW — Pasal 2 ayat (2))', 'Peta Bidang Tanah / Surat Ukur', 'Akta Ikrar Wakaf (AIW) atau Akta Pengganti Akta Ikrar Wakaf (APAIW)', 'Surat Pengesahan Nazhir dari instansi penyelenggara urusan agama tingkat kecamatan (KUA)', 'Surat Pernyataan dari Nazhir/Wakif ATAU Surat Keterangan Kepala Desa/Lurah/Tokoh Masyarakat bahwa tanah tidak dalam sengketa, perkara, sita, dan tidak dijaminkan'] },
+  { id: 's13b', group: 'g3', name: 'Pendaftaran Wakaf Tanah Bersertipikat, Wakaf HMSRS, Tukar Ganti, & Penggantian Nazhir', sla: '15 Hari Kerja (Catatan: acuan Lamp. II Perkaban 1/2010 tanah bersertipikat 5 hari; konfirmasi SLA lokal Kantah)', dasar: 'UU 41/2004; PP 42/2006; Permen ATR/BPN 2/2017 Pasal 4, 6, 8, 9, 10, 12, & 13', baseReqs: ['Identitas Pemohon / PPAIW / Nazhir (KTP)'] },
+
+  // G4: Pemberian Hak Atas Tanah (s14-s28)
+  { id: 's14', group: 'g4', name: 'Pemberian Hak Milik (HM) Perorangan', sla: '38 Hari Kerja', dasar: 'Permen ATR/BPN 18/2021; SEB 13/SE-HR.01/VII/2026 (MBR)', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP & KK Pemohon', 'Alas hak / Surat Keterangan Penguasaan Tanah', 'Peta Bidang Tanah (PBT) jika sudah ada', 'SPPT PBB tahun berjalan'] },
+  { id: 's15', group: 'g4', name: 'Pemberian Hak Milik (HM) Badan Hukum Khusus', sla: '38 Hari Kerja', dasar: 'Permen ATR/BPN 18/2021', baseReqs: ['Formulir Permohonan', 'Akta Pendirian & Pengesahan Badan Hukum', 'Alas hak perolehan tanah', 'Peta Bidang Tanah (PBT)'] },
+  { id: 's16', group: 'g4', name: 'Pemberian HGB Perorangan', sla: '38 Hari Kerja', dasar: 'Permen ATR/BPN 18/2021 Pasal 85–88; Permen 9/2025 Pasal 7 & 12', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP & KK', 'Alas hak / KKPR (eks Izin Lokasi)', 'Peta Bidang Tanah (PBT)'] },
+  { id: 's17', group: 'g4', name: 'Pemberian HGB Badan Hukum', sla: '49 Hari Kerja', dasar: 'Permen ATR/BPN 18/2021 Pasal 88, 89, 96, & 102', baseReqs: ['Formulir Permohonan', 'Akta Pendirian, NIB OSS, & Pengesahan BH', 'KKPR (eks Izin Lokasi)', 'Bukti Perolehan Tanah / Pelepasan Hak', 'Peta Bidang Tanah (PBT)'] },
+  { id: 's18', group: 'g4', name: 'Pemberian HGB di Atas HPL', sla: '38 Hari Kerja', dasar: 'Permen ATR/BPN 18/2021', baseReqs: ['Formulir Permohonan', 'Perjanjian Pemanfaatan Tanah (PPT) dengan Pemegang HPL', 'Rekomendasi Pemegang HPL', 'Identitas Pemohon / Badan Hukum'] },
+  { id: 's19', group: 'g4', name: 'Pemberian HGU Perorangan', sla: '57 Hari Kerja', dasar: 'Permen ATR/BPN 18/2021 Pasal 61–66; Permen ATR/BPN 5/2025 Pasal 11', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP & NPWP', 'Izin Usaha Perkebunan/Pertanian', 'Peta Bidang Tanah (PBT)'] },
+  { id: 's20', group: 'g4', name: 'Pemberian HGU Badan Hukum', sla: '97 Hari Kerja', dasar: 'Permen ATR/BPN 18/2021 Pasal 64 ayat (1) huruf h jo. Perpres 13/2018', baseReqs: ['Formulir Permohonan', 'Akta Pendirian, NIB OSS, & Pengesahan BH', 'IUP / KKPR & AMDAL', 'Daftar Perolehan Tanah & Peta Bidang Tanah'] },
+  { id: 's21', group: 'g4', name: 'Pemberian Hak Pakai (HP) Perorangan WNI', sla: '38 Hari Kerja', dasar: 'Permen ATR/BPN 18/2021', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP & KK', 'Alas hak tanah', 'Peta Bidang Tanah (PBT)'] },
+  { id: 's22', group: 'g4', name: 'Pemberian Hak Pakai (HP) Orang Asing / WNA', sla: '38 Hari Kerja', dasar: 'Permen ATR/BPN 18/2021 Bab VIII Pasal 185–188 (termasuk Pasal 187 ayat (3))', baseReqs: ['Formulir Permohonan', 'Paspor, Visa, atau Izin Tinggal (KITAS/KITAP)', 'Bukti Perolehan Tanah (kategori rumah mewah sesuai batasan harga Kepmen)', 'Peta Bidang Tanah (PBT)'] },
+  { id: 's23', group: 'g4', name: 'Pemberian Hak Pakai (HP) Instansi Pemerintah / Pemda', sla: '38 Hari Kerja', dasar: 'Permen ATR/BPN 18/2021', baseReqs: ['Formulir Permohonan', 'Surat Tugas / Identitas Pejabat', 'KIB / Daftar Aset / Bukti Perolehan', 'Peta Bidang Tanah (PBT)'] },
+  { id: 's24', group: 'g4', name: 'Pemberian Hak Pakai (HP) Badan Hukum', sla: '38 Hari Kerja', dasar: 'Permen ATR/BPN 18/2021 Pasal 125', baseReqs: ['Formulir Permohonan', 'Akta Pendirian & Pengesahan BH', 'Alas hak tanah', 'Peta Bidang Tanah (PBT)'] },
+  { id: 's25', group: 'g4', name: 'Pemberian Hak Pakai di Atas HPL', sla: '38 Hari Kerja', dasar: 'Permen ATR/BPN 18/2021', baseReqs: ['Formulir Permohonan', 'Perjanjian Pemanfaatan Tanah dengan Pemegang HPL', 'Identitas Pemohon'] },
+  { id: 's26', group: 'g4', name: 'Pemberian Hak Pengelolaan (HPL) Instansi / Pemda', sla: '57 Hari Kerja', dasar: 'PP 18/2021 jo. Permen 18/2021', baseReqs: ['Formulir Permohonan', 'Dasar Pembentukan Instansi/Pemda', 'Rencana Peruntukan & Pemanfaatan Tanah', 'Peta Bidang Tanah (PBT)'] },
+  { id: 's27', group: 'g4', name: 'Pemberian Hak Pengelolaan (HPL) BUMN / BUMD / Bank Tanah', sla: '57 Hari Kerja', dasar: 'PP 18/2021 jo. Permen 18/2021', baseReqs: ['Formulir Permohonan', 'Akta & Pengesahan BUMN/BUMD', 'Bukti Perolehan / Pelepasan Kawasan', 'Peta Bidang Tanah (PBT)'] },
+  { id: 's28', group: 'g4', name: 'Pemberian Hak Eks Tanah Terlantar / Redistribusi (TORA)', sla: '38 Hari Kerja', dasar: 'UU 10/2026 (Reforma Agraria); Perpres 62/2023; Juklak Redistribusi Tanah & Penetapan TORA 2026 (Surat Menteri No. B/LR.03.01/48/I/2026)', baseReqs: ['Formulir Permohonan & Identitas (KTP & KK) Calon Subjek Penerima', 'SK Penetapan Objek/Subjek Redistribusi Tanah (atau Berita Acara Sidang GTRA)', 'Bukti pelunasan BPHTB (atau Surat Pernyataan BPHTB Terutang apabila belum mampu)'] },
+
+  // G5: Perpanjangan & Pembaruan Hak (s29-s34)
+  { id: 's29', group: 'g5', name: 'Perpanjangan Jangka Waktu HGB', sla: '18 Hari Kerja', dasar: 'Permen ATR/BPN 18/2021 Pasal 98 & 100', baseReqs: ['Formulir Permohonan', 'Sertipikat HGB Asli', 'Fotokopi KTP / Akta BH', 'SPPT PBB terakhir', 'IMB / PBG'] },
+  { id: 's30', group: 'g5', name: 'Pembaruan Hak Guna Bangunan (HGB)', sla: '38 Hari Kerja', dasar: 'Permen ATR/BPN 18/2021 Pasal 98 & 100', baseReqs: ['Formulir Permohonan', 'Sertipikat HGB Asli', 'Fotokopi KTP / Akta BH', 'KKPR & SPPT PBB'] },
+  { id: 's31', group: 'g5', name: 'Perpanjangan Jangka Waktu HGU', sla: '49 Hari Kerja', dasar: 'Permen ATR/BPN 18/2021 Pasal 73, 82, & 100 jo. Perpres 13/2018', baseReqs: ['Formulir Permohonan', 'Sertipikat HGU Asli', 'Akta BH & IUP', 'Laporan Pelaksanaan Kewajiban Kebun Plasma'] },
+  { id: 's32', group: 'g5', name: 'Pembaruan Hak Guna Usaha (HGU)', sla: '57 Hari Kerja', dasar: 'Permen ATR/BPN 18/2021 Pasal 73, 82, & 100 jo. Perpres 13/2018', baseReqs: ['Formulir Permohonan', 'Sertipikat HGU Asli', 'Akta BH, KKPR, & IUP'] },
+  { id: 's33', group: 'g5', name: 'Perpanjangan Jangka Waktu Hak Pakai', sla: '18 Hari Kerja', dasar: 'Permen ATR/BPN 18/2021 Pasal 125 & 100', baseReqs: ['Formulir Permohonan', 'Sertipikat HP Asli', 'Identitas Pemohon', 'SPPT PBB'] },
+  { id: 's34', group: 'g5', name: 'Pembaruan Hak Pakai', sla: '38 Hari Kerja', dasar: 'Permen ATR/BPN 18/2021 Pasal 125 & 100', baseReqs: ['Formulir Permohonan', 'Sertipikat HP Asli', 'Identitas Pemohon', 'SPPT PBB'] },
+
+  // G6: Perubahan Hak (s35-s37b)
+  { id: 's35', group: 'g6', name: 'Peningkatan Hak HGB ke HM (Rumah Tinggal / Ruko / Rumah Negara Gol. III)', sla: '5 Hari Kerja', dasar: 'PP 18/2021; Permen ATR/BPN 18/2021 Pasal 149–157 & Lamp. VIII; Kepmen 1339/2022; Kepmen 440/SK-HR.02/III/2023', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP & KK Pemohon WNI', 'SPPT PBB tahun berjalan'] },
+  { id: 's36', group: 'g6', name: 'Peningkatan Hak Pakai ke HM (Rumah Tinggal / Ruko / Rumah Negara Gol. III)', sla: '5 Hari Kerja', dasar: 'PP 18/2021; Permen ATR/BPN 18/2021 Pasal 149–157 & Lamp. VIII; Kepmen 1339/2022; Kepmen 440/SK-HR.02/III/2023', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP & KK Pemohon WNI', 'SPPT PBB tahun berjalan'] },
+  { id: 's37', group: 'g6', name: 'Perubahan Hak Silang (HM ke HGB/HP, HGB ke HP, atau HP ke HGB)', sla: '5 Hari Kerja (non-pelepasan) / sesuai Pemberian Hak (HM ke HGB non-lelang)', dasar: 'Permen ATR/BPN 18/2021 Pasal 158–162 & Lamp. VIII.A.3 jo. Permen ATR/BPN 5/2025 Pasal 20', baseReqs: ['Formulir Permohonan Perubahan Hak sesuai Lampiran VIII.A.3 Permen ATR/BPN 18/2021', 'Sertipikat asli hak atas tanah yang dimohonkan perubahan', 'Dokumen keimigrasian (visa, paspor, atau izin tinggal): khusus Pemohon Orang Asing (WNA)', 'Akta pendirian & perubahan terakhir beserta pengesahan serta NIB OSS (eks TDP): khusus Badan Hukum'] },
+  { id: 's37b', group: 'g6', name: 'Perubahan Hak Guna Usaha (HGU) menjadi HGB atau Hak Pakai', sla: '30 Hari Kerja', dasar: 'Permen ATR/BPN 18/2021 Pasal 163–168', baseReqs: ['Identitas pemohon; bagi Badan Hukum wajib Akta Pendirian/Perubahan + Pengesahan serta NIB OSS (eks TDP) (Pasal 166)', 'Sertipikat HGU asli (jika diubah sebagian, WAJIB diterbitkan Sertipikat Pemisahan Hak terlebih dahulu: Pasal 163 ayat (2))', 'Persetujuan/rekomendasi instansi teknis terkait (emplasemen, pabrik, gudang, perumahan karyawan) atau dasar hukum Revisi RTR'] },
+
+  // G7: Hak Tanggungan & Roya (s38-s41)
+  { id: 's38', group: 'g7', name: 'Pelayanan Hak Tanggungan Elektronik (HT-el: Baru, Perbaikan, & Alih Media)', sla: '7 Hari Kalender', dasar: 'Permen ATR/BPN 5/2020 Pasal 9, 10, 13, 19, 26, 35, & Lampiran I', baseReqs: ['Akun Terdaftar Kreditor / PPAT pada Sistem HT-el ATR/BPN', 'Data Sertipikat Hak Atas Tanah / HMSRS tervalidasi'] },
+  { id: 's39', group: 'g7', name: 'Penghapusan Hak Tanggungan (Roya — Sistem HT-el)', sla: '1 Hari Kerja (Elektronik) / 3 Hari Kerja (Manual)', dasar: 'UU 4/1996; Permen ATR/BPN 5/2020 Pasal 9 ayat (3) & 18; Kepmen ATR/BPN 440/SK-HR.02/III/2023', baseReqs: ['Permohonan elektronik oleh Kreditor melalui Sistem HT-el (dokumen kelengkapan disampaikan oleh Kreditor)', 'Surat Keterangan Lunas / Surat Roya dari Kreditor (format dokumen elektronik)', 'Data Sertipikat HT-el & Sertipikat Hak Atas Tanah (untuk HT analog lama, serahkan Sertipikat HT asli/konsen roya bila hilang)'] },
+  { id: 's40', group: 'g7', name: 'Peralihan Hak Tanggungan (Cessie / Subrogasi — Sistem HT-el)', sla: '7 Hari Kalender', dasar: 'UU 4/1996; Permen ATR/BPN 5/2020 Pasal 9 ayat (2), Pasal 10, & Lampiran I', baseReqs: ['Permohonan oleh Kreditor pada Sistem HT-el dengan dokumen kelengkapan disampaikan secara elektronik oleh PPAT (Pasal 9 ayat (2))', 'Akta Cessie / Subrogasi atau bukti peralihan piutang/pewarisan yang sah', 'Data Sertipikat HT-el & Sertipikat Hak Atas Tanah', 'Surat Pernyataan Pertanggungjawaban Keabsahan & Kebenaran Data Dokumen Elektronik yang ditandatangani PPAT (Lampiran I Permen 5/2020)'] },
+  { id: 's41', group: 'g7', name: 'Perubahan Nama Kreditor Hak Tanggungan (Sistem HT-el)', sla: '5 Hari Kerja', dasar: 'UU 4/1996; Permen ATR/BPN 5/2020 Pasal 9 ayat (3)', baseReqs: ['Permohonan elektronik oleh Kreditor melalui Sistem HT-el (dokumen kelengkapan disampaikan oleh Kreditor)', 'Akta Perubahan Nama Bank/Kreditor beserta pengesahan instansi berwenang (format dokumen elektronik)', 'Data Sertipikat HT-el (atau Sertipikat HT asli jika masih analog)'] },
+
+  // G8: Penggantian Sertipikat (s42-s43)
+  { id: 's42', group: 'g8', name: 'Penggantian Sertipikat Karena Hilang (Terbit Sertipikat-el)', sla: '40 Hari Kerja', dasar: 'PP 24/1997 Pasal 57–60; Permen ATR/BPN 16/2021 Pasal 139; Perkaban 1/2010; Permen ATR/BPN 3/2023', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP & KK Pemohon', 'Surat Tanda Laporan Kehilangan dari Kepolisian', 'Berita Acara Pengambilan Sumpah di hadapan Kepala Kantah/pejabat ditunjuk', 'Bukti Pengumuman 30 hari kalender di media massa/website Kementerian atas biaya pemohon', 'Fotokopi Sertipikat (jika ada)'] },
+  { id: 's43', group: 'g8', name: 'Penggantian Sertipikat Karena Rusak / Blangko Lama (Terbit Sertipikat-el)', sla: '19 Hari Kerja', dasar: 'PP 24/1997 Pasal 57–60; Permen ATR/BPN 16/2021 Pasal 139; Perkaban 1/2010; Permen ATR/BPN 3/2023', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP & KK Pemohon', 'Sertipikat analog asli yang rusak / blangko lama (wajib diserahkan untuk validasi Buku Tanah & penarikan)'] },
+
+  // G9: Pengukuran & Pemetaan (s44-s48)
+  { id: 's44', group: 'g9', name: 'Pengukuran Pengembalian Batas', sla: '12 HK (≤40 Ha) / 30 HK (>40 Ha)', dasar: 'Permen 16/2021; Juknis Pengukuran 2021; Lamp. II Perkaban 1/2010; B/UK.01.01/40-300.14/III/2026; SE 1/SE-UK.01.01/I/2026', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP & KK Pemohon', 'Sertipikat Asli / Surat Ukur', 'Foto tanda batas/patok/tugu yang telah terpasang (geotagging/koordinat) sesuai Pasal 19A ayat (2) & (5) Permen 16/2021', 'Fotokopi KTP tetangga berbatasan (atau diketahui Kepala Desa/Lurah)'] },
+  { id: 's45', group: 'g9', name: 'Pengukuran untuk Mengetahui Luas & Pengukuran Khusus (Hakim / Eksekusi / >1.000 Ha)', sla: '18 Hari Kerja (Lamp. II Perkaban 1/2010)', dasar: 'Permen 16/2021; Juknis Pengukuran Mitigasi Risiko 2021; Lamp. II Perkaban 1/2010; B/UK.01.01/40-300.14/III/2026; SE 1/SE-UK.01.01/I/2026', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP & KK Pemohon', 'Alas hak / Bukti kepemilikan atau penguasaan tanah', 'Foto tanda batas/patok/tugu yang telah terpasang (geotagging/koordinat) sesuai Pasal 19A ayat (2) & (5) Permen 16/2021', 'Fotokopi KTP tetangga berbatasan (atau diketahui Kepala Desa/Lurah)'] },
+  { id: 's46', group: 'g9', name: 'Pembuatan Peta Bidang Tanah (PBT) Perorangan/BH', sla: '18 Hari Kerja (Lamp. II Perkaban 1/2010)', dasar: 'Permen 16/2021 Pasal 35A & 35B; Lamp. II Perkaban 1/2010; B/UK.01.01/40-300.14/III/2026; SE 1/SE-UK.01.01/I/2026', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP / Akta BH', 'Alas hak tanah', 'Foto tanda batas geotagging'] },
+  { id: 's47', group: 'g9', name: 'Legalisasi Gambar Ukur & Pemetaan Kadastral Surveyor Berlisensi (SKB/KJSB)', sla: '12 Hari Kerja', dasar: 'Permen ATR/BPN 9/2021; Juknis Pengukuran 2021 hal. 10 & 61; PP 128/2015 Pasal 4 ayat (4)', baseReqs: ['Formulir Permohonan Legalisasi Gambar Ukur Surveyor Berlisensi (KJSB)', 'Hasil Koordinasi / Cek Plot Peta Kerja & Berkas Gambar Ukur beserta metadata lengkap dari KJSB', 'Surat Pernyataan Pemasangan Tanda Batas (Lampiran I Permen 16/2021) & Foto Geotagging', 'Identitas Pemohon & Bukti Setor PNBP Legalisasi GU (Tsl = 30% × Tu)', 'Khusus Pengembalian Batas oleh KJSB: Lampirkan Berita Acara Pengembalian Batas'] },
+  { id: 's48', group: 'g9', name: 'Plotting / Validasi Bidang Tanah Elektronik', sla: '3 Hari Kerja', dasar: 'Permen ATR/BPN 3/2023; Permen ATR/BPN 16/2021 Pasal 41A & Pasal 43; Permen ATR/BPN 5/2020 Pasal 28', baseReqs: ['Formulir Permohonan', 'Sertipikat Asli / Surat Ukur', 'Fotokopi KTP Pemohon', 'Koordinat / Foto Lokasi Bidang (radius maks. 10 meter untuk pengecekan)'] },
+
+  // G10: Informasi, Pengecekan & Pengaduan (s49-s53)
+  { id: 's49', group: 'g10', name: 'Pengecekan Sertipikat', sla: '1 Hari Kerja', dasar: 'Permen ATR/BPN 19/2020 Pasal 4, 5, & 11', baseReqs: ['Formulir Permohonan', 'Sertipikat Asli', 'Fotokopi KTP Pemohon / Surat Kuasa PPAT'] },
+  { id: 's50', group: 'g10', name: 'Surat Keterangan Pendaftaran Tanah (SKPT)', sla: '1 Hari Kerja (Prioritas Kepmen 440/2023)', dasar: 'Permen ATR/BPN 19/2020 Pasal 4, 5, & 11; Kepmen ATR/BPN 440/SK-HR.02/III/2023', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP Pemohon', 'Surat Permintaan Lelang KPKNL / Data Sertipikat'] },
+  { id: 's51', group: 'g10', name: 'Informasi ZNT, Keberatan Nilai Tanah, PPID, & Pengaduan Pertanahan/Tata Ruang', sla: '1–3 HK (ZNT) / Periodik 3 Bln (Keberatan ZNT) / 10+7 HK (PPID) / 10–150 HK (Pengaduan)', dasar: 'PP 128/2015; Permen ATR/BPN 3/2026 (Penilaian Tanah); Permen ATR/BPN 32/2021 (PPID); Permen ATR/BPN 4/2022; Permen ATR/BPN 3/2025', baseReqs: ['Formulir Permohonan / Formulir Pengaduan'] },
+  { id: 's52', group: 'g10', name: 'Informasi Peta Tematik Pertanahan & Informasi Bidang Tata Ruang', sla: '3 Hari Kerja (Peta Tematik) / 12 Hari Kerja (Informasi Tata Ruang)', dasar: 'PP 34/2026 (Penyelenggaraan Penataan Ruang); PP 128/2015; Permen ATR/BPN 3/2025; Permen ATR/BPN 32/2021 (PPID)', baseReqs: ['Formulir Permohonan', 'Fotokopi KTP / Identitas Pemohon / Surat Instansi'] },
+  { id: 's53', group: 'g10', name: 'Alih Media Sertipikat Analog ke Elektronik (Sertipikat-el)', sla: '3 Hari Kerja', dasar: 'PP 24/1997; Permen ATR/BPN 3/2023', baseReqs: ['Formulir Permohonan', 'Sertipikat Analog Asli (diserahkan untuk validasi Buku Tanah & penarikan)', 'Fotokopi KTP & Akun Sentuh Tanahku'] },
+
+  // G11: Blokir, Sita, PPJB & Catatan (s54-s58)
+  { id: 's54', group: 'g11', name: 'Pencatatan Blokir Sertipikat', sla: '3 Hari Kerja (Pengkajian & Pencatatan: Pasal 9 ayat (2) Permen 13/2017)', dasar: 'Permen ATR/BPN 13/2017 Pasal 3, 6–15', baseReqs: ['Formulir Permohonan Pencatatan Blokir memuat persetujuan hapus otomatis setelah 30 hari kalender (Pasal 6 angka 1)', 'Fotokopi KTP Pemohon / Identitas Badan Hukum (+ Akta Pendirian BH) / Surat Tugas Instansi', 'Bukti setor PNBP pencatatan blokir (untuk perorangan/badan hukum)'] },
+  { id: 's55', group: 'g11', name: 'Pengangkatan / Penghapusan Blokir', sla: '1 Hari Kerja', dasar: 'Permen ATR/BPN 13/2017 Pasal 15–18 & Pasal 23', baseReqs: ['Surat Permohonan Tertulis Penghapusan Catatan Blokir kepada Kepala Kantor Pertanahan', 'Fotokopi Identitas Pemohon / Kuasa (+ Surat Kuasa bila dikuasakan)', 'Bukti dasar penghapusan sesuai jalur blokir (pilih skema di bawah)'] },
+  { id: 's56', group: 'g11', name: 'Pencatatan Sita (Perdata / Pidana / Pajak)', sla: '1 Hari Kerja', dasar: 'Permen ATR/BPN 13/2017 Pasal 26–29; Permen ATR/BPN 16/2021 Pasal 127', baseReqs: ['Surat Permintaan Pencatatan Sita dari Instansi Berwenang'] },
+  { id: 's57', group: 'g11', name: 'Pengangkatan Sita (Perdata / Pidana / Pajak)', sla: '1 Hari Kerja', dasar: 'Permen ATR/BPN 13/2017 Pasal 38–41 & Pasal 43 ayat (3)', baseReqs: ['Surat Permohonan / Permintaan Pengangkatan Sita'] },
+  { id: 's57b', group: 'g11', name: 'Pencatatan / Penghapusan Catatan PPJB atau Perjanjian Sewa', sla: '3 Hari Kerja', dasar: 'Permen ATR/BPN 16/2021 Pasal 127B', baseReqs: ['Formulir permohonan pencatatan / penghapusan catatan PPJB atau Perjanjian Sewa', 'Identitas para pihak (KTP/KK/Akta Badan Hukum) dan Surat Kuasa apabila dikuasakan', 'Sertipikat Hak Atas Tanah atau HMSRS asli (untuk pencatatan pada Buku Tanah & Sertipikat)', 'Salinan Akta Perjanjian Pengikatan Jual Beli (PPJB) atau Akta Perjanjian Sewa yang dibuat oleh Notaris', 'Khusus Penghapusan Catatan: Akta Pembatalan PPJB/Sewa, bukti berakhirnya jangka waktu sewa, atau Putusan Pengadilan Inkracht'] },
+  { id: 's58', group: 'g11', name: 'Perubahan Nama Pemegang Hak (Ganti Nama: Terbit Sertipikat-el)', sla: '5 Hari Kerja', dasar: 'PP 24/1997; Permen ATR/BPN 3/2023', baseReqs: ['Formulir Permohonan', 'Sertipikat Asli', 'Penetapan Pengadilan / Akta Perubahan Nama', 'Fotokopi KTP'] },
+
+  // G12: Pertimbangan Teknis Pertanahan (PTP) & LSD (s59-s61)
+  { id: 's59', group: 'g12', name: 'Pertimbangan Teknis Pertanahan (PTP): 5 Jenis Layanan (PTP.01 s.d. PTP.05)', sla: 'Maks. 10 Hari Kerja sejak pendaftaran / pelunasan PNBP', dasar: 'PP 34/2026; Permen ATR/BPN 12/2021 Pasal 12 & Lamp.; Juknis Layanan PTP TA 2025 (Tabel 3.1, Lamp. 2, 20, & 22)', baseReqs: ['Formulir Permohonan PTP sesuai Lampiran II Permen ATR/BPN 12/2021 jo. Lampiran 2 Juknis PTP TA 2025', 'Peta atau Sketsa Lokasi yang dimohon DISERTAI TABEL KOORDINAT setiap sudut bidang tanah dan luas (m²)', 'Fotokopi KTP Pemohon (dan KTP Penerima Kuasa + Surat Kuasa bermeterai apabila dikuasakan)', 'Fotokopi Nomor Pokok Wajib Pajak (NPWP) Pemohon (wajib seluruh jenis PTP.01 s.d. PTP.05)', 'Fotokopi Akta Pendirian & Pengesahan Badan Hukum beserta Akta Perubahan terakhir + pengesahannya (khusus Badan Hukum)', 'Keterangan Rencana Penggunaan dan Pemanfaatan Tanah'] },
+  { id: 's60', group: 'g12', name: 'PTP Penegasan Status & Rekomendasi Penguasaan Tanah Timbul (PTP.04)', sla: 'Maks. 10 Hari Kerja sejak pelunasan PNBP', dasar: 'Permen ATR/BPN 12/2021; Permen ATR/BPN 17/2016 Pasal 15 (Tanah Timbul); Juknis Layanan PTP TA 2025', baseReqs: ['Formulir Permohonan PTP sesuai Lampiran II Permen ATR/BPN 12/2021 jo. Lampiran 2 Juknis PTP TA 2025', 'Peta atau Sketsa Lokasi yang dimohon DISERTAI TABEL KOORDINAT setiap sudut bidang tanah dan luas (m²)', 'Fotokopi KTP Pemohon & Fotokopi NPWP Pemohon (wajib)', 'Keterangan/bukti penguasaan fisik dan sejarah terbentuknya tanah timbul secara alami', 'Keterangan Rencana Penggunaan dan Pemanfaatan Tanah'] },
+  { id: 's61', group: 'g12', name: 'Rekomendasi Perubahan Penggunaan Tanah Sawah Dilindungi (LSD)', sla: 'Paling lama 14 Hari Kerja (Pasal 14 ayat (10) Permen 2/2024)', dasar: 'Permen ATR/BPN 2/2024 Pasal 13–14 & Lamp. VI; Perpres 4/2026; Permenko Pangan 2/2026', baseReqs: [] },
+
+  // G13: Rumah Susun (s62-s64)
+  { id: 's62', group: 'g13', name: 'Pendaftaran Hak Milik Atas Satuan Rumah Susun (HMSRS)', sla: '30 HK (≤200 unit) / 60 HK (201–500 unit) / 90 HK (>500 unit)', dasar: 'UU 20/2011; PP 18/2021 Pasal 68; Permen ATR/BPN 18/2021 Pasal 87(2), 96 & 188; Perkaban 1/2010', baseReqs: ['Formulir Permohonan', 'Akta Pemisahan Rumah Susun beserta Gambar & Uraian Pertelaan (vertikal/horizontal) dan Nilai Perbandingan Proporsional (NPP) yang disahkan Wali Kota/Bupati', 'Sertifikat Laik Fungsi (SLF) & PBG', 'Sertipikat Hak Atas Tanah Bersama asli'] },
+  { id: 's63', group: 'g13', name: 'Peralihan HMSRS', sla: '5 Hari Kerja', dasar: 'UU 20/2011; Permen ATR/BPN 18/2021 Pasal 188', baseReqs: ['Formulir Permohonan', 'Sertipikat HMSRS Asli', 'AJB PPAT', 'Bukti BPHTB & PPh'] },
+  { id: 's64', group: 'g13', name: 'Perpanjangan HMSRS', sla: '20 HK (≤200 unit) / 40 HK (201–500 unit) / 90 HK (>500 unit)', dasar: 'UU 20/2011; Permen ATR/BPN 18/2021 Pasal 96; Lamp. II Perkaban 1/2010', baseReqs: ['Formulir Permohonan kolektif atas nama anggota PPPSRS', 'Fotokopi identitas para pemohon (KTP, KK) dan Surat Kuasa apabila dikuasakan', 'Sertipikat asli HGB Tanah Bersama (di Kantor Pertanahan) & Sertipikat HMSRS', 'Fotokopi SPPT PBB tahun berjalan'] },
+
+  // G14: PERINTIS, Tanah Ulayat, Musnah & PNBP (s64b-s68)
+  { id: 's64b', group: 'g14', name: 'PERINTIS 10 Hari: Peralihan Hak Elektronik Berbasis Akta PPAT (FIFO & Fiktif Positif)', sla: '10 Hari Kerja (FIFO & Fiktif Positif)', dasar: 'Kepmen ATR/BPN Nomor 1803/SK-HR.01/VIII/2026 (Lampiran I); SEB 16/SE-HR.01/VIII/2026 (BPHTB)', baseReqs: ['Akta PPAT Elektronik: HANYA untuk Jual Beli (AJB), Hibah, Tukar Menukar, APHB, atau Pemasukan ke Dalam Perusahaan (Inbreng)', 'Bukti Penandaan Lokasi (Pinpoint) pada titik bidang tanah dengan radius maksimal 10 (sepuluh) meter: khusus HMSRS wajib mencantumkan Nomor Unit dan Lantai', 'Hasil Pengecekan Sertipikat Elektronik berstatus BERSIH / SIAP TRANSAKSI (dilarang membuat akta bila berstatus perlu peningkatan kualitas data)', 'Identitas para pihak (KTP/KK/Akta BH) & bukti pelunasan SSB BPHTB + SSP PPh Final'] },
+  { id: 's65', group: 'g14', name: 'Pelepasan Hak & Pencatatan Hapusnya Hak (Pengadaan Tanah Kepentingan Umum)', sla: '5 Hari Kerja (Penyerahan Hasil Pengadaan maks. 14 HK; Pendaftaran Sertipikat maks. 30 HK)', dasar: 'PP 19/2021 jo. PP 39/2023 Pasal 41 ayat (2) & 126; Permen ATR/BPN 19/2021 Pasal 130(3), 132, 134, 136, 137, 140–141 & Lamp. LXIII/LXV; Permen ATR/BPN 11/2026 (Penilai)', baseReqs: ['Surat Pernyataan Pelepasan / Penyerahan Hak Atas Tanah (Format Resmi Angka LXIII Lampiran — Pasal 130 ayat (3) Permen ATR/BPN 19/2021)', 'Berita Acara Pelepasan Hak Objek Pengadaan Tanah di hadapan Kepala Kantah / Pejabat Ditunjuk (atau Penetapan PN Penitipan Ganti Kerugian / Konsinyasi & BA Angka LXV — Pasal 132 ayat (5)–(7) & Pasal 137)', 'Surat Pernyataan Tanggung Jawab Mutlak (SPTJM) Pihak yang Berhak atas kebenaran & keabsahan bukti penguasaan/kepemilikan (Pasal 132 ayat (1) huruf b)', 'Sertipikat Asli / Alat Bukti Kepemilikan Asli & Fotokopi Identitas Pihak yang Berhak (atau Kuasa yang sah terbatas s.d. hubungan darah derajat ke-2 / suami-istri — Pasal 132 ayat (2) huruf a)'] },
+  { id: 's65b', group: 'g14', name: 'Izin Peralihan Hak & Pelepasan Hak Atas Tanah / HPL', sla: '15 Hari Kerja', dasar: 'Permen ATR/BPN 18/2021 Pasal 170–184 & Lampiran IX (A, C, D, F)', baseReqs: ['Formulir Permohonan Izin Peralihan Hak (Lampiran IX.A Permen 18/2021) — ditujukan sesuai kewenangan melalui Kepala Kantah', 'Surat Pernyataan Reputasi Baik Calon Penerima Hak (5 Butir Wajib Pasal 175 huruf c jo. Pasal 184 huruf c Permen 18/2021; fotokopi syarat wajib dilegalisir pejabat berwenang — Pasal 170 ayat (2))', 'Sertipikat Hak Atas Tanah / HPL asli, Dokumen Penggunaan & Pemanfaatan Tanah, serta Identitas Para Pihak'] },
+  { id: 's66', group: 'g14', name: 'Pendaftaran HPL Tanah Ulayat / HM Kelompok Masyarakat Hukum Adat (MHA)', sla: '57 Hari Kerja', dasar: 'Permen ATR/BPN 14/2024 Pasal 1–28 & Lampiran I, III, V', baseReqs: ['Perda / SK Pengakuan & Penetapan Keberadaan MHA dari Pemerintah Daerah', 'Identitas Ketua Adat / Pengurus / Pemohon MHA (dan Surat Kuasa bila dikuasakan)', 'Peta Bidang Tanah (PBT) / Peta Wilayah Tanah Ulayat'] },
+  { id: 's67', group: 'g14', name: 'Penetapan Tanah Musnah & Pernyataan Rekonstruksi / Reklamasi', sla: '30 Hari Kerja (Rekonstruksi maks. 1 Tahun)', dasar: 'Permen ATR/BPN 17/2021 Pasal 11–18 & Lamp. VI jo. Permen ATR/BPN 3/2024; Permen ATR/BPN 11/2026 (Penilai Kerohiman)', baseReqs: ['Formulir Permohonan / Tanggapan Pengumuman Tanah Musnah', 'Fotokopi KTP & Bukti Hak / Sertipikat Asli', 'Surat Pernyataan Melaksanakan Rekonstruksi atau Reklamasi sesuai format Lampiran VI Permen ATR/BPN 17/2021: WAJIB disampaikan selama masa pengumuman 14 (empat belas) hari kalender', 'Rencana pelaksanaan rekonstruksi/reklamasi (jangka waktu penyelesaian paling lama 1 tahun; jika belum selesai ditetapkan sebagai Tanah Musnah)'] },
+  { id: 's68', group: 'g14', name: 'Permohonan Keringanan / Pembebasan Tarif PNBP Pihak Tertentu (Rp 0 / 50%)', sla: '5 Hari Kerja', dasar: 'PP 44/2025 Pasal 17 & 25; PP 128/2015 Pasal 21, 22, 24, 25 jo. Permen ATR/BPN 25/2016', baseReqs: ['Surat Permohonan Pengenaan Tarif PNBP Terhadap Pihak Tertentu (Format Tabel Resmi Lampiran Permen 25/2016)', 'Fotokopi KTP Pemohon (dan Salinan Akta Pendirian Badan Hukum dilegalisir apabila Badan Hukum)'] },
+];
+
+export const PNBP_PERMEN25_RULES: Record<string, PnbpRule> = {
+  normal: {
+    label: 'Tarif Normal (100%: PP 128/2015)',
+    mult: 1,
+    batas: 'Berlaku umum tanpa batasan luasan khusus.',
+    syarat: 'Tidak memerlukan surat keterangan pihak tertentu.',
+    maxM2: null,
+  },
+  tidak_mampu: {
+    label: 'Masyarakat Tidak Mampu (Penghasilan di bawah UMK Bitung)',
+    mult: 0,
+    batas: 'Luar Jawa (Kota Bitung): Pertanian maks. 2 Ha | Perkebunan maks. 4 Ha | Rumah Tinggal maks. 600 m² (Pendaftaran Pertama Kali & Pemilikan Pertama).',
+    syarat: 'Surat Keterangan dari Ketua RT/RW setempat dan diketahui oleh Lurah/Kepala Desa.',
+    maxM2: 600,
+  },
+  perumahan_sederhana: {
+    label: 'Peserta Program Pemerintah Bidang Perumahan Sederhana',
+    mult: 0,
+    batas: 'Tidak dibatasi luasan; termasuk Rp0 untuk APHT/Pendaftaran HT s.d. nilai Rp250.000.000 (Pasal 3 ayat (3)).',
+    syarat: 'Keterangan/keputusan kepesertaan Program Pemerintah Bidang Perumahan Sederhana dari Kementerian yang membidangi Perumahan.',
+    maxM2: null,
+  },
+  sosial_keagamaan: {
+    label: 'Badan Hukum Keagamaan & Sosial (Ibadah, Pesantren, Panti, Cagar Budaya, Situs Ziarah)',
+    mult: 0,
+    batas: 'Paling luas 500 m² termasuk penunjangnya.',
+    syarat: 'Fotokopi Anggaran Dasar (tunjukkan asli) DAN Surat Keterangan dari instansi penyelenggara urusan agama/sosial.',
+    maxM2: 500,
+  },
+  veteran_pensiunan: {
+    label: 'Veteran, Pensiunan PNS, Purnawirawan TNI/POLRI & Suami/Istri/Janda/Dudanya',
+    mult: 0,
+    batas: 'Perkotaan maks. 600 m² | Pedesaan maks. 2.000 m² (Pemilikan Pertama Kali).',
+    syarat: 'Fotokopi SK Penetapan/Pengangkatan (tunjukkan asli) DAN/ATAU Fotokopi Akta Perkawinan/Surat Nikah bagi Suami/Istri/Janda/Duda.',
+    maxM2: 600,
+  },
+  instansi_nonprofit: {
+    label: 'Instansi Pemerintah & Pemda (Tugas & Fungsi Non-Profit / Penyusunan RTR)',
+    mult: 0,
+    batas: 'Tidak dibatasi luasan (termasuk Rp0 Informasi Pertanahan untuk penyusunan RTR: Pasal 3 ayat (4)).',
+    syarat: 'Surat Keterangan dari pimpinan instansi yang bersangkutan atau pejabat yang ditunjuk.',
+    maxM2: null,
+  },
+  wakif: {
+    label: 'Wakif (Pendaftaran Tanah Wakaf)',
+    mult: 0,
+    batas: 'Tidak dibatasi luasan.',
+    syarat: 'Fotokopi Akta Ikrar Wakaf (AIW).',
+    maxM2: null,
+  },
+  mha: {
+    label: 'Masyarakat Hukum Adat (MHA)',
+    mult: 0,
+    batas: 'Tidak dibatasi luasan.',
+    syarat: 'Penetapan keberadaan Masyarakat Hukum Adat dari Pemerintah Daerah.',
+    maxM2: null,
+  },
+  instansi_pasal8: {
+    label: 'Instansi Pemerintah: Pemeliharaan Data, Informasi Pertanahan, & P3MB/Prk.5 (Pasal 8)',
+    mult: 0,
+    batas: 'Tidak dibatasi luasan (khusus Pemeliharaan Data, Informasi Pertanahan, & Penetapan Objek P3MB/Prk.5 Tahun 1965).',
+    syarat: 'Surat Keterangan dari pimpinan instansi yang bersangkutan atau pejabat yang ditunjuk.',
+    maxM2: null,
+  },
+  pns_tni_polri: {
+    label: 'PNS, Prajurit TNI, Anggota POLRI & Suami/Istri (Tarif 50%: Pasal 6)',
+    mult: 0.5,
+    batas: 'Berlaku untuk Pengukuran & Pemetaan Batas, Pemeriksaan Tanah Panitia A/Konstatasi, dan Pendaftaran Tanah Pertama Kali.',
+    syarat: 'Fotokopi keputusan penetapan/pengangkatan dengan menunjukkan aslinya; dan/atau fotokopi akta perkawinan atau surat nikah (Pasal 7 ayat (1) huruf a Permen 25/2016).',
+    maxM2: null,
+  },
+  bumn_bumd: {
+    label: 'BUMN / BUMD / Badan Penugasan Khusus Pemerintah (Tarif 50%: Pasal 6)',
+    mult: 0.5,
+    batas: 'Berlaku untuk Pengukuran & Pemetaan Batas, Pemeriksaan Tanah Panitia A/Konstatasi, dan Pendaftaran Tanah Pertama Kali.',
+    syarat: 'Surat keterangan dari pimpinan instansi yang bersangkutan atau pejabat yang ditunjuk (Pasal 7 ayat (1) huruf b/c) + salinan akta pendirian badan hukum dilegalisir.',
+    maxM2: null,
+  },
+  kek_bitung: {
+    label: 'Badan Hukum Pengelola / Pengguna Kawasan Industri atau KEK (mis. KEK Bitung) (Tarif 50%: Pasal 6)',
+    mult: 0.5,
+    batas: 'Berlaku untuk Pengukuran & Pemetaan Batas, Pemeriksaan Tanah Panitia A/Konstatasi, dan Pendaftaran Tanah Pertama Kali.',
+    syarat: 'Surat keterangan dari pimpinan instansi yang bersangkutan atau pejabat yang ditunjuk (Pasal 7 ayat (1) huruf d) + salinan akta pendirian badan hukum dilegalisir.',
+    maxM2: null,
+  },
+};
+
+export const PNBP_PASAL10_NOTE =
+  'Pasal 10 Permen 25/2016: Pengenaan tarif Rp0 atau 50% untuk Pengukuran dan Pemeriksaan Tanah TIDAK termasuk biaya transportasi, akomodasi, dan konsumsi petugas (tetap dibebankan kepada wajib bayar).';
+
+export const SERVICE_SCHEMES: Record<string, ServiceSchemeDef> = {
+  s13: {
+    title: 'Pilih Asal Tanah Wakaf Belum Bersertipikat (Permen ATR/BPN 2/2017)',
+    items: [
+      {
+        id: 'wakaf_adat_p7',
+        label: 'Tanah Milik Adat / Belum Terdaftar (Pasal 7 Permen ATR/BPN 2/2017)',
+        extraDocs: ['Bukti kepemilikan tanah yang sah (asal tanah bekas milik adat — Pasal 7 ayat (2) huruf c)'],
+        note: 'Pasal 2 ayat (1)-(2) Permen 2/2017: Hak atas tanah hapus sejak tanggal Ikrar Wakaf dan PPAIW wajib menyampaikan berkas ke Kantah maks. 30 hari sejak AIW/APAIW. Kepala Kantah menerbitkan SK Penegasan sebagai Tanah Wakaf a.n. Nazhir (Lampiran I) lalu Sertipikat Tanah Wakaf.',
+        autoCompanions: ['tandabatas16', 'sppfbt16', 'pernyataan_wakaf_nazhir'],
+      },
+      {
+        id: 'wakaf_tanah_negara_p11',
+        label: 'Tanah Wakaf atas Tanah Negara (Pasal 11 Permen ATR/BPN 2/2017)',
+        extraDocs: ['Bukti perolehan tanah (asal Tanah Negara — Pasal 11 ayat (3) huruf d)'],
+        note: 'Pasal 11 ayat (2) Permen 2/2017: Nazhir wajib mengajukan permohonan penegasan Tanah Negara sebagai Tanah Wakaf kepada Kepala Kantah. Bila lengkap, diterbitkan SK Penegasan sebagai Tanah Wakaf a.n. Nazhir lalu Sertipikat Tanah Wakaf.',
+        autoCompanions: ['tandabatas16', 'pernyataan_wakaf_nazhir'],
+      },
+    ],
+  },
+  s13b: {
+    title: 'Pilih Skenario Pendaftaran Wakaf (Permen ATR/BPN 2/2017)',
+    items: [
+      {
+        id: 'wakaf_hat_terdaftar',
+        label: 'Pendaftaran Wakaf dari HM / HGU / HGB / HP Terdaftar (Pasal 6, 8, & 9)',
+        extraDocs: [
+          'Surat Permohonan Pendaftaran Tanah Wakaf (disampaikan PPAIW a.n. Nazhir paling lama 30 hari sejak AIW/APAIW)',
+          'Sertipikat asli HM / HGU / HGB / HP beserta Surat Ukur',
+          'Akta Ikrar Wakaf (AIW) atau Akta Pengganti Akta Ikrar Wakaf (APAIW)',
+          'Surat Pengesahan Nazhir dari KUA Kecamatan setempat',
+          'Surat Pernyataan dari Nazhir bahwa tanah tidak dalam sengketa, perkara, sita, dan tidak dijaminkan',
+        ],
+        toggles: [
+          { key: 'cond_wakaf_diatas_hpl_hm', label: 'Objek berupa HGB atau Hak Pakai di atas tanah HPL atau HM (Pasal 3 ayat (3) & Pasal 9)', extraDocs: ['Surat Izin Tertulis / Pelepasan dari Pemegang Hak Pengelolaan (HPL) atau Pemegang Hak Milik (wajib jika diwakafkan untuk selama-lamanya)'] },
+          { key: 'cond_wakaf_sebagian', label: 'Hanya sebagian bidang tanah yang diwakafkan (Pasal 4 ayat (1))', extraDocs: ['Wajib dilakukan pengukuran untuk pemisahan sertipikat terlebih dahulu sebelum pendaftaran wakaf'] },
+          { key: 'cond_wakaf_izin_alih', label: 'Sertipikat HGU/HGB/HP di atas Tanah Negara memuat catatan wajib izin bila dialihkan (Pasal 5 Permen 2/2017)', extraDocs: ['Surat Izin Tertulis dari Pejabat yang Berwenang untuk dapat diwakafkan (Pasal 5 Permen ATR/BPN 2/2017)'] },
+        ],
+        autoCompanions: ['pernyataan_wakaf_nazhir'],
+      },
+      {
+        id: 'wakaf_hmsrs',
+        label: 'Pendaftaran Wakaf Hak Milik atas Satuan Rumah Susun / HMSRS (Pasal 10)',
+        extraDocs: [
+          'Surat Permohonan Pendaftaran Wakaf HMSRS',
+          'Sertipikat Hak Milik atas Satuan Rumah Susun (HMSRS) asli',
+          'Akta Ikrar Wakaf (AIW) atau Akta Pengganti Akta Ikrar Wakaf (APAIW)',
+          'Surat Pengesahan Nazhir dari KUA Kecamatan setempat',
+        ],
+        note: 'Sesuai Pasal 10 ayat (2) Permen ATR/BPN 2/2017, Wakaf HMSRS hanya mensyaratkan 4 dokumen baku tersebut (templat keaslian di panel pendamping bersifat opsional/administratif loket).',
+        autoCompanions: [],
+      },
+      {
+        id: 'wakaf_tukar_ganti',
+        label: 'Pendaftaran Tanah Pengganti karena Tukar Ganti Tanah Wakaf (Pasal 12)',
+        extraDocs: [
+          'Surat Permohonan Pendaftaran Tanah Pengganti menjadi Tanah Wakaf',
+          'Sertipikat Hak atas Tanah pengganti asli',
+          'Akta peralihan hak atas tanah dari pemilik tanah pengganti kepada Nazhir yang berhak untuk atas nama pemegang wakaf',
+          'Surat Keputusan Persetujuan Tukar Ganti Benda Wakaf dari Menteri Agama',
+          'Berita Acara mengenai Tukar Ganti Benda Wakaf',
+          'Surat Pernyataan dari Nazhir/Wakif ATAU Surat Keterangan Kepala Desa/Lurah/Tokoh Masyarakat bahwa tanah pengganti tidak dalam sengketa, perkara, sita, dan tidak dijaminkan',
+        ],
+        note: 'Pasal 12 ayat (1) & (4): Tukar ganti hanya dapat dilaksanakan untuk kepentingan umum sesuai RTRW; tanah wakaf asal menjadi Tanah Negara sejak BA Pelepasan di hadapan Kepala Kantah.',
+        autoCompanions: ['pernyataan_wakaf_nazhir'],
+      },
+      {
+        id: 'wakaf_ganti_nazhir',
+        label: 'Pendaftaran Perubahan / Penggantian Nazhir (Pasal 13)',
+        extraDocs: [
+          'Surat Permohonan Pendaftaran Perubahan/Penggantian Nazhir',
+          'Penetapan Nazhir Pengganti dari Badan Wakaf Indonesia (BWI)',
+          'Surat Persetujuan dari Wakif atau Ahli Waris Wakif (apabila Wakif sudah meninggal dunia)',
+          'Anggaran Dasar Organisasi atau Badan Hukum berikut pengesahannya (apabila Nazhir berupa Organisasi/Badan Hukum)',
+          'Sertipikat Tanah Wakaf asli',
+        ],
+        note: 'PP Nomor 128 Tahun 2015 Pasal 23: Tarif Pelayanan Pendaftaran Penggantian Nazhir ditetapkan sebesar Rp0,00 (nol rupiah).',
+        autoCompanions: ['persetujuan_ganti_nazhir'],
+      },
+    ],
+  },
+  s35: {
+    title: 'Pilih Skema Peningkatan HGB ke HM (Permen ATR/BPN 18/2021)',
+    items: [
+      {
+        id: 'ubah_hm_rumah_tinggal',
+        label: 'Rumah Tinggal, Ruko, & Rukan Perorangan WNI (Pasal 149–153 & Kepmen 1339/2022)',
+        extraDocs: [
+          'Sertipikat HGB (masih berlaku atau sudah berakhir) milik perorangan WNI',
+          'IMB / PBG atau Surat Keterangan Kepala Desa/Lurah tentang penggunaan rumah tinggal/ruko/rukan',
+          'Khusus HGB di atas HPL (rumah tinggal): Surat Persetujuan/Pelepasan sebagian HPL dari Pemegang HPL',
+        ],
+        toggles: [
+          { key: 'cond_s41_ahli_waris', label: 'Pemegang HGB telah meninggal dunia: sekaligus balik nama Ahli Waris (Pasal 150)', extraDocs: ['Surat Kematian Pemegang Hak dan Surat Keterangan Ahli Waris (SKW) yang sah', 'Bukti pelunasan BPHTB Waris / biaya sesuai ketentuan peraturan perundang-undangan'] },
+        ],
+        autoCompanions: ['kepmen1339'],
+      },
+      {
+        id: 'ubah_hm_rumah_negara_asn',
+        label: 'Rumah Tinggal Dibeli Pegawai Negeri / Rumah Negara Gol. III (Pasal 154–157)',
+        extraDocs: [
+          'Fotokopi Kartu Pegawai Negeri (Karpeg) atau kartu identitas ASN/TNI/POLRI yang sejenis',
+          'Sertipikat HGB atau dasar penguasaan/perolehan rumah dan tanah Rumah Negara Golongan III',
+          'Bukti pelunasan pembelian rumah negara dari Pemerintah / SK Pelepasan/Penghapusan dari instansi terkait',
+          'Surat Pernyataan dari Pemohon bahwa tanah BUKAN aset BMN/BMD atau BUMN/BUMD (Lampiran VIII Permen 18/2021)',
+        ],
+        toggles: [
+          { key: 'cond_s41_asn_wafat', label: 'Pegawai Negeri telah meninggal dunia: langsung atas nama Ahli Waris (Pasal 154–155)', extraDocs: ['Surat Kematian Pegawai Negeri dan Surat Keterangan Ahli Waris (SKW)'] },
+        ],
+        autoCompanions: ['pernyataan_bukan_aset_bmn'],
+      },
+    ],
+  },
+  s36: {
+    title: 'Pilih Skema Peningkatan Hak Pakai ke HM (Permen ATR/BPN 18/2021)',
+    items: [
+      {
+        id: 'ubah_hm_rumah_tinggal',
+        label: 'Rumah Tinggal, Ruko, & Rukan Perorangan WNI (Pasal 149–153 & Kepmen 1339/2022)',
+        extraDocs: [
+          'Sertipikat Hak Pakai (masih berlaku atau sudah berakhir) milik perorangan WNI',
+          'IMB / PBG atau Surat Keterangan Kepala Desa/Lurah tentang penggunaan rumah tinggal/ruko/rukan',
+          'Khusus Hak Pakai di atas HPL (rumah tinggal): Surat Persetujuan/Pelepasan sebagian HPL dari Pemegang HPL',
+        ],
+        toggles: [
+          { key: 'cond_s41_ahli_waris', label: 'Pemegang Hak Pakai telah meninggal dunia: sekaligus balik nama Ahli Waris (Pasal 150)', extraDocs: ['Surat Kematian Pemegang Hak dan Surat Keterangan Ahli Waris (SKW) yang sah', 'Bukti pelunasan BPHTB Waris / biaya sesuai ketentuan'] },
+        ],
+        autoCompanions: ['kepmen1339'],
+      },
+      {
+        id: 'ubah_hm_rumah_negara_asn',
+        label: 'Rumah Tinggal Dibeli Pegawai Negeri / Rumah Negara Gol. III (Pasal 154–157)',
+        extraDocs: [
+          'Fotokopi Kartu Pegawai Negeri (Karpeg) atau kartu identitas ASN/TNI/POLRI yang sejenis',
+          'Sertipikat Hak Pakai atau dasar penguasaan/perolehan rumah dan tanah Rumah Negara Golongan III',
+          'Bukti pelunasan pembelian rumah negara dari Pemerintah / SK Pelepasan/Penghapusan dari instansi terkait',
+          'Surat Pernyataan dari Pemohon bahwa tanah BUKAN aset BMN/BMD atau BUMN/BUMD (Lampiran VIII Permen 18/2021)',
+        ],
+        toggles: [
+          { key: 'cond_s41_asn_wafat', label: 'Pegawai Negeri telah meninggal dunia: langsung atas nama Ahli Waris (Pasal 154–155)', extraDocs: ['Surat Kematian Pegawai Negeri dan Surat Keterangan Ahli Waris (SKW)'] },
+        ],
+        autoCompanions: ['pernyataan_bukan_aset_bmn'],
+      },
+    ],
+  },
+  s38: {
+    title: 'Pilih Jalur Pelayanan HT-el (Permen ATR/BPN 5/2020)',
+    items: [
+      {
+        id: 'htel_baru',
+        label: 'Pendaftaran Hak Tanggungan Elektronik Baru (Disampaikan PPAT — Pasal 9 ayat (2) & Pasal 10)',
+        extraDocs: [
+          'Akta Pemberian Hak Tanggungan (APHT) elektronik & dokumen kelengkapan disampaikan oleh PPAT melalui Sistem Mitra terintegrasi HT-el',
+          'Surat Pengantar Kreditor / Bank & bukti pelunasan PNBP HT-el',
+          'Surat Pernyataan Pertanggungjawaban Keabsahan dan Kebenaran Data Dokumen Elektronik yang ditandatangani PPAT (Lampiran I Permen ATR/BPN 5/2020)',
+        ],
+        note: 'Pasal 9 ayat (2) & Pasal 10 Permen 5/2020: Pendaftaran HT baru disampaikan oleh PPAT wajib dilampiri Surat Pernyataan Lampiran I. Seluruh dokumen fisik asli wajib disimpan oleh PPAT.',
+        autoCompanions: ['pernyataan_htel_lamp1'],
+      },
+      {
+        id: 'htel_perbaikan_30h',
+        label: 'Perbaikan Sertipikat HT-el karena Kesalahan Pengisian Data (Disampaikan Kreditor — Pasal 9 ayat (3) & Pasal 19)',
+        extraDocs: [
+          'Permohonan perbaikan melalui Sistem HT-el disampaikan langsung oleh KREDITOR (bukan PPAT) paling lama 30 (tiga puluh) hari kalender sejak tanggal terbit Sertipikat HT-el',
+          'Bukti data dukung (APHT/dokumen asli) yang menunjukkan kesalahan pengisian data',
+          'Bukti pelunasan PNBP penggantian sertipikat sesuai ketentuan (Pasal 19 ayat (3) Permen 5/2020)',
+        ],
+        note: 'Pasal 9 ayat (3) & Pasal 19 Permen 5/2020: Perbaikan data diajukan oleh Kreditor paling lama 30 hari kalender sejak terbit Sertipikat HT-el dan dikenakan biaya PNBP penggantian sertipikat.',
+        autoCompanions: ['keaslian'],
+      },
+      {
+        id: 'htel_alih_media',
+        label: 'Alih Media Sertipikat HT Manual menjadi HT-el (Disampaikan Kreditor — Pasal 35)',
+        extraDocs: [
+          'Permohonan alih media HT-el diajukan oleh KREDITOR terverifikasi pada Sistem HT-el',
+          'Sertipikat HT analog asli diserahkan ke Kantor Pertanahan untuk divalidasi dan ditarik dari peredaran',
+          'Bukti pelunasan PNBP alih media sesuai PP 128/2015 (Pasal 35 ayat (2))',
+        ],
+        note: 'Pasal 35 Permen 5/2020: HT manual yang terbit sebelum Permen 5/2020 dapat dialihmediakan menjadi HT-el oleh Kreditor.',
+        autoCompanions: ['keaslian'],
+      },
+    ],
+  },
+  s45: {
+    title: 'Pilih Jenis Pengukuran Bidang Tanah (Permen 16/2021 & Juknis 2021)',
+    items: [
+      { id: 'ukur_umum', label: 'Pengukuran Umum / Mengetahui Luas / Inventarisasi (Default)', extraDocs: [], autoCompanions: [] },
+      {
+        id: 'ukur_permintaan_hakim',
+        label: 'Pengukuran atas Permintaan Hakim: Tanah Berperkara (Permen 16/2021)',
+        extraDocs: ['Salinan Resmi Surat Permintaan Pengukuran dari Hakim / Pengadilan Negeri yang memeriksa perkara'],
+        note: 'Produk akhir berupa Peta Bidang Tanah (PBT) dengan Nomor Identifikasi Sementara (NIS): bukan NIB definitif: khusus untuk kepentingan pemeriksaan perkara.',
+        autoCompanions: [],
+      },
+      {
+        id: 'ukur_eksekusi_inkracht',
+        label: 'Pengukuran dalam rangka Eksekusi Putusan Pengadilan Inkracht (Permen 16/2021)',
+        extraDocs: [
+          'Salinan Resmi Putusan Pengadilan yang telah berkekuatan hukum tetap (inkracht van gewijsde)',
+          'Surat Permohonan / Penetapan Eksekusi dari Pengadilan',
+          'Kehadiran para pihak berbatasan di lapangan (wajib dihadirkan oleh pemenang perkara)',
+        ],
+        note: 'Permen 16/2021: Penunjukan batas WAJIB dilakukan oleh Juru Sita Pengadilan, pemenang perkara wajib menghadirkan pihak berbatasan & menanggung biaya ukur. Produk akhir berupa Peta Bidang Tanah dengan NIB disertai catatan pelaksanaan eksekusi putusan pengadilan.',
+        autoCompanions: [],
+      },
+      {
+        id: 'ukur_skala_besar_1000ha',
+        label: 'Pengukuran Bidang Tanah Luas Lebih dari 1.000 Ha (Lampiran VI Juknis 2021)',
+        extraDocs: [
+          'Surat Pernyataan Tidak Sengketa Skala Besar (Lampiran VI Juknis Pengukuran Mitigasi Risiko 2021)',
+          'Daftar dan Peta Rekapitulasi Perolehan Lahan yang disahkan oleh Pimpinan Perusahaan',
+          'Daftar Koordinat Tugu Batas Bidang Tanah',
+          'Bukti pengiriman file spasial poligon (.shp atau .dwg) ke Direktorat Pengukuran dan Pemetaan Kadastral (dit.pengukurankdast@atrbpn.go.id)',
+        ],
+        note: 'Khusus luas > 1.000 Ha: Persetujuan batas dapat diketahui Camat/Lurah/Aparat Pemerintahan terkait.',
+        autoCompanions: ['tidaksengketa_besar'],
+      },
+    ],
+  },
+  s51: {
+    title: 'Pilih Layanan ZNT, PPID, atau Pengaduan (Permen 3/2026, 32/2021, 4/2022, 3/2025)',
+    items: [
+      {
+        id: 'mode_znt_nbt',
+        label: 'Permintaan Informasi Nilai Tanah (Peta ZNT Kota Bitung — Permen ATR/BPN 3/2026)',
+        sla: '1–3 Hari Kerja',
+        extraDocs: [
+          'Surat permohonan informasi ZNT disertai sketsa/koordinat lokasi bidang tanah',
+          'Identitas pemohon (WNI/WNA/Badan Hukum) dan bukti pembayaran PNBP (Rp50.000/bidang atau Rp1.000/Ha min. 50 Ha — atau Rp0 bagi Instansi Pemerintah penyusun RTR sesuai Permen 25/2016)',
+        ],
+        note: 'Permen ATR/BPN 3/2026 Pasal 12(2) & 55(2) jo. Juknis ZNT 2026: Masa guna Peta Nilai Tanah 5 tahun; bila tersedia Peta ZNT dan Peta NBT sekaligus di lokasi sama, layanan menggunakan Peta NBT skala lebih besar. Karena Peta NBT baru di 7 daerah percontohan, Kota Bitung menggunakan Peta ZNT (atribut NILAIZN tanpa pembulatan).',
+        autoCompanions: ['keaslian'],
+      },
+      {
+        id: 'mode_keberatan_znt',
+        label: 'Pengaduan Keberatan Informasi Nilai Tanah (7 Syarat Baku — Pasal 58–60 Permen ATR/BPN 3/2026)',
+        sla: 'Periodik Triwulanan (batas tgl 15 akhir periode — Pasal 59 Permen 3/2026)',
+        extraDocs: [
+          '1. Surat permohonan tertulis kepada Kepala Kantor Pertanahan (Otomatis dibuat — Templat ZNT)',
+          '2. Salinan identitas diri pengadu / akta pendirian badan hukum / badan usaha / lembaga tidak berbadan hukum / yang dikuasakannya',
+          '3. Salinan sertipikat hak atas tanah atau bukti penguasaan lainnya (Pasal 58 ayat (1) huruf c)',
+          '4. Nomor berkas layanan informasi Nilai Tanah (Pasal 58 ayat (1) huruf d)',
+          '5. Kutipan Nilai Tanah / Kutipan ZNT (Pasal 58 ayat (1) huruf e)',
+          '6. Bukti transaksi jual beli; dan/atau',
+          '7. Bukti lainnya yang menerangkan Nilai Tanah (Pasal 58 ayat (1) huruf f–g)',
+        ],
+        note: 'Permen ATR/BPN 3/2026 Pasal 59–62: Ditangani periodik 3 bulan sekali (Jan–Mar, Apr–Jun, Jul–Sep, Okt–Des; berkas masuk setelah tgl 15 akhir periode diproses periode berikutnya). Alur: Pengkajian → Gelar Awal di Kantah → Usulan ke Kepala Kanwil → Gelar Akhir & Rekomendasi Kepala Kanwil → SK Perubahan Pemanfaatan Peta Nilai Tanah (ditetapkan & diintegrasikan pada hari kerja pertama bulan berikutnya pasca periodisasi — Pasal 62 ayat (7)).',
+        autoCompanions: ['keberatan_znt_2026'],
+      },
+      {
+        id: 'mode_ppid_informasi_publik',
+        label: 'Permohonan Informasi Publik — PPID (Permen ATR/BPN 32/2021 Pasal 22–27 & Lampiran III)',
+        sla: 'Maks. 10 Hari Kerja (perpanjangan 1×7 HK — Pasal 26 Permen 32/2021)',
+        extraDocs: [
+          'Formulir Permohonan Informasi Publik (Otomatis dibuat — Lampiran III Permen ATR/BPN 32/2021)',
+          'Bukti identitas diri WNI yang sah atau bukti pengesahan organisasi berbadan hukum (Pasal 22 ayat (4))',
+          'Pernyataan bersedia diminta pertanggungjawaban apabila informasi disalahgunakan (Pasal 22 ayat (5) huruf a)',
+          'Data pendukung atau bukti penguasaan/kepemilikan tanah pemohon apabila informasi yang diminta terkait bidang tanah (Pasal 22 ayat (5) huruf b)',
+        ],
+        note: 'Permen ATR/BPN 32/2021 Pasal 26–27: PPID memberi jawaban tertulis maks. 10 HK (dapat diperpanjang 1×7 HK). Keberatan ke Atasan PPID maks. 30 HK; sengketa ke Komisi Informasi maks. 14 HK.',
+        autoCompanions: ['formulir_ppid_32'],
+      },
+      {
+        id: 'mode_pengaduan_tata_ruang',
+        label: 'Pengaduan / Pelaporan Indikasi Pelanggaran Pemanfaatan Ruang (Permen ATR/BPN 3/2025)',
+        sla: '15 HK Validasi/Tanggapan (Permen 3/2025) / Plafon 150 HK (Permen 4/2022)',
+        extraDocs: [
+          'Formulir Pengaduan / Pelaporan (Otomatis dibuat — Templat PGD)',
+          'Identitas Pelapor/Pengadu (KTP/institusi, alamat, nomor telepon/HP) + Surat Kuasa jika dikuasakan',
+          'Lokasi / titik koordinat peta open source, foto/video (unggah maks. 2 MB), & uraian kronologis formula apa, kapan, siapa, dan bagaimana (dit.penertiban@atrbpn.go.id)',
+        ],
+        note: 'Penyelarasan Permen ATR/BPN 3/2025 & Permen 4/2022: Distribusi laporan maks. 5 HK; tanggapan hasil validasi 15 HK sejak dokumen lengkap (Rp0); plafon penyelesaian pengaduan maks. 150 HK.',
+        autoCompanions: ['formulir_pengaduan_4'],
+      },
+      {
+        id: 'mode_pengaduan_non_pengawasan',
+        label: 'Pengaduan Saran / Kritik Konstruktif (Tidak Berkadar Pengawasan — Pasal 2 ayat (3) Permen 4/2022)',
+        sla: 'Distribusi maks. 5 HK; Tindak Lanjut maks. 10 Hari Kerja (Pasal 9 ayat (7) huruf c)',
+        extraDocs: [
+          'Identitas Pengadu/kuasa (nama/institusi, NIK, alamat, nomor telepon/HP) + Surat Kuasa jika dikuasakan',
+          'Uraian kronologis pengaduan / saran secara jelas',
+          'Data hubungan hukum antara Pengadu dan objek (apabila menyangkut hak atas tanah)',
+        ],
+        note: 'Kanal resmi Pasal 4 ayat (1): Tatap Muka Loket, Surat/Email (surat@atrbpn.go.id), SP4N-LAPOR! (lapor.go.id), WA Pengaduan (0811-1068-0000), Call Center, Media Sosial, atau WBS.',
+        autoCompanions: ['formulir_pengaduan_4'],
+      },
+      {
+        id: 'mode_pengaduan_pelayanan_publik',
+        label: 'Pengaduan Penyimpangan Pelayanan Publik (Berkadar Pengawasan — Pasal 2 ayat (2) huruf b Permen 4/2022)',
+        sla: 'Distribusi maks. 5 HK; Tindak Lanjut sesuai SOP Layanan (Pasal 9 ayat (7) huruf b)',
+        extraDocs: [
+          'Identitas Pengadu/kuasa (nama/institusi, NIK, alamat, nomor telepon/HP) + Surat Kuasa jika dikuasakan',
+          'Nomor berkas / tanda terima layanan pertanahan terkait & uraian kronologis penyimpangan layanan',
+          'Data hubungan hukum antara Pengadu dan objek hak atas tanah',
+        ],
+        note: 'Info perkembangan awal disampaikan unit teknis paling lama 5 HK sejak berkas diterima. Perbaikan kekurangan berkas oleh Pengadu paling lama 20 HK (Pasal 9 ayat (5)).',
+        autoCompanions: ['formulir_pengaduan_4'],
+      },
+      {
+        id: 'mode_pengaduan_kasus',
+        label: 'Pengaduan Kasus Pertanahan / Aparatur (Berkadar Pengawasan — Pasal 2 ayat (2) huruf a, c Permen 4/2022)',
+        sla: 'Distribusi maks. 5 HK; Tindak Lanjut maks. 150 Hari Kerja (Pasal 9 ayat (7) huruf a)',
+        extraDocs: [
+          'Identitas Pengadu/kuasa (nama/institusi, NIK, alamat, nomor telepon/HP) + Surat Kuasa jika dikuasakan',
+          'Data pendukung atau bukti penguasaan/kepemilikan tanah Pengadu (Pasal 4 ayat (3) huruf a)',
+          'Data pendukung lainnya atas tanah objek sengketa atau konflik (Pasal 4 ayat (3) huruf b)',
+          'Uraian singkat kronologis kasus secara jelas (Pasal 4 ayat (3) huruf c)',
+        ],
+        note: 'Perbaikan kekurangan berkas maks. 20 HK; info perkembangan awal maks. 5 HK. Pengaduan ditutup bila objek sedang diperiksa di pengadilan atau bukan kewenangan Kementerian (Pasal 9 ayat (3)).',
+        autoCompanions: ['formulir_pengaduan_4'],
+      },
+    ],
+  },
+  s52: {
+    title: 'Pilih Jenis Informasi Spasial / Tata Ruang (PP 128/2015 & Permen ATR/BPN 3/2025)',
+    items: [
+      {
+        id: 'peta_tematik_pertanahan',
+        label: 'Informasi Peta Tematik Pertanahan (3 Hari Kerja — PP 128/2015)',
+        sla: '3 Hari Kerja',
+        extraDocs: [
+          'Area of Interest (AoI) / batas wilayah kajian dan tema peta pertanahan yang dimohon',
+          'Bukti pembayaran PNBP sesuai skala/format PP 128/2015 (atau Rp0 bagi Instansi Pemerintah penyusun RTR sesuai Permen 25/2016)',
+        ],
+        autoCompanions: ['keaslian'],
+      },
+      {
+        id: 'informasi_tata_ruang',
+        label: 'Penyediaan Informasi Bidang Tata Ruang (12 Hari Kerja — Permen ATR/BPN 3/2025 Lamp. I Angka 10)',
+        sla: '12 Hari Kerja (Permen ATR/BPN 3/2025)',
+        extraDocs: [
+          'Formulir permohonan informasi secara tertulis / elektronik memuat keterangan diri pemohon dan tujuan permohonan informasi tata ruang (Otomatis dibuat — Templat PPID)',
+          'Rincian dokumen/produk hukum bidang tata ruang yang dimohon sesuai daftar informasi Permen ATR/BPN 32/2021',
+          'Bukti pembayaran PNBP sesuai ketentuan (jika dikenakan tarif)',
+        ],
+        note: 'Permen ATR/BPN 3/2025 (12 HK, daring via ppid.atrbpn.go.id): Produk berupa dokumen informasi tata ruang (softcopy/hardcopy) termasuk produk hukum bidang tata ruang sesuai daftar informasi Permen ATR/BPN 32/2021.',
+        autoCompanions: ['formulir_ppid_32'],
+      },
+    ],
+  },
+  s54: {
+    title: 'Pilih Jalur Hubungan Hukum Pencatatan Blokir (Permen ATR/BPN 13/2017)',
+    items: [
+      { id: 'blokir_gugatan', label: 'Perorangan / Badan Hukum: Gugatan Pengadilan / Skorsing PTUN', extraDocs: ['Bukti Gugatan terdaftar di Pengadilan Negeri / PTUN (Nomor Register Perkara) atau Penetapan Penundaan/Skorsing PTUN'], note: 'Masa berlaku catatan blokir oleh perorangan/badan hukum adalah 30 hari kalender dan hapus dengan sendirinya apabila tidak diperpanjang dengan penetapan/perintah pengadilan.' },
+      { id: 'blokir_keluarga_waris', label: 'Perorangan: Sengketa Harta Bersama (Gono-Gini) atau Waris', extraDocs: ['Akta Perkawinan / Buku Nikah (harta bersama) atau Surat Keterangan Ahli Waris / Silsilah keluarga (waris) yang membuktikan hubungan hukum'], note: 'Masa berlaku catatan blokir oleh perorangan adalah 30 hari kalender dan hapus otomatis tanpa penetapan pengadilan.' },
+      { id: 'blokir_perbuatan_hukum', label: 'Perorangan / Badan Hukum: PPJB / Perjanjian Utang Piutang / Perbuatan Hukum', extraDocs: ['Salinan Akta PPJB, Perjanjian Utang Piutang, atau bukti perbuatan hukum lainnya yang telah dilegalisir oleh pejabat berwenang'], note: 'Masa berlaku catatan blokir oleh perorangan/badan hukum adalah 30 hari kalender.' },
+      { id: 'blokir_penegak_hukum', label: 'Aparat Penegak Hukum (Kepolisian / Kejaksaan / KPK)', extraDocs: ['Surat Permintaan Pencatatan Blokir resmi dari pimpinan instansi penegak hukum', 'Salinan Surat Perintah Penyidikan (Sprindik)'], note: 'Blokir atas permintaan Aparat Penegak Hukum berlaku sampai dengan pencabutan atau penyelesaian proses penyidikan/peradilan.' },
+    ],
+  },
+  s55: {
+    title: 'Pilih Jalur Penghapusan Catatan Blokir (Permen ATR/BPN 13/2017 Pasal 15, 16, & 23)',
+    items: [
+      { id: 'hapus_blokir_perorangan', label: 'Blokir Perorangan / Badan Hukum (Pasal 15 Permen 13/2017)', extraDocs: ['Salah satu dasar penghapusan (Pasal 15 ayat (1)): (a) Jangka waktu 30 hari kalender berakhir & tidak diperpanjang pengadilan; (b) Surat pencabutan tertulis oleh pemohon blokir sebelum 30 hari; (c) Penghapusan oleh Kepala Kantor sebelum jangka waktu berakhir; atau (d) Putusan/Penetapan Pengadilan (wajib bila blokir pernah diperpanjang pengadilan — Pasal 15 ayat (2))'], note: 'Pasal 18 ayat (3) Permen 13/2017: Penghapusan catatan blokir wajib diberitahukan secara tertulis melalui surat resmi kepada pemohon blokir dan/atau para pihak terkait secara patut.' },
+      { id: 'hapus_blokir_penegak_hukum', label: 'Blokir Aparat Penegak Hukum (Pasal 16 Permen 13/2017)', extraDocs: ['Surat penghentian penyidikan/penuntutan (SP3/SKP2) ATAU Surat Permohonan Penghapusan catatan blokir tertulis dari penyidik kepada Kepala Kantor Pertanahan'], note: 'Pasal 16 ayat (2): Permohonan penghapusan blokir penegak hukum disampaikan tertulis kepada Kepala Kantor Pertanahan.' },
+      { id: 'hapus_blokir_kementerian', label: 'Blokir Inisiatif Kementerian / Tanah Telantar (Pasal 23 Permen 13/2017)', extraDocs: ['Surat perintah pengangkatan blokir dari Menteri / Kepala Kanwil BPN, ATAU penetapan/pengeluaran dari daftar tanah terindikasi telantar'], note: 'Pasal 23 angka 3: Khusus blokir karena keadaan mendesak dapat dihapus oleh Kepala Kantor sesuai keyakinannya.' },
+    ],
+  },
+  s57b: {
+    title: 'Pilih Jenis Layanan Catatan PPJB / Perjanjian Sewa (Pasal 127B Permen ATR/BPN 16/2021)',
+    items: [
+      { id: 'catat_ppjb_sewa', label: 'Pencatatan PPJB atau Perjanjian Sewa Baru (Pasal 127B ayat (1)–(3))', extraDocs: ['Salinan Akta PPJB atau Akta Perjanjian Sewa yang dibuat oleh Notaris', 'Sertipikat asli HAT / HMSRS untuk dicatat pada daftar umum & halaman sebab perubahan'], note: 'PERINGATAN Pasal 127B ayat (6): Selama terdapat catatan PPJB pada Buku Tanah/Sertipikat, Hak Atas Tanah atau HMSRS TIDAK DAPAT dilakukan peralihan hak selain kepada pihak yang tercantum dalam perjanjian.' },
+      { id: 'hapus_ppjb_sewa', label: 'Penghapusan Catatan PPJB atau Perjanjian Sewa (Pasal 127B ayat (4))', extraDocs: ['Surat permohonan penghapusan catatan oleh pemohon pencatatan', 'Akta Pembatalan PPJB/Sewa, bukti berakhirnya jangka waktu sewa, atau Putusan Pengadilan Inkracht'], note: 'Pasal 127B ayat (4)-(5): Penghapusan dicatat pada daftar umum & Sertipikat dan ditandatangani Kepala Kantah atau pejabat yang ditunjuk.' },
+    ],
+  },
+  s56: {
+    title: 'Pilih Jenis Sita (Permen 13/2017 & Pasal 127 Permen 16/2021)',
+    items: [
+      { id: 'sita_perkara', label: 'Sita Perkara Perdata / Sita Jaminan / Sita Eksekusi', extraDocs: ['Salinan resmi Penetapan Sita dari Ketua Pengadilan Negeri setempat', 'Berita Acara Penyitaan dari Juru Sita Pengadilan'] },
+      { id: 'sita_pidana', label: 'Sita Pidana (Kepolisian / Kejaksaan / KPK)', extraDocs: ['Surat Permintaan Pencatatan Sita Pidana', 'Surat Perintah Penyitaan (Sprinsita) dan Surat Izin Penyitaan dari Ketua Pengadilan Negeri setempat', 'Berita Acara Penyitaan'], note: 'Pasal 127 Permen 16/2021: Dalam keadaan mendesak apabila Izin Ketua PN menyusul, Sita Pidana dapat dicatat SEMENTARA paling lama 60 (enam puluh) hari kalender.' },
+      { id: 'sita_pajak', label: 'Sita Pajak / Penagihan Pajak dengan Surat Paksa', extraDocs: ['Surat Permintaan Pencatatan Sita dari Pejabat Pajak', 'Surat Perintah Melaksanakan Penyitaan (SPMP) dan Berita Acara Pelaksanaan Sita oleh Juru Sita Pajak'] },
+    ],
+  },
+  s57: {
+    title: 'Pilih Jenis Pengangkatan Sita (Permen ATR/BPN 13/2017 Pasal 38–41)',
+    items: [
+      { id: 'angkat_sita_perkara', label: 'Pengangkatan Sita Perkara / Perdata', extraDocs: ['Salinan resmi Putusan Pengadilan berkekuatan hukum tetap (Inkracht) atau Penetapan Pengangkatan Sita dari Ketua Pengadilan Negeri & Berita Acara Pengangkatan Sita'] },
+      { id: 'angkat_sita_pidana', label: 'Pengangkatan Sita Pidana', extraDocs: ['Surat Perintah Penghentian Penyidikan (SP3), Surat Ketetapan Penghentian Penuntutan (SKP2), atau Putusan Pengadilan Inkracht beserta surat permintaan pengangkatan sita dari penyidik/penuntut umum'] },
+      { id: 'angkat_sita_pajak', label: 'Pengangkatan Sita Pajak (Pasal 40 & Pasal 41 ayat (2) huruf c Permen 13/2017)', extraDocs: ['Surat Pencabutan Sita dari instansi berwenang (setelah pelunasan utang & biaya penagihan pajak), ATAU Putusan Pengadilan, Putusan Badan Penyelesaian Sengketa Pajak, atau surat penetapan menteri berwenang / kepala daerah'], note: 'Pasal 43 ayat (3) Permen 13/2017: Penghapusan catatan sita diberitahukan secara tertulis melalui surat resmi kepada pemohon sita dan/atau pihak-pihak bersangkutan secara patut.' },
+    ],
+  },
+  s59: {
+    title: 'Pilih Jenis Pertimbangan Teknis Pertanahan (Juknis PTP TA 2025)',
+    items: [
+      { id: 'PTP.01', label: 'PTP.01: PTP untuk PKKPR Kegiatan Berusaha', extraDocs: ['Nomor Induk Berusaha (NIB) jika telah terdaftar pada sistem OSS-RBA', 'Kode dan Nama KBLI yang diajukan', 'Proposal Rencana Kegiatan Berusaha (memuat Latar Belakang, Permodalan, Nilai Proyek, dan Penyerapan Tenaga Kerja)'], note: 'Pemegang PKKPR Berusaha wajib melaporkan kemajuan perolehan & penggunaan tanah secara berkala setiap 3 (tiga) bulan kepada Kepala Kantah (Lampiran 22 Juknis PTP 2025).' },
+      { id: 'PTP.02', label: 'PTP.02: PTP untuk PKKPR Kegiatan Nonberusaha', extraDocs: ['Dokumen pengantar/persyaratan pendukung PKKPR Nonberusaha dari Dirjen Tata Ruang atau OPD Daerah sesuai kewenangan'] },
+      { id: 'PTP.03', label: 'PTP.03: PTP untuk PKKPR / RKKPR Kegiatan Bersifat Strategis Nasional (PSN)', extraDocs: ['Surat tanggapan kelengkapan KKPR dari Direktorat Jenderal Tata Ruang'] },
+      { id: 'PTP.04', label: 'PTP.04: PTP untuk Penegasan Status & Rekomendasi Penguasaan Tanah Timbul', extraDocs: ['Keterangan/bukti penguasaan fisik dan sejarah terbentuknya tanah timbul secara alami'] },
+      { id: 'PTP.05', label: 'PTP.05: PTP untuk Penyelenggaraan Kebijakan Penggunaan & Pemanfaatan Tanah', extraDocs: ['Fotokopi Sertipikat Hak atas Tanah (untuk perubahan penggunaan tanah, pemecahan, peralihan/perpanjangan/pembaruan/perubahan hak)', 'Sketsa Rencana Tapak Kavling / Siteplan (khusus keperluan pemecahan bidang tanah)'] },
+    ],
+  },
+  s61: {
+    title: 'Pilih Kategori Pemohon Rekomendasi LSD (Permen ATR/BPN 2/2024 jo. Perpres 4/2026)',
+    items: [
+      {
+        id: 'lsd_perorangan_bh',
+        label: 'Pemohon Perorangan atau Badan Hukum (10 Syarat: Pasal 13 ayat (3))',
+        extraDocs: [
+          '1. Surat Permohonan Rekomendasi Perubahan Penggunaan Tanah pada LSD (Lampiran VI Permen 2/2024) ditujukan kepada Menteri ATR/BPN c.q. Dirjen PPTR',
+          '2. Surat Pernyataan Komitmen pembangunan dalam jangka waktu paling lama 3 (tiga) tahun sejak rekomendasi terbit',
+          '3. Peta atau sketsa lokasi bidang tanah yang dimohon (disertai koordinat/poligon)',
+          '4. Bukti pemilikan tanah dan/atau penguasaan tanah yang sah',
+          '5. Keterangan rencana penggunaan tanah dan pemanfaatan tanah',
+          '6. Salinan identitas pemohon (KTP) dan Surat Kuasa jika dikuasakan',
+          '7. Salinan Nomor Pokok Wajib Pajak (NPWP) pemohon',
+          '8. Salinan Akta Pendirian dan Pengesahan Badan Hukum beserta perubahan terakhir (khusus Badan Hukum)',
+          '9. Bukti permohonan Kesesuaian Kegiatan Pemanfaatan Ruang / KKPR (apabila ada)',
+          '10. KKPR atau Pernyataan Mandiri Pelaku Usaha Mikro dan Kecil / UMK (apabila ada)',
+        ],
+        note: 'Tujuan permohonan otomatis ke Menteri ATR/BPN c.q. Dirjen PPTR di Jakarta. Keputusan Rekomendasi LSD berlaku selama 3 (tiga) tahun sejak tanggal ditetapkan (Diktum KETUJUH Permen 2/2024).',
+        autoCompanions: ['permohonan_lsd_lamp6', 'komitmen_lsd_3tahun'],
+      },
+      {
+        id: 'lsd_instansi_pemerintah',
+        label: 'Pemohon Instansi Pemerintah Pusat / Daerah (9 Syarat: Pasal 13 ayat (4))',
+        extraDocs: [
+          '1. Surat Permohonan Rekomendasi Perubahan Penggunaan Tanah pada LSD (Lampiran VI Permen 2/2024) ditujukan kepada Menteri ATR/BPN c.q. Dirjen PPTR',
+          '2. Surat Pernyataan Komitmen pembangunan dalam jangka waktu paling lama 3 (tiga) tahun',
+          '3. Peta atau sketsa lokasi poligon rencana pembangunan yang dimohon',
+          '4. Bukti pemilikan tanah dan/atau penguasaan tanah',
+          '5. Keterangan rencana penggunaan tanah dan pemanfaatan tanah',
+          '6. Bukti permohonan KKPR (apabila ada)',
+          '7. KKPR (apabila ada)',
+          '8. Dokumen alokasi pada Anggaran Pendapatan dan Belanja Negara (APBN) dan/atau Anggaran Pendapatan dan Belanja Daerah (APBD) (Pasal 13 ayat (4) huruf h)',
+          '9. Penetapan Lokasi, apabila ada (Pasal 13 ayat (4) huruf i)',
+        ],
+        note: 'Tujuan permohonan otomatis ke Menteri ATR/BPN c.q. Dirjen PPTR di Jakarta. Keputusan Rekomendasi LSD berlaku selama 3 (tiga) tahun sejak tanggal ditetapkan (Diktum KETUJUH Permen 2/2024).',
+        autoCompanions: ['permohonan_lsd_lamp6', 'komitmen_lsd_3tahun'],
+      },
+    ],
+  },
+  s66: {
+    title: 'Pilih Skema Pendaftaran Tanah Ulayat MHA (Permen ATR/BPN 14/2024)',
+    items: [
+      {
+        id: 'ulayat_hpl',
+        label: 'Pendaftaran Hak Pengelolaan (HPL) Atas Tanah Ulayat (Lampiran I & Lampiran III)',
+        extraDocs: [
+          'Surat Permohonan HPL Atas Tanah Ulayat (Lampiran III.A) ditujukan kepada Menteri ATR/Kepala BPN di Jakarta melalui Kepala Kantor Pertanahan Kota Bitung',
+          'Dokumen Perencanaan Peruntukan, Penggunaan, dan Pemanfaatan Tanah (DP3T) Tanah Ulayat MHA sesuai format Lampiran III.B Permen 14/2024',
+          'Surat Pernyataan Pemasangan Tanda Batas dan Persetujuan Pemilik yang Berbatasan versi MHA (Lampiran I Permen 14/2024)',
+        ],
+        note: 'Sesuai Lampiran III.A Permen ATR/BPN 14/2024, permohonan HPL Atas Tanah Ulayat ditujukan kepada Menteri ATR/Kepala BPN di Jakarta melalui Kepala Kantor Pertanahan Kota Bitung. Seluruh fotokopi kelengkapan wajib dilegalisir pejabat berwenang.',
+        autoCompanions: ['tandabatas_mha_14'],
+      },
+      {
+        id: 'ulayat_hm_kelompok',
+        label: 'Pendaftaran Hak Milik Kelompok Anggota MHA (Lampiran I & Lampiran V)',
+        extraDocs: [
+          'Formulir Permohonan Hak Milik Kelompok Anggota MHA (Lampiran V Permen 14/2024)',
+          'Surat Pernyataan Pemasangan Tanda Batas dan Persetujuan Pemilik yang Berbatasan versi MHA (Lampiran I Permen 14/2024)',
+          'SPPFBT Kelompok Anggota MHA 10 Butir Resmi (Lampiran V Permen 14/2024) memuat informasi Tanah Ulayat, sejarah penguasaan, hubungan hukum kelompok, tidak sengketa, dan pemanfaatan tanah',
+          'Rekomendasi dari Pemerintah Daerah mengenai subjek hukum Kelompok Anggota MHA & nama pimpinan kelompok (Pasal 23 ayat (2) huruf b & Pasal 27 ayat (4))',
+          'Dokumen / Surat Keterangan Silsilah yang menginformasikan nama-nama anggota kelompok & hubungan hukum sebagai satu satuan sosial sesuai hukum adat',
+          'Bukti perpajakan yang berkaitan dengan tanah yang dimohon (apabila ada)',
+        ],
+        note: 'Pasal 14 Permen 14/2024 mengatur Daftar Tanah Ulayat (maks. 14 HK) & penetapan MHA; HPL Tanah Ulayat diatur Pasal 15–19; Hak Milik Kelompok Anggota MHA diatur Pasal 23–27 & Lampiran V.',
+        autoCompanions: ['tandabatas_mha_14', 'sppfbt_mha_14'],
+      },
+    ],
+  },
+  s68: {
+    title: 'Pilih Kategori Pihak Tertentu PNBP (Permen ATR/BPN 25/2016)',
+    items: [
+      { id: 'tidak_mampu', label: 'Rp 0: Masyarakat Tidak Mampu (Penghasilan < UMK Bitung)', extraDocs: ['Surat Keterangan dari Ketua RT/RW setempat dan diketahui oleh Lurah/Kepala Desa'], note: 'Batas Luas Luar Jawa (Bitung): Pertanian maks. 2 Ha | Perkebunan maks. 4 Ha | Rumah Tinggal maks. 600 m² (Pemilikan Pertama).' },
+      { id: 'perumahan_sederhana', label: 'Rp 0: Peserta Program Pemerintah Bidang Perumahan Sederhana', extraDocs: ['Keterangan/keputusan kepesertaan Program Pemerintah Bidang Perumahan Sederhana dari Kementerian yang membidangi Perumahan'], note: 'Tidak dibatasi luasan; termasuk Rp0 untuk APHT/Pendaftaran HT s.d. nilai Rp250.000.000 (Pasal 3 ayat (3)).' },
+      { id: 'sosial_keagamaan', label: 'Rp 0: Badan Hukum Keagamaan & Sosial (Maks. 500 m²)', extraDocs: ['Fotokopi Anggaran Dasar (tunjukkan asli) DAN Surat Keterangan dari instansi penyelenggara urusan agama/sosial'], note: 'Batas luas paling luas 500 m² termasuk penunjangnya.' },
+      { id: 'veteran_pensiunan', label: 'Rp 0: Veteran, Pensiunan PNS, Purnawirawan TNI/POLRI & Janda/Duda', extraDocs: ['Fotokopi SK Penetapan/Pengangkatan (tunjukkan asli) DAN/ATAU Fotokopi Akta Perkawinan/Surat Nikah'], note: 'Perkotaan maks. 600 m² | Pedesaan maks. 2.000 m² (Pemilikan Pertama Kali).' },
+      { id: 'instansi_nonprofit', label: 'Rp 0: Instansi Pemerintah & Pemda (Tugas Non-Profit / Penyusunan RTR)', extraDocs: ['Surat Keterangan dari pimpinan instansi yang bersangkutan atau pejabat yang ditunjuk'], note: 'Tidak dibatasi luasan; termasuk Rp0 Informasi Pertanahan untuk penyusunan RTR (Pasal 3 ayat (4)).' },
+      { id: 'wakif', label: 'Rp 0: Wakif (Pendaftaran Tanah Wakaf)', extraDocs: ['Fotokopi Akta Ikrar Wakaf (AIW)'], note: 'Tidak dibatasi luasan.' },
+      { id: 'mha', label: 'Rp 0: Masyarakat Hukum Adat (MHA)', extraDocs: ['Penetapan keberadaan Masyarakat Hukum Adat dari Pemerintah Daerah'], note: 'Tidak dibatasi luasan.' },
+      { id: 'instansi_pasal8', label: 'Rp 0: Instansi Pemerintah: Pemeliharaan Data, Informasi, & P3MB/Prk.5 (Pasal 8)', extraDocs: ['Surat Keterangan dari pimpinan instansi yang bersangkutan atau pejabat yang ditunjuk'], note: 'Berlaku untuk Pemeliharaan Data, Informasi Pertanahan, & Penetapan Objek P3MB/Prk.5 Tahun 1965.' },
+      { id: 'pns_tni_polri', label: 'Tarif 50%: PNS, Prajurit TNI, Anggota POLRI & Suami/Istri (Pasal 6)', extraDocs: ['Fotokopi keputusan penetapan/pengangkatan dengan menunjukkan aslinya; dan/atau fotokopi akta perkawinan atau surat nikah (Pasal 7 ayat (1) huruf a Permen 25/2016)'], note: 'Tarif 50% berlaku untuk Pengukuran, Pemeriksaan Tanah Panitia A/Konstatasi, dan Pendaftaran Pertama Kali.' },
+      { id: 'bumn_bumd', label: 'Tarif 50%: BUMN / BUMD / Badan Penugasan Khusus Pemerintah (Pasal 6)', extraDocs: ['Surat keterangan dari pimpinan instansi yang bersangkutan atau pejabat yang ditunjuk (Pasal 7 ayat (1) huruf b/c Permen 25/2016)', 'Salinan akta pendirian badan hukum yang dilegalisir (Lampiran C.2)'], note: 'Tarif 50% untuk Pengukuran, Pemeriksaan Tanah, dan Pendaftaran Pertama Kali (Pasal 6 & Pasal 7 Permen 25/2016).' },
+      { id: 'kek_bitung', label: 'Tarif 50%: Pengelola / Pengguna Kawasan Industri atau KEK (mis. KEK Bitung) (Pasal 6)', extraDocs: ['Surat keterangan dari pimpinan instansi yang bersangkutan atau pejabat yang ditunjuk (Pasal 7 ayat (1) huruf d Permen 25/2016)', 'Salinan akta pendirian badan hukum yang dilegalisir (Lampiran C.2)'], note: 'Tarif 50% untuk Pengukuran, Pemeriksaan Tanah, dan Pendaftaran Pertama Kali (Pasal 6 & Pasal 7 Permen 25/2016).' },
+    ],
+  },
+};
+
+export const MAP_SERVICE_PROFILES: Record<string, MapServiceProfile> = {
+  s9: { label: 'Hitung Pemecahan & Plot Bidang', tabPreset: { showEdgeBoundaries: true, showSideLengths: true } },
+  s10: { label: 'Hitung Pemisahan & Plot Sisa', tabPreset: { showEdgeBoundaries: true, showSideLengths: true } },
+  s11: { label: 'Hitung Penggabungan & Plot Total', tabPreset: { showEdgeBoundaries: true, showSideLengths: true } },
+  s13b: { label: 'Plot Bidang Wakaf / Tukar Ganti', tabPreset: { showEdgeBoundaries: true, showSideLengths: true } },
+  s29: { label: 'Verifikasi Batas & Luas HGB', tabPreset: { includeBasemap: true, showSideLengths: true } },
+  s30: { label: 'Verifikasi Batas & Luas HGB', tabPreset: { includeBasemap: true, showSideLengths: true } },
+  s31: { label: 'Verifikasi Peta & Luas HGU', tabPreset: { includeBasemap: true, showCoordTable: true } },
+  s32: { label: 'Verifikasi Peta & Luas HGU', tabPreset: { includeBasemap: true, showCoordTable: true } },
+  s33: { label: 'Verifikasi Batas & Luas Hak Pakai', tabPreset: { includeBasemap: true, showSideLengths: true } },
+  s34: { label: 'Verifikasi Batas & Luas Hak Pakai', tabPreset: { includeBasemap: true, showSideLengths: true } },
+  s35: { label: 'Cek Luas HGB→HM (≤ 600 m²)', tabPreset: { showSideLengths: true } },
+  s36: { label: 'Cek Luas HP→HM (≤ 600 m²)', tabPreset: { showSideLengths: true } },
+  s37: { label: 'Verifikasi Lokasi & Luas Perubahan Hak', tabPreset: { includeBasemap: true, showSideLengths: true } },
+  s37b: { label: 'Verifikasi Peta & Luas HGU→HGB/HP', tabPreset: { includeBasemap: true, showCoordTable: true } },
+  s49: { label: 'Cek Lokasi di Peta / Bhumi', tabPreset: { includeBasemap: true } },
+  s50: { label: 'Cek Lokasi SKPT di Peta', tabPreset: { includeBasemap: true } },
+  s53: { label: 'Plotting Lokasi Alih Media Sertipikat-el', tabPreset: { includeBasemap: true } },
+  s65b: { label: 'Plot Lokasi Izin / Pelepasan Hak', tabPreset: { includeBasemap: true, showSideLengths: true } },
+  s12: { label: 'Plot Bidang Adat & Cek Luas', tabPreset: { showEdgeBoundaries: true, showSideLengths: true } },
+  s13: { label: 'Plot Bidang Wakaf & Batas', tabPreset: { showEdgeBoundaries: true, showSideLengths: true } },
+  s14: { label: 'Plot Bidang & Cek Kewenangan Luas', tabPreset: { showEdgeBoundaries: true, showSideLengths: true } },
+  s15: { label: 'Plot Bidang & Cek Luas', tabPreset: { showEdgeBoundaries: true, showSideLengths: true } },
+  s16: { label: 'Plot Bidang & Cek Kewenangan Luas', tabPreset: { showEdgeBoundaries: true, showSideLengths: true } },
+  s17: { label: 'Plot Bidang & Cek Kewenangan Luas', tabPreset: { showEdgeBoundaries: true, showSideLengths: true } },
+  s18: { label: 'Plot Bidang di atas HPL', tabPreset: { showEdgeBoundaries: true, showSideLengths: true } },
+  s19: { label: 'Plot HGU (Cek 5–25 Ha)', tabPreset: { showEdgeBoundaries: true, showSideLengths: true, showCoordTable: true } },
+  s20: { label: 'Plot HGU Badan Hukum', tabPreset: { showEdgeBoundaries: true, showSideLengths: true, showCoordTable: true } },
+  s21: { label: 'Plot Bidang & Cek Luas', tabPreset: { showEdgeBoundaries: true, showSideLengths: true } },
+  s22: { label: 'Plot & Cek Batas WNA ≤2.000 m²', tabPreset: { showEdgeBoundaries: true, showSideLengths: true } },
+  s23: { label: 'Plot Bidang Instansi', tabPreset: { showEdgeBoundaries: true, showSideLengths: true } },
+  s24: { label: 'Plot Bidang & Cek Luas', tabPreset: { showEdgeBoundaries: true, showSideLengths: true } },
+  s25: { label: 'Plot Bidang di atas HPL', tabPreset: { showEdgeBoundaries: true, showSideLengths: true } },
+  s26: { label: 'Plot Wilayah HPL', tabPreset: { showCoordTable: true } },
+  s27: { label: 'Plot Wilayah HPL', tabPreset: { showCoordTable: true } },
+  s28: { label: 'Plot Objek TORA / Redistribusi', tabPreset: { showEdgeBoundaries: true, showSideLengths: true } },
+  s44: { label: 'Plot Patok Pengembalian Batas', tabPreset: { includeBasemap: true, showEdgeBoundaries: true, showSideLengths: true } },
+  s45: { label: 'Plot Bidang & Hitung Luas', tabPreset: { includeBasemap: true, showEdgeBoundaries: true, showSideLengths: true } },
+  s46: { label: 'Plot Bidang untuk PBT', tabPreset: { includeBasemap: true, showEdgeBoundaries: true, showSideLengths: true, showCoordTable: true } },
+  s47: { label: 'Impor Koordinat / GeoJSON KJSB', tabPreset: { showCoordTable: true } },
+  s48: { label: 'Uji Pinpoint Radius ≤10 m', focusPin: true },
+  s51: { label: 'Tandai Lokasi ZNT / Pengaduan', tabPreset: { includeBasemap: true } },
+  s52: { label: 'Tandai AoI Peta / Tata Ruang', tabPreset: { includeBasemap: true, showCoordTable: true } },
+  s59: { label: 'Plot & Tabel Koordinat PTP', tabPreset: { includeBasemap: true, showCoordTable: true } },
+  s60: { label: 'Plot Tanah Timbul (Cek >100 m²)', tabPreset: { includeBasemap: true, showCoordTable: true } },
+  s61: { label: 'Plot Poligon Rencana LSD', tabPreset: { includeBasemap: true, showCoordTable: true } },
+  s64b: { label: 'Uji Pinpoint PERINTIS ≤10 m', focusPin: true },
+  s65: { label: 'Plot Lokasi Pengadaan Tanah', tabPreset: { includeBasemap: true, showCoordTable: true } },
+  s66: { label: 'Plot Wilayah Tanah Ulayat MHA', tabPreset: { showEdgeBoundaries: true, showCoordTable: true } },
+  s67: { label: 'Plot Lokasi Tanah Musnah', tabPreset: { includeBasemap: true, showCoordTable: true } },
+};
+
+export const TAK_FIELD_SERVICES = [
+  's12', 's13', 's14', 's15', 's16', 's17', 's18', 's19', 's20', 's21',
+  's22', 's23', 's24', 's25', 's26', 's27', 's28', 's44', 's45', 's46',
+  's59', 's60', 's68',
+];
+
+export const GLOSSARY: [string, string][] = [
+  ['NIB', 'Nomor Identifikasi Bidang Tanah: nomor unik setiap bidang tanah terdaftar di ATR/BPN.'],
+  ['PBT', 'Peta Bidang Tanah: peta hasil pengukuran kadastral yang memuat batas dan luas bidang.'],
+  ['SPPFBT', 'Surat Pernyataan Penguasaan Fisik Bidang Tanah (Sporadik) sesuai Lampiran III Permen 16/2021.'],
+  ['BPHTB', 'Bea Perolehan Hak atas Tanah dan Bangunan: pajak daerah atas perolehan hak (5%; billing 1–3 HK sesuai SEB 16/SE-HR.01/VIII/2026).'],
+  ['PNBP', 'Penerimaan Negara Bukan Pajak: tarif resmi layanan pertanahan sesuai PP 44/2025, PP 128/2015 & Permen 25/2016 (di luar TAK lapangan Pasal 21).'],
+  ['HT-el', 'Hak Tanggungan Elektronik: pembebanan hak jaminan atas tanah secara digital (Permen 5/2020).'],
+  ['Roya', 'Pencoretan/penghapusan catatan Hak Tanggungan setelah utang dilunasi.'],
+  ['KKPR', 'Kesesuaian Kegiatan Pemanfaatan Ruang: dasar perizinan tata ruang (PP 34/2026 mencabut PP 21/2021).'],
+  ['PTP', 'Pertimbangan Teknis Pertanahan: telaah teknis ketersediaan dan kesesuaian tanah (Juknis PTP 2025).'],
+  ['LSD', 'Lahan Sawah Dilindungi: lahan sawah yang dilindungi dari alih fungsi (Permen 2/2024 jo. Perpres 4/2026).'],
+  ['HPL', 'Hak Pengelolaan: hak menguasai dari Negara yang kewenangannya sebagian dilimpahkan.'],
+  ['Sertipikat-el', 'Sertipikat Tanah Elektronik yang diterbitkan melalui sistem elektronik ATR/BPN (Permen 3/2023).'],
+];
+
+export function isMapEnabledService(id: string): boolean {
+  return Boolean(MAP_SERVICE_PROFILES[id]);
+}
+
+export function getServiceById(id: string): ServiceDef {
+  return SERVICES.find((s) => s.id === id) || SERVICES[0];
+}
