@@ -106,9 +106,16 @@ export default function BhumiJiplakMap({
   const markerRef = useRef<L.Marker | null>(null);
   const overlayRef = useRef<L.ImageOverlay | null>(null);
   const miniTabRef = useRef<Window | null>(null);
+  const liveStreamRef = useRef<MediaStream | null>(null);
+  const liveVideoRef = useRef<HTMLVideoElement | null>(null);
+  const captureCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const autoSnapTimerRef = useRef<number | null>(null);
 
   const autoOpenRef = useRef(false);
   const deltaRef = useRef(0.00114);
+  const latRef = useRef(startLat);
+  const lngRef = useRef(startLng);
+  const isLiveRef = useRef(false);
 
   const [ready, setReady] = useState(false);
   const [basemap, setBasemap] = useState<BhumiBasemapKey>('google_hybrid');
@@ -120,6 +127,10 @@ export default function BhumiJiplakMap({
   const [deltaLat, setDeltaLat] = useState(0.00114);
   const [autoOpen, setAutoOpen] = useState(false);
   const [miniOpen, setMiniOpen] = useState(false);
+  const [isLive, setIsLive] = useState(false);
+  const [autoSyncCapture, setAutoSyncCapture] = useState(true);
+  const [lastCaptureAt, setLastCaptureAt] = useState('');
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
 
   // State Mode Jiplak (overlay)
   const [rawImage, setRawImage] = useState<string>('');
@@ -131,7 +142,7 @@ export default function BhumiJiplakMap({
   const [cropTopPx, setCropTopPx] = useState(0);
   const [showOverlay, setShowOverlay] = useState(true);
   const [status, setStatus] = useState(
-    'Klik titik di peta Google Maps -> Buka Bhumi ATR/BPN -> Tangkap ke Mode Jiplak.'
+    'Pilih titik di peta -> Buka Bhumi -> Mulai Live Tangkap (1x izin) atau tekan Ctrl+V.'
   );
 
   useEffect(() => {
@@ -141,6 +152,15 @@ export default function BhumiJiplakMap({
   useEffect(() => {
     deltaRef.current = deltaLat;
   }, [deltaLat]);
+
+  useEffect(() => {
+    latRef.current = lat;
+    lngRef.current = lng;
+  }, [lat, lng]);
+
+  useEffect(() => {
+    isLiveRef.current = isLive;
+  }, [isLive]);
 
   // Crop bagian atas (title bar / address bar browser) secara langsung
   useEffect(() => {
@@ -265,14 +285,124 @@ export default function BhumiJiplakMap({
     setStatus(ok ? 'Link Bhumi ATR/BPN berhasil disalin.' : 'Gagal menyalin link.');
   };
 
-  // Tangkap Mini-Window -> langsung muat ke Mode Jiplak
-  const captureMiniWindowToJiplak = async () => {
+  const loadDataUrlToOverlay = (
+    dataUrl: string,
+    options: { fit?: boolean; cropTop?: number; label?: string } = {}
+  ) => {
+    const nextBounds = computeBounds(
+      latRef.current,
+      lngRef.current,
+      deltaRef.current,
+      443,
+      809
+    );
+    setRawImage(dataUrl);
+    setOverlayBounds(nextBounds);
+    setShowOverlay(true);
+    if (typeof options.cropTop === 'number') {
+      setCropTopPx(options.cropTop);
+    }
+    if (options.fit && mapRef.current) {
+      mapRef.current.fitBounds(nextBounds);
+    }
+    setLastCaptureAt(
+      new Date().toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      })
+    );
+    if (options.label) {
+      setStatus(options.label);
+    }
+  };
+
+  const loadImageFileToOverlay = (file: File, sourceLabel: string) => {
+    if (!file.type.startsWith('image/')) {
+      setStatus('File bukan gambar (gunakan PNG, JPG, atau WebP).');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        loadDataUrlToOverlay(reader.result, {
+          fit: true,
+          cropTop: 0,
+          label: `${sourceLabel} ("${file.name || 'clipboard'}") dimuat ke mode jiplak.`,
+        });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const stopLiveCapture = (message = 'Live tangkap Bhumi dihentikan.') => {
+    if (autoSnapTimerRef.current) {
+      window.clearTimeout(autoSnapTimerRef.current);
+      autoSnapTimerRef.current = null;
+    }
+    if (liveStreamRef.current) {
+      liveStreamRef.current.getTracks().forEach((t) => {
+        t.onended = null;
+        t.stop();
+      });
+      liveStreamRef.current = null;
+    }
+    if (liveVideoRef.current) {
+      liveVideoRef.current.pause();
+      liveVideoRef.current.srcObject = null;
+      liveVideoRef.current = null;
+    }
+    setIsLive(false);
+    isLiveRef.current = false;
+    setStatus(message);
+  };
+
+  const grabLiveFrame = (fit = false): boolean => {
+    const video = liveVideoRef.current;
+    if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+      return false;
+    }
+    const canvas = captureCanvasRef.current || document.createElement('canvas');
+    captureCanvasRef.current = canvas;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return false;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL('image/png');
+    loadDataUrlToOverlay(dataUrl, {
+      fit,
+      label: fit
+        ? 'Live aktif: frame pertama dimuat. Setiap pindah titik/2.5 dtk akan diperbarui otomatis.'
+        : undefined,
+    });
+    return true;
+  };
+
+  const scheduleDelayedLiveGrab = (fit = false) => {
+    if (!isLiveRef.current) return;
+    if (autoSnapTimerRef.current) {
+      window.clearTimeout(autoSnapTimerRef.current);
+    }
+    // Beri jeda 1.5 detik agar peta Bhumi selesai memuat tile di koordinat baru
+    autoSnapTimerRef.current = window.setTimeout(() => {
+      autoSnapTimerRef.current = null;
+      if (isLiveRef.current && !document.hidden) {
+        grabLiveFrame(fit);
+      }
+    }, 1500);
+  };
+
+  // Tangkap Mini-Window secara persistent (1x pilih jendela -> auto-refresh tanpa dialog lagi)
+  const startLiveCaptureToJiplak = async () => {
     if (!navigator.mediaDevices?.getDisplayMedia) {
       setStatus(
-        'Fitur tangkap layar langsung hanya tersedia di desktop Chrome/Edge.'
+        'Live tangkap layar hanya tersedia di desktop Chrome/Edge. Gunakan Ctrl+V atau unggah gambar.'
       );
       return;
     }
+
+    stopLiveCapture('');
 
     try {
       const stream = await navigator.mediaDevices.getDisplayMedia({
@@ -283,34 +413,94 @@ export default function BhumiJiplakMap({
       const video = document.createElement('video');
       video.srcObject = stream;
       video.muted = true;
+      video.playsInline = true;
       await video.play();
       await new Promise((r) => window.setTimeout(r, 300));
 
-      const canvas = document.createElement('canvas');
-      canvas.width = video.videoWidth || 443;
-      canvas.height = video.videoHeight || 809;
-      const ctx = canvas.getContext('2d');
-      ctx?.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL('image/png');
-
-      stream.getTracks().forEach((t) => t.stop());
-
-      const nextBounds = computeBounds(lat, lng, deltaLat, 443, 809);
-      setRawImage(dataUrl);
-      setOverlayBounds(nextBounds);
-      setShowOverlay(true);
+      liveStreamRef.current = stream;
+      liveVideoRef.current = video;
+      setIsLive(true);
+      isLiveRef.current = true;
       setCropTopPx(80);
 
-      if (mapRef.current) {
-        mapRef.current.fitBounds(nextBounds);
+      const videoTrack = stream.getVideoTracks()[0];
+      if (videoTrack) {
+        videoTrack.addEventListener('ended', () => {
+          stopLiveCapture('Sesi berbagi jendela Bhumi dihentikan dari browser.');
+        });
       }
 
-      setStatus(
-        'Berhasil ditangkap & dimuat ke mode jiplak. Atur Opacity / Crop Atas jika perlu.'
-      );
+      grabLiveFrame(true);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       setStatus(`Tangkapan dibatalkan/gagal: ${msg}`);
+    }
+  };
+
+  // Auto-ambil frame di latar belakang saat Live aktif (dijeda otomatis jika tab tidak terlihat)
+  useEffect(() => {
+    if (!isLive || !autoSyncCapture) return;
+    const id = window.setInterval(() => {
+      if (!document.hidden && isLiveRef.current) {
+        grabLiveFrame(false);
+      }
+    }, 2500);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLive, autoSyncCapture]);
+
+  // Paste screenshot langsung dengan Ctrl+V di mana saja pada tab Bhumi
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            e.preventDefault();
+            loadImageFileToOverlay(file, 'Screenshot dari clipboard');
+            return;
+          }
+        }
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Bersihkan stream layar saat keluar dari tab Bhumi
+  useEffect(() => {
+    return () => {
+      if (autoSnapTimerRef.current) {
+        window.clearTimeout(autoSnapTimerRef.current);
+      }
+      if (liveStreamRef.current) {
+        liveStreamRef.current.getTracks().forEach((t) => t.stop());
+      }
+    };
+  }, []);
+
+  const handlePasteFromClipboardButton = async () => {
+    if (!navigator.clipboard?.read) {
+      setStatus('Tekan Ctrl+V setelah screenshot (browser tidak mendukung baca clipboard otomatis).');
+      return;
+    }
+    try {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        const imgType = item.types.find((t) => t.startsWith('image/'));
+        if (imgType) {
+          const blob = await item.getType(imgType);
+          const file = new File([blob], 'clipboard.png', { type: imgType });
+          loadImageFileToOverlay(file, 'Screenshot dari clipboard');
+          return;
+        }
+      }
+      setStatus('Tidak ada gambar di clipboard. Ambil screenshot dulu (Win+Shift+S / PrtSc).');
+    } catch {
+      setStatus('Izin clipboard ditolak atau kosong. Coba tekan Ctrl+V langsung.');
     }
   };
 
@@ -318,20 +508,17 @@ export default function BhumiJiplakMap({
   const handleUploadManual = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        const nextBounds = computeBounds(lat, lng, deltaLat, 443, 809);
-        setRawImage(reader.result);
-        setOverlayBounds(nextBounds);
-        setShowOverlay(true);
-        setCropTopPx(0);
-        if (mapRef.current) mapRef.current.fitBounds(nextBounds);
-        setStatus(`Gambar "${file.name}" dimuat ke mode jiplak.`);
-      }
-    };
-    reader.readAsDataURL(file);
+    loadImageFileToOverlay(file, 'Gambar');
     e.target.value = '';
+  };
+
+  const handleDropFile = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDraggingFile(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      loadImageFileToOverlay(file, 'Gambar drop');
+    }
   };
 
   const handleGoToInput = () => {
@@ -352,7 +539,10 @@ export default function BhumiJiplakMap({
     }
     setStatus(`Titik dipindahkan ke ${newLat.toFixed(6)}, ${newLng.toFixed(6)}.`);
     if (autoOpenRef.current) {
-      openBhumiMiniWindow(newLat, newLng, deltaRef.current);
+      const opened = openBhumiMiniWindow(newLat, newLng, deltaRef.current);
+      if (opened && isLiveRef.current) {
+        scheduleDelayedLiveGrab(false);
+      }
     }
   };
 
@@ -408,7 +598,10 @@ export default function BhumiJiplakMap({
       markerRef.current?.setLatLng([nextLat, nextLng]);
 
       if (autoOpenRef.current) {
-        openBhumiMiniWindow(nextLat, nextLng, deltaRef.current);
+        const opened = openBhumiMiniWindow(nextLat, nextLng, deltaRef.current);
+        if (opened && isLiveRef.current) {
+          scheduleDelayedLiveGrab(false);
+        }
       } else {
         silentCopyClipboard(coordStr);
         setStatus(`Titik dipilih: ${coordStr}`);
@@ -466,11 +659,24 @@ export default function BhumiJiplakMap({
   return (
     <div className="relative z-0 flex min-h-[calc(100vh-112px)] w-full flex-col overflow-x-hidden bg-slate-950 pb-20 text-slate-100 lg:h-[calc(100vh-112px)] lg:flex-row lg:overflow-hidden lg:pb-0">
       {/* Peta (di atas pada HP agar langsung terlihat, di kanan pada desktop) */}
-      <div className="relative z-0 isolate order-1 h-[46vh] min-h-[320px] max-h-[460px] w-full shrink-0 overflow-hidden bg-slate-900 lg:order-2 lg:h-full lg:max-h-none lg:min-w-0 lg:flex-1">
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          if (!isDraggingFile) setIsDraggingFile(true);
+        }}
+        onDragLeave={() => setIsDraggingFile(false)}
+        onDrop={handleDropFile}
+        className="relative z-0 isolate order-1 h-[46vh] min-h-[320px] max-h-[460px] w-full shrink-0 overflow-hidden bg-slate-900 lg:order-2 lg:h-full lg:max-h-none lg:min-w-0 lg:flex-1"
+      >
         <div
           ref={containerRef}
           className="h-[46vh] min-h-[320px] max-h-[460px] w-full lg:h-full lg:max-h-none"
         />
+        {isDraggingFile && (
+          <div className="pointer-events-none absolute inset-3 z-[500] flex items-center justify-center rounded-lg border-2 border-dashed border-emerald-400 bg-slate-950/75 text-center text-sm font-semibold text-emerald-200">
+            Lepas gambar screenshot di sini untuk memuat ke Mode Jiplak
+          </div>
+        )}
       </div>
 
       {/* Panel Kontrol */}
@@ -630,25 +836,88 @@ export default function BhumiJiplakMap({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => {
-              void captureMiniWindowToJiplak();
-            }}
-            className="w-full rounded-lg bg-emerald-600 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-500"
-          >
-            2. Tangkap ke Mode Jiplak (Desktop)
-          </button>
+          {!isLive ? (
+            <button
+              type="button"
+              onClick={() => {
+                void startLiveCaptureToJiplak();
+              }}
+              className="min-h-[44px] w-full rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500"
+            >
+              2. Mulai Live Tangkap (1x Pilih Jendela)
+            </button>
+          ) : (
+            <div className="space-y-2 rounded-lg border border-emerald-500/60 bg-emerald-950/40 p-2.5">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-300">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
+                  Live Jiplak Aktif
+                </span>
+                {lastCaptureAt && (
+                  <span className="font-mono text-[11px] text-emerald-200/80">
+                    {lastCaptureAt}
+                  </span>
+                )}
+              </div>
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={autoSyncCapture}
+                  onChange={(e) => setAutoSyncCapture(e.target.checked)}
+                  className="accent-emerald-500"
+                />
+                Auto-muat frame di latar belakang (tiap 2.5 dtk)
+              </label>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ok = grabLiveFrame(false);
+                    setStatus(
+                      ok
+                        ? 'Frame terbaru dimuat dari jendela Bhumi.'
+                        : 'Frame belum siap, coba lagi sebentar.'
+                    );
+                  }}
+                  className="min-h-[38px] rounded bg-emerald-600 px-2 text-xs font-semibold text-white hover:bg-emerald-500"
+                >
+                  Ambil Frame
+                </button>
+                <button
+                  type="button"
+                  onClick={() => stopLiveCapture()}
+                  className="min-h-[38px] rounded bg-slate-800 px-2 text-xs font-semibold text-red-300 hover:bg-red-900/60"
+                >
+                  Putus Live
+                </button>
+              </div>
+            </div>
+          )}
 
-          <label className="block w-full cursor-pointer rounded-lg bg-slate-800 py-2 text-center text-xs font-medium text-slate-100 transition hover:bg-slate-700">
-            Atau Unggah Screenshot Manual
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={handleUploadManual}
-              className="hidden"
-            />
-          </label>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                void handlePasteFromClipboardButton();
+              }}
+              className="min-h-[40px] rounded-lg bg-slate-800 px-2 text-xs font-medium text-slate-100 transition hover:bg-slate-700"
+              title="Tempel hasil screenshot dari clipboard (atau tekan Ctrl+V)"
+            >
+              Tempel (Ctrl+V)
+            </button>
+            <label className="flex min-h-[40px] cursor-pointer items-center justify-center rounded-lg bg-slate-800 px-2 text-center text-xs font-medium text-slate-100 transition hover:bg-slate-700">
+              Unggah File
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleUploadManual}
+                className="hidden"
+              />
+            </label>
+          </div>
+          <p className="text-[11px] leading-snug text-slate-400">
+            Tip: Anda juga bisa langsung tekan <kbd className="rounded bg-slate-800 px-1 font-mono text-slate-200">Ctrl+V</kbd> atau tarik file screenshot ke peta.
+          </p>
         </div>
 
         {/* Kontrol Mode Jiplak (tampil saat gambar sudah dimuat) */}
