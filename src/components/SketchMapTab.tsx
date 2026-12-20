@@ -39,6 +39,7 @@ import type {
 import { GeorefTracePanel, type GeorefLiveOverlay } from './GeorefTracePanel';
 import { BhumiOverlayPanel, type BhumiOverlayHandle } from './BhumiOverlayPanel';
 import type { BhumiRenderState } from '../logic/bhumiOverlayCache';
+import { latToMercY, lngToMercX } from '../logic/bhumiOverlayCache';
 import type { ProjectedGeorefPoint } from '../logic/georefTrace';
 import {
   BITUNG_KEC_CENTERS,
@@ -361,7 +362,43 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
       fill: false,
       interactive: false,
     }).addTo(bg);
-  }, [bhumiRender, sketch.mode]);
+
+    // Draggable SE corner resize handle: scales radially around the locked Pinpoint & saves scaleLock!
+    const [[south, west], [north, east]] = bhumiRender.bounds;
+    const anchorX = lngToMercX(bhumiRender.centerLng);
+    const anchorY = latToMercY(bhumiRender.centerLat);
+    const initDist = Math.hypot(lngToMercX(east) - anchorX, latToMercY(south) - anchorY);
+    if (initDist > 1) {
+      const handle = L.marker([south, east], {
+        draggable: true,
+        zIndexOffset: 600,
+        icon: L.divIcon({
+          className: '',
+          html: `<div title="Seret untuk ubah skala Bhumi (pin tetap terkunci)" style="width:20px;height:20px;border-radius:4px;background:#6d28d9;border:2.5px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;cursor:nwse-resize;"><span style="color:#fff;font-size:11px;font-weight:700;line-height:1;">⤢</span></div>`,
+          iconSize: [20, 20],
+          iconAnchor: [10, 10],
+        }),
+      })
+        .bindTooltip('Seret: Skala Bhumi (Pin terkunci)', { direction: 'left', offset: [-8, 0] })
+        .addTo(bg);
+
+      handle.on('dragend', () => {
+        const pos = handle.getLatLng();
+        const nextDist = Math.hypot(lngToMercX(pos.lng) - anchorX, latToMercY(pos.lat) - anchorY);
+        if (nextDist > 5) {
+          const nextMpp = bhumiRender.effectiveGroundMpp * (nextDist / initDist);
+          bhumiRef.current?.applyCornerResizeMpp(nextMpp);
+          onNotify(
+            `Skala Bhumi dikunci: ${nextMpp.toFixed(3)} m/px (otomatis dipakai saat paste berikutnya).`,
+            'success'
+          );
+        }
+      });
+      // Keep north/west referenced cleanly for clarity
+      void north;
+      void west;
+    }
+  }, [bhumiRender, onNotify, sketch.mode]);
 
   const handleSetPinpointFromBhumi = useCallback(
     (lat: number, lng: number) => {
@@ -1961,6 +1998,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                 hasPinpoint={Boolean(sketch.pinpoint)}
                 pinpointLat={sketch.pinpoint?.lat}
                 pinpointLng={sketch.pinpoint?.lon}
+                getMapZoom={() => mapRef.current?.getZoom() ?? 17}
                 onSetPinpointCoord={handleSetPinpointFromBhumi}
                 onRequestScaleMapClick={handleRequestScaleMapClick}
                 onRequestSetPinpoint={() => {

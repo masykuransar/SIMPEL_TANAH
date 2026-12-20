@@ -12,8 +12,14 @@ export interface BhumiOverlayCache {
   anchorPixelX?: number;
   anchorPixelY?: number;
   anchorKind?: 'auto_blue_pin' | 'manual_pin' | 'center';
-  /** Optional ground meters-per-pixel from 2-point calibration (in real ground meters, NOT Mercator units) */
+  /** Optional ground meters-per-pixel from 2-point / scale-bar / corner-drag calibration */
   customMpp?: number;
+  /** Optional slippy-map zoom level Z used to derive crop-invariant Web Mercator m/px */
+  bhumiZoom?: number;
+  /** Device pixel ratio divider when computing m/px from Zoom Z (default: 1) */
+  zoomDpr?: number;
+  /** Keep calibrated scale (customMpp / bhumiZoom / zoomDpr) automatically on every new paste */
+  scaleLocked?: boolean;
   deltaLat: number;
   refWidth: number;
   refHeight: number;
@@ -38,12 +44,66 @@ export interface BhumiRenderState {
   centerLng: number;
   anchorSource: 'pinpoint' | 'fallback';
   anchorKind: 'auto_blue_pin' | 'manual_pin' | 'center';
+  effectiveGroundMpp: number;
+  scaleLocked: boolean;
   opacity: number;
   visible: boolean;
   isLive: boolean;
   capturedAt: string;
   croppedWidth: number;
   croppedHeight: number;
+}
+
+/**
+ * Exact Web Mercator ground resolution (meters per pixel) at latitude and slippy-map zoom Z.
+ * Divided by display DPR so cropped screenshots (e.g. Win+Shift+S on 125%/150% Windows scaling)
+ * keep exact 1:1 ground scale regardless of how large or small the snippet is.
+ */
+export function mppFromZoom(zoom: number, latDeg: number, dpr = 1): number {
+  const cosLat = Math.cos((latDeg * Math.PI) / 180) || 1;
+  const safeDpr = Math.max(0.5, Math.min(4, dpr || 1));
+  return (156543.03392 * cosLat) / (Math.pow(2, zoom) * safeDpr);
+}
+
+/**
+ * Inverse of mppFromZoom: returns the equivalent Web Mercator zoom Z for a ground m/px value.
+ */
+export function zoomFromMpp(groundMpp: number, latDeg: number, dpr = 1): number {
+  const cosLat = Math.cos((latDeg * Math.PI) / 180) || 1;
+  const safeDpr = Math.max(0.5, Math.min(4, dpr || 1));
+  const safeMpp = Math.max(0.001, groundMpp);
+  return Math.log2((156543.03392 * cosLat) / (safeMpp * safeDpr));
+}
+
+export function computeEffectiveGroundMpp(cache: BhumiOverlayCache): number {
+  const { sw, sh } = getCroppedDimensions(cache);
+  const imgAspect = sw / Math.max(1, sh);
+  const refW = Math.max(1, cache.refWidth || 443);
+  const refH = Math.max(1, cache.refHeight || 809);
+  const reqAspect = refW / refH;
+  const cosLat = Math.cos((cache.centerLat * Math.PI) / 180) || 1;
+
+  let baseGroundMpp: number;
+  if (cache.customMpp && cache.customMpp > 0) {
+    baseGroundMpp = cache.customMpp;
+  } else if (Number.isFinite(cache.bhumiZoom) && (cache.bhumiZoom as number) > 0) {
+    baseGroundMpp = mppFromZoom(cache.bhumiZoom as number, cache.centerLat, cache.zoomDpr || 1);
+  } else {
+    const baseNorthY = latToMercY(cache.centerLat + cache.deltaLat);
+    const baseSouthY = latToMercY(cache.centerLat - cache.deltaLat);
+    const reqHalfMercY = Math.abs(baseNorthY - baseSouthY) / 2;
+    const reqHalfMercX = reqHalfMercY * reqAspect;
+    let halfMercX = reqHalfMercX;
+    if (cache.aspectMode === 'mini') {
+      halfMercX = reqHalfMercY * (443 / 809);
+    } else if (imgAspect >= reqAspect) {
+      halfMercX = reqHalfMercY * imgAspect;
+    }
+    baseGroundMpp = ((halfMercX * 2) / Math.max(1, sw)) * cosLat;
+  }
+
+  const scale = Math.max(0.2, Math.min(5, (cache.scalePct || 100) / 100));
+  return baseGroundMpp * scale;
 }
 
 const DB_NAME = 'simpel_tanah_cache';
@@ -154,40 +214,12 @@ export function computeBhumiOverlayBounds(
   cache: BhumiOverlayCache
 ): [[number, number], [number, number]] {
   const { sx, sy, sw, sh } = getCroppedDimensions(cache);
-  const imgAspect = sw / Math.max(1, sh);
-  const refW = Math.max(1, cache.refWidth || 443);
-  const refH = Math.max(1, cache.refHeight || 809);
-  const reqAspect = refW / refH;
-
-  const baseNorthY = latToMercY(cache.centerLat + cache.deltaLat);
-  const baseSouthY = latToMercY(cache.centerLat - cache.deltaLat);
   const cosLat = Math.cos((cache.centerLat * Math.PI) / 180) || 1;
   const centerMercY = latToMercY(cache.centerLat);
   const centerMercX = lngToMercX(cache.centerLng);
 
-  const reqHalfMercY = Math.abs(baseNorthY - baseSouthY) / 2;
-  const reqHalfMercX = reqHalfMercY * reqAspect;
-
-  let mppMerc: number;
-  if (cache.customMpp && cache.customMpp > 0) {
-    mppMerc = cache.customMpp / Math.max(0.1, cosLat);
-  } else {
-    let halfMercY = reqHalfMercY;
-    let halfMercX = reqHalfMercX;
-    if (cache.aspectMode === 'mini') {
-      halfMercX = reqHalfMercY * (443 / 809);
-    } else if (imgAspect >= reqAspect) {
-      halfMercY = reqHalfMercY;
-      halfMercX = halfMercY * imgAspect;
-    } else {
-      halfMercX = reqHalfMercX;
-      halfMercY = halfMercX / Math.max(0.1, imgAspect);
-    }
-    mppMerc = (halfMercX * 2) / Math.max(1, sw);
-  }
-
-  const scale = Math.max(0.5, Math.min(2, (cache.scalePct || 100) / 100));
-  mppMerc *= scale;
+  const groundMpp = computeEffectiveGroundMpp(cache);
+  const mppMerc = groundMpp / Math.max(0.1, cosLat);
 
   const hasAnchorPx =
     Number.isFinite(cache.anchorPixelX) && Number.isFinite(cache.anchorPixelY);

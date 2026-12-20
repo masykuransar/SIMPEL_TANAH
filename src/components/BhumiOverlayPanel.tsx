@@ -18,6 +18,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Lock,
   Monitor,
   Ruler,
   ScanSearch,
@@ -25,6 +26,7 @@ import {
   Smartphone,
   Target,
   Trash2,
+  Unlock,
   Upload,
   X,
 } from 'lucide-react';
@@ -33,14 +35,17 @@ import {
   buildBhumiUrl,
   clearBhumiCache,
   computeBhumiOverlayBounds,
+  computeEffectiveGroundMpp,
   detectBhumiBluePinTip,
   getCroppedDimensions,
   getSuggestedWindowSize,
   latToMercY,
   lngToMercX,
   loadBhumiCache,
+  mppFromZoom,
   parseBhumiCoordText,
   saveBhumiCache,
+  zoomFromMpp,
   type BhumiAspectMode,
   type BhumiCaptureSource,
   type BhumiOverlayCache,
@@ -55,6 +60,7 @@ export interface BhumiOverlayHandle {
   focusOverlay: () => void;
   openPinPicker: () => void;
   applyScaleMapPoint: (lat: number, lng: number) => void;
+  applyCornerResizeMpp: (groundMpp: number) => void;
   notifyCenterChanged: (lat: number, lng: number) => void;
 }
 
@@ -64,6 +70,7 @@ interface BhumiOverlayPanelProps {
   hasPinpoint: boolean;
   pinpointLat?: number;
   pinpointLng?: number;
+  getMapZoom?: () => number;
   onRequestSetPinpoint?: () => void;
   onSetPinpointCoord?: (lat: number, lng: number) => void;
   onRequestScaleMapClick?: (active: boolean) => void;
@@ -72,7 +79,7 @@ interface BhumiOverlayPanelProps {
   onNotify: (msg: string, type?: 'info' | 'success' | 'warning' | 'danger') => void;
 }
 
-type PickerMode = 'anchor_pin' | 'scale_landmark' | null;
+type PickerMode = 'anchor_pin' | 'scale_landmark' | 'scale_bar' | null;
 
 function nowTimeStr(): string {
   return new Date().toLocaleTimeString('id-ID', {
@@ -134,6 +141,7 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
       hasPinpoint,
       pinpointLat,
       pinpointLng,
+      getMapZoom,
       onRequestSetPinpoint,
       onSetPinpointCoord,
       onRequestScaleMapClick,
@@ -151,9 +159,11 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
     const [nudgeStepM, setNudgeStepM] = useState<1 | 5 | 20>(5);
     const [bhumiCoordInput, setBhumiCoordInput] = useState('');
 
-    // Pin-picker & 2-point scale state
+    // Pin-picker, scale-bar ruler & 2-point scale state
     const [pickerMode, setPickerMode] = useState<PickerMode>(null);
     const [scaleImagePt, setScaleImagePt] = useState<{ x: number; y: number } | null>(null);
+    const [scaleBarPts, setScaleBarPts] = useState<Array<{ x: number; y: number }>>([]);
+    const [scaleBarMeters, setScaleBarMeters] = useState<number>(100);
     const [awaitingMapScalePt, setAwaitingMapScalePt] = useState(false);
 
     const [cache, setCache] = useState<BhumiOverlayCache | null>(null);
@@ -305,6 +315,8 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
         centerLng: cache.centerLng,
         anchorSource: cache.anchorSource || 'fallback',
         anchorKind: cache.anchorKind || 'center',
+        effectiveGroundMpp: computeEffectiveGroundMpp(cache),
+        scaleLocked: Boolean(cache.scaleLocked),
         opacity: cache.opacity,
         visible: cache.showOverlay,
         isLive,
@@ -337,6 +349,7 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
             : 0;
 
         setCache((prev) => {
+          const keepScale = Boolean(prev?.scaleLocked) || (Boolean(prev) && !opts.resetCrop && source === 'live');
           const keepPrevTuning = Boolean(prev) && !opts.resetCrop && source === 'live';
           const next: BhumiOverlayCache = {
             rawImage,
@@ -348,7 +361,10 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
             anchorPixelX: keepPrevTuning && prev?.anchorKind === 'manual_pin' ? prev.anchorPixelX : undefined,
             anchorPixelY: keepPrevTuning && prev?.anchorKind === 'manual_pin' ? prev.anchorPixelY : undefined,
             anchorKind: keepPrevTuning && prev?.anchorKind === 'manual_pin' ? 'manual_pin' : 'center',
-            customMpp: keepPrevTuning ? prev?.customMpp : undefined,
+            customMpp: keepScale ? prev?.customMpp : undefined,
+            bhumiZoom: keepScale ? prev?.bhumiZoom : undefined,
+            zoomDpr: keepScale ? prev?.zoomDpr : (typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1),
+            scaleLocked: keepScale ? Boolean(prev?.scaleLocked) : false,
             deltaLat: deltaRef.current,
             refWidth: refSize.width,
             refHeight: refSize.height,
@@ -361,7 +377,7 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
             cropBottomPx: keepPrevTuning && prev ? prev.cropBottomPx : 0,
             cropLeftPx: keepPrevTuning && prev ? prev.cropLeftPx : 0,
             cropRightPx: keepPrevTuning && prev ? prev.cropRightPx : 0,
-            scalePct: keepPrevTuning && prev ? prev.scalePct : 100,
+            scalePct: keepScale && prev ? prev.scalePct : 100,
             offsetLatM: keepPrevTuning && prev ? prev.offsetLatM : 0,
             offsetLngM: keepPrevTuning && prev ? prev.offsetLngM : 0,
           };
@@ -838,7 +854,75 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
           'Sekarang klik titik sudut/bangunan yang SAMA pada peta satelit untuk mengunci skala exact.'
         );
         onNotify('Klik titik patokan yang sama pada peta satelit.', 'info');
+      } else if (pickerMode === 'scale_bar') {
+        const next = [...scaleBarPts, { x: rawX, y: rawY }];
+        if (next.length >= 2) {
+          const pxDist = Math.hypot(next[1].x - next[0].x, next[1].y - next[0].y);
+          setScaleBarPts([]);
+          if (pxDist >= 8) {
+            const exactMpp = scaleBarMeters / pxDist;
+            setCache((curr) =>
+              curr
+                ? {
+                    ...curr,
+                    customMpp: exactMpp,
+                    bhumiZoom: undefined,
+                    scalePct: 100,
+                    scaleLocked: true,
+                  }
+                : curr
+            );
+            setStatus(
+              `Penggaris Bhumi (${scaleBarMeters} m = ${Math.round(pxDist)} px) dikunci: ${exactMpp.toFixed(4)} m/px. Paste berikutnya otomatis ikut skala ini.`
+            );
+            onNotify('Skala dikunci dari penggaris Bhumi!', 'success');
+            setPickerMode(null);
+          } else {
+            setStatus('Jarak kedua ujung terlalu dekat. Klik ujung kiri dan kanan penggaris.');
+          }
+        } else {
+          setScaleBarPts(next);
+          setStatus('Ujung kiri ditandai. Sekarang klik ujung kanan penggaris Bhumi.');
+        }
       }
+    };
+
+    const applyCornerResizeMpp = useCallback((groundMpp: number) => {
+      if (!Number.isFinite(groundMpp) || groundMpp <= 0.01) return;
+      setCache((prev) =>
+        prev
+          ? {
+              ...prev,
+              customMpp: groundMpp,
+              bhumiZoom: undefined,
+              scalePct: 100,
+              scaleLocked: true,
+            }
+          : prev
+      );
+    }, []);
+
+    const handleSyncZoomFromMap = () => {
+      const z = getMapZoom?.();
+      if (!Number.isFinite(z)) return;
+      const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+      const roundedZ = Math.round((z as number) * 10) / 10;
+      setCache((prev) =>
+        prev
+          ? {
+              ...prev,
+              customMpp: undefined,
+              bhumiZoom: roundedZ,
+              zoomDpr: dpr,
+              scalePct: 100,
+              scaleLocked: true,
+            }
+          : prev
+      );
+      setStatus(
+        `Skala disamakan ke Zoom Peta Z${roundedZ.toFixed(1)} (DPR ${dpr.toFixed(2)}x) dan dikunci untuk paste berikutnya.`
+      );
+      onNotify(`Skala disamakan ke Zoom Z${roundedZ.toFixed(1)}!`, 'success');
     };
 
     const applyScaleMapPoint = useCallback(
@@ -871,13 +955,15 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
             ? {
                 ...prev,
                 customMpp: exactMpp,
+                bhumiZoom: undefined,
                 scalePct: 100,
+                scaleLocked: true,
               }
             : prev
         );
         setScaleImagePt(null);
         setStatus(
-          `Skala 2 titik dikunci: ${exactMpp.toFixed(4)} m/px (seluruh bidang 1:1 dengan satelit).`
+          `Skala 2 titik dikunci: ${exactMpp.toFixed(4)} m/px (otomatis dipakai pada paste berikutnya).`
         );
         onNotify('Skala overlay Bhumi berhasil dikalibrasi 2 titik!', 'success');
       },
@@ -908,6 +994,7 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
           if (cache?.rawImage) setPickerMode('anchor_pin');
         },
         applyScaleMapPoint,
+        applyCornerResizeMpp,
         notifyCenterChanged: (lat: number, lng: number) => {
           if (autoOpenRef.current) {
             openBhumiWindow('mini', lat, lng);
@@ -917,6 +1004,7 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
         },
       }),
       [
+        applyCornerResizeMpp,
         applyScaleMapPoint,
         cache,
         grabLiveFrame,
@@ -1212,7 +1300,7 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
               </button>
             </div>
 
-            {/* Pin-to-Pin Precision Buttons */}
+            {/* Pin-to-Pin & Auto-Scale Precision Buttons */}
             <div className="grid grid-cols-3 gap-1.5">
               <button
                 type="button"
@@ -1235,18 +1323,42 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
               <button
                 type="button"
                 onClick={() => {
+                  setScaleBarPts([]);
+                  setPickerMode('scale_bar');
+                }}
+                className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded border border-emerald-600 bg-emerald-50 px-1.5 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100 hc-card"
+                title="Ukur penggaris putih (mis. 100 m / 200 m) di bawah screenshot Bhumi"
+              >
+                <Ruler className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Penggaris</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              {getMapZoom && (
+                <button
+                  type="button"
+                  onClick={handleSyncZoomFromMap}
+                  className="inline-flex min-h-[32px] items-center justify-center gap-1 rounded border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-800 hover:bg-slate-100 hc-card"
+                  title="Samakan skala m/px dengan level zoom peta satelit saat ini"
+                >
+                  <span>Samakan Zoom Peta</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
                   setAwaitingMapScalePt(false);
                   onRequestScaleMapClick?.(false);
                   setPickerMode('scale_landmark');
                 }}
-                className={`inline-flex min-h-[36px] items-center justify-center gap-1 rounded border px-1.5 text-[11px] font-semibold ${
+                className={`inline-flex min-h-[32px] items-center justify-center gap-1 rounded border px-2 text-[11px] font-semibold ${
                   awaitingMapScalePt
                     ? 'border-violet-600 bg-violet-700 text-white'
                     : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card'
                 }`}
                 title="Klik titik sudut kedua di gambar lalu di peta satelit untuk skala 1:1"
               >
-                <Ruler className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{awaitingMapScalePt ? 'Klik Peta...' : 'Skala 2 Titik'}</span>
               </button>
             </div>
@@ -1344,48 +1456,154 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
               </div>
             </div>
 
-            {/* Scale + Collapsible Crop */}
-            <div>
-              <div className="mb-0.5 flex items-center justify-between text-[11px] text-slate-700">
-                <span className="font-semibold">
-                  Skala ({cache.scalePct}%)
-                  {cache.customMpp ? ` · ${cache.customMpp.toFixed(3)} m/px` : ''}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowCalibration((v) => !v)}
-                  className="inline-flex items-center gap-1 font-semibold text-[#183a63] underline"
-                >
-                  <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
-                  <span>{showCalibration ? 'Tutup Potong' : 'Potong Bar'}</span>
-                </button>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="range"
-                  min={50}
-                  max={200}
-                  step={1}
-                  value={cache.scalePct}
-                  onChange={(e) => {
-                    const v = parseInt(e.target.value, 10) || 100;
-                    setCache((prev) => (prev ? { ...prev, scalePct: v } : prev));
-                  }}
-                  className="flex-1 accent-[#183a63]"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCache((prev) =>
-                      prev ? { ...prev, scalePct: 100, customMpp: undefined } : prev
-                    )
-                  }
-                  className="min-h-[28px] rounded border border-slate-300 bg-white px-2 text-[11px] font-semibold hc-card"
-                >
-                  Reset
-                </button>
-              </div>
-            </div>
+            {/* Scale Lock + Crop-Invariant Zoom Z + DPR */}
+            {(() => {
+              const effMpp = computeEffectiveGroundMpp(cache);
+              const dprVal = cache.zoomDpr || 1;
+              const effZoom = zoomFromMpp(effMpp, cache.centerLat, dprVal);
+              return (
+                <div className="space-y-2 border-t border-slate-200 pt-2">
+                  <div className="flex items-center justify-between gap-1 text-[11px]">
+                    <span className="font-semibold text-slate-800">
+                      Zoom Z{effZoom.toFixed(1)}{' '}
+                      <span className="font-mono-num font-normal text-slate-600">
+                        ({effMpp.toFixed(3)} m/px)
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCache((prev) =>
+                          prev ? { ...prev, scaleLocked: !prev.scaleLocked } : prev
+                        )
+                      }
+                      aria-pressed={Boolean(cache.scaleLocked)}
+                      className={`inline-flex min-h-[26px] items-center gap-1 rounded border px-2 text-[10px] font-bold ${
+                        cache.scaleLocked
+                          ? 'border-emerald-600 bg-emerald-50 text-emerald-900 hc-active'
+                          : 'border-slate-300 bg-white text-slate-700 hc-card'
+                      }`}
+                      title="Jika aktif, setiap paste screenshot baru otomatis memakai skala yang sama"
+                    >
+                      {cache.scaleLocked ? (
+                        <Lock className="h-3 w-3" aria-hidden="true" />
+                      ) : (
+                        <Unlock className="h-3 w-3" aria-hidden="true" />
+                      )}
+                      <span>{cache.scaleLocked ? 'Skala Terkunci' : 'Kunci Skala'}</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-4 text-[10px] font-bold text-slate-500">Z</span>
+                    <input
+                      type="range"
+                      min={14}
+                      max={20.5}
+                      step={0.1}
+                      aria-label="Level Zoom Bhumi"
+                      value={Math.max(14, Math.min(20.5, effZoom))}
+                      onChange={(e) => {
+                        const z = parseFloat(e.target.value);
+                        setCache((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                customMpp: undefined,
+                                bhumiZoom: z,
+                                zoomDpr: prev.zoomDpr || 1,
+                                scalePct: 100,
+                                scaleLocked: true,
+                              }
+                            : prev
+                        );
+                      }}
+                      className="flex-1 accent-[#183a63]"
+                    />
+                    <select
+                      aria-label="Skala layar DPI"
+                      value={String(dprVal)}
+                      onChange={(e) => {
+                        const nextDpr = parseFloat(e.target.value) || 1;
+                        setCache((prev) => {
+                          if (!prev) return prev;
+                          const curZ = Number.isFinite(prev.bhumiZoom)
+                            ? (prev.bhumiZoom as number)
+                            : zoomFromMpp(computeEffectiveGroundMpp(prev), prev.centerLat, prev.zoomDpr || 1);
+                          return {
+                            ...prev,
+                            customMpp: undefined,
+                            bhumiZoom: curZ,
+                            zoomDpr: nextDpr,
+                            scalePct: 100,
+                            scaleLocked: true,
+                          };
+                        });
+                      }}
+                      className="h-7 rounded border border-slate-300 bg-white px-1 font-mono text-[10px] text-slate-800"
+                      title="Skala tampilan Windows (DPI)"
+                    >
+                      <option value="1">1x</option>
+                      <option value="1.25">1.25x</option>
+                      <option value="1.5">1.5x</option>
+                      <option value="2">2x</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] text-slate-700">
+                    <span className="font-semibold">Halus ({cache.scalePct}%)</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCache((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  scalePct: 100,
+                                  customMpp: undefined,
+                                  bhumiZoom: undefined,
+                                  scaleLocked: false,
+                                }
+                              : prev
+                          )
+                        }
+                        className="text-[10px] font-semibold text-slate-600 underline"
+                      >
+                        Reset
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowCalibration((v) => !v)}
+                        className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#183a63] underline"
+                      >
+                        <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
+                        <span>{showCalibration ? 'Tutup Potong' : 'Potong Bar'}</span>
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    type="range"
+                    min={50}
+                    max={200}
+                    step={1}
+                    aria-label="Penyesuaian skala halus"
+                    value={cache.scalePct}
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value, 10) || 100;
+                      setCache((prev) =>
+                        prev ? { ...prev, scalePct: v, scaleLocked: true } : prev
+                      );
+                    }}
+                    className="w-full accent-[#183a63]"
+                  />
+                  <p className="text-[10px] leading-snug text-slate-500 hc-muted">
+                    Tip: seret gagang <strong>ungu SE</strong> langsung di sudut peta untuk ubah skala sambil pin tetap terkunci.
+                    {Number.isFinite(mppFromZoom(effZoom, cache.centerLat, dprVal)) ? '' : ''}
+                  </p>
+                </div>
+              );
+            })()}
 
             {showCalibration && (
               <div className="grid grid-cols-2 gap-2 border-t border-slate-200 pt-2">
@@ -1464,7 +1682,7 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
           </a>
         </div>
 
-        {/* Interactive Click-on-Image Modal (Pin Biru Tip OR 2nd Scale Landmark) */}
+        {/* Interactive Click-on-Image Modal (Pin Biru Tip / Scale Bar / 2nd Landmark) */}
         {pickerMode && cache?.rawImage && (
           <div
             role="dialog"
@@ -1472,15 +1690,19 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
             aria-label={
               pickerMode === 'anchor_pin'
                 ? 'Klik Ujung Pin Biru Bhumi'
+                : pickerMode === 'scale_bar'
+                ? 'Ukur Penggaris Skala Bhumi'
                 : 'Klik Titik Sudut Kedua untuk Skala'
             }
             className="fixed inset-0 z-50 flex flex-col bg-slate-950/85 p-3 sm:p-6"
           >
-            <div className="mb-3 flex items-center justify-between gap-3 rounded-md bg-white px-4 py-2.5 text-slate-900">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-md bg-white px-4 py-2.5 text-slate-900">
               <div className="min-w-0">
                 <div className="text-sm font-bold">
                   {pickerMode === 'anchor_pin'
                     ? 'Klik Ujung Bawah Pin Biru Bhumi'
+                    : pickerMode === 'scale_bar'
+                    ? `Ukur Penggaris Bhumi (${scaleBarPts.length}/2 titik)`
                     : 'Skala 2 Titik: Klik Sudut Bangunan / Jalan di Gambar Bhumi'}
                 </div>
                 <p className="text-xs text-slate-600">
@@ -1488,17 +1710,42 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
                     ? `Titik yang Anda klik akan dikunci tepat ke Pinpoint (${effectiveLat.toFixed(
                         6
                       )}, ${effectiveLng.toFixed(6)}).`
+                    : pickerMode === 'scale_bar'
+                    ? 'Pilih angka penggaris putih di bawah gambar Bhumi, lalu klik ujung kiri dan ujung kanannya.'
                     : 'Pilih sudut yang jelas & agak jauh dari pin biru, lalu cocokkan dengan peta satelit.'}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setPickerMode(null)}
-                aria-label="Tutup"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
+              <div className="flex items-center gap-2">
+                {pickerMode === 'scale_bar' && (
+                  <div className="flex items-center gap-1 rounded border border-slate-300 bg-slate-50 p-1">
+                    {[20, 50, 100, 200, 250, 500, 1000].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setScaleBarMeters(m)}
+                        className={`rounded px-2 py-1 text-xs font-bold ${
+                          scaleBarMeters === m
+                            ? 'bg-[#183a63] text-white'
+                            : 'text-slate-700 hover:bg-slate-200'
+                        }`}
+                      >
+                        {m}m
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPickerMode(null);
+                    setScaleBarPts([]);
+                  }}
+                  aria-label="Tutup"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded border border-slate-300 bg-white text-slate-800 hover:bg-slate-100"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
             </div>
             <div className="workspace-scroll flex flex-1 items-center justify-center overflow-auto rounded-md border border-slate-700 bg-slate-900 p-2">
               <img
