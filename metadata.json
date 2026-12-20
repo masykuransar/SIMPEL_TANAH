@@ -3,8 +3,5 @@
   "description": "Aplikasi layanan mandiri pertanahan Kantor Pertanahan Kota Bitung dengan 73 layanan, 43 templat surat resmi, kalkulator PNBP/Pajak/TAK, dan pemetaan sketsa bidang interaktif.",
   "requestFramePermissions": [
     "geolocation"
-  ],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
   ]
 }
