@@ -199,7 +199,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
   }[takResult.statusLevel];
 
   return (
-    <div className="workspace-scroll h-[calc(100vh-96px)] overflow-y-auto bg-[#f4f5f7] p-4 pb-24 lg:p-6 lg:pb-8 hc-surface">
+    <div className="workspace-scroll h-[calc(100vh-112px)] overflow-y-auto bg-[#f4f5f7] p-4 pb-24 lg:p-6 lg:pb-8 hc-surface">
       <div className="mx-auto max-w-6xl space-y-6">
         {/* Page Heading */}
         <div className="flex flex-wrap items-end justify-between gap-3">

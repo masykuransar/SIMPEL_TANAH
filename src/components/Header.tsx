@@ -3,29 +3,31 @@ import {
   BookOpen,
   Building2,
   Calculator,
+  Check,
   ChevronDown,
-  Compass,
   Contrast,
   Eraser,
-  FileText,
   FolderSearch,
   Globe,
   MapPin,
-  PanelLeftClose,
-  PanelLeftOpen,
-  PanelRightClose,
-  PanelRightOpen,
+  Menu,
   RotateCcw,
+  SlidersHorizontal,
   Sparkles,
+  UserCog,
   Waves,
+  Wrench,
+  X,
 } from 'lucide-react';
-import type { FontScale, MainTabId } from '../types';
+import type { FlowStep, FontScale, MainTabId } from '../types';
 import type { DummyPresetVariant } from '../logic/dummyData';
 
 interface HeaderProps {
   activeTab: MainTabId;
-  onTabChange: (tab: MainTabId) => void;
-  onOpenWizard: () => void;
+  currentStep: FlowStep;
+  coreFilled: number;
+  onSelectStep: (step: FlowStep) => void;
+  onOpenTool: (tab: MainTabId) => void;
   onOpenGlossary: () => void;
   onFillDummy: (variant: DummyPresetVariant) => void;
   onClearFormOnly: () => void;
@@ -36,29 +38,55 @@ interface HeaderProps {
   resetArmed: boolean;
   onResetClick: () => void;
   sketchPointCount: number;
-  showServiceSidebar: boolean;
-  onToggleServiceSidebar: () => void;
-  showPreviewPane: boolean;
-  onTogglePreviewPane: () => void;
 }
 
-const NAV_ITEMS: Array<{
-  id: MainTabId;
+const STEPS: Array<{ step: FlowStep; label: string }> = [
+  { step: 1, label: 'Pilih Layanan' },
+  { step: 2, label: 'Isi Data' },
+  { step: 3, label: 'Cek Syarat' },
+  { step: 4, label: 'Cetak' },
+];
+
+const TOOL_ITEMS: Array<{
+  id: Exclude<MainTabId, 'tab-form'>;
   label: string;
-  shortLabel: string;
+  desc: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'tab-form', label: 'Formulir & Surat', shortLabel: 'Formulir', icon: FileText },
-  { id: 'tab-calc', label: 'Simulasi PNBP & TAK', shortLabel: 'Kalkulator', icon: Calculator },
-  { id: 'tab-catalog', label: 'Katalog 73 Layanan', shortLabel: 'Katalog', icon: FolderSearch },
-  { id: 'tab-sketch', label: 'Peta & Bagi Bidang', shortLabel: 'Peta', icon: MapPin },
-  { id: 'tab-bhumi', label: 'Bhumi ATR/BPN', shortLabel: 'Bhumi', icon: Globe },
+  {
+    id: 'tab-calc',
+    label: 'Simulasi PNBP & TAK',
+    desc: 'Hitung tarif PNBP, pajak, dan plafon TAK.',
+    icon: Calculator,
+  },
+  {
+    id: 'tab-catalog',
+    label: 'Katalog 73 Layanan',
+    desc: 'Tabel lengkap SLA, syarat, dan dasar hukum.',
+    icon: FolderSearch,
+  },
+  {
+    id: 'tab-sketch',
+    label: 'Peta & Bagi Bidang',
+    desc: 'Gambar sketsa bidang dan hitung luas.',
+    icon: MapPin,
+  },
+  {
+    id: 'tab-bhumi',
+    label: 'Bhumi ATR/BPN',
+    desc: 'Referensi peta dan mode jiplak bidang.',
+    icon: Globe,
+  },
 ];
+
+type OpenMenu = 'tools' | 'display' | 'staff' | null;
 
 export const Header: React.FC<HeaderProps> = ({
   activeTab,
-  onTabChange,
-  onOpenWizard,
+  currentStep,
+  coreFilled,
+  onSelectStep,
+  onOpenTool,
   onOpenGlossary,
   onFillDummy,
   onClearFormOnly,
@@ -69,366 +97,581 @@ export const Header: React.FC<HeaderProps> = ({
   resetArmed,
   onResetClick,
   sketchPointCount,
-  showServiceSidebar,
-  onToggleServiceSidebar,
-  showPreviewPane,
-  onTogglePreviewPane,
 }) => {
-  const [dummyMenuOpen, setDummyMenuOpen] = useState(false);
-  const [dummyMenuPos, setDummyMenuPos] = useState<{ top: number; left: number; width: number }>({
-    top: 100,
-    left: 12,
-    width: 280,
-  });
-  const dummyMenuRef = useRef<HTMLDivElement>(null);
-  const dummyBtnRef = useRef<HTMLButtonElement>(null);
-
-  const updateDummyMenuPos = () => {
-    const btn = dummyBtnRef.current;
-    if (!btn) return;
-    const rect = btn.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const menuW = Math.min(288, Math.max(220, vw - 24));
-    // Prefer aligning with button left, or right-aligned on wide desktop if needed, always clamped inside [12, vw - menuW - 12]
-    const preferredLeft = rect.left + menuW <= vw - 12 ? rect.left : rect.right - menuW;
-    const clampedLeft = Math.max(12, Math.min(preferredLeft, vw - menuW - 12));
-    const top = Math.min(rect.bottom + 6, Math.max(12, window.innerHeight - 160));
-    setDummyMenuPos({ top, left: clampedLeft, width: menuW });
-  };
+  const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (!dummyMenuOpen) return;
-    updateDummyMenuPos();
+    if (!openMenu && !mobileMenuOpen) return;
     const handleOutside = (e: MouseEvent) => {
-      if (dummyMenuRef.current && !dummyMenuRef.current.contains(e.target as Node)) {
-        setDummyMenuOpen(false);
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
+        setMobileMenuOpen(false);
       }
     };
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDummyMenuOpen(false);
+      if (e.key === 'Escape') {
+        setOpenMenu(null);
+        setMobileMenuOpen(false);
+      }
     };
-    const handleReposition = () => updateDummyMenuPos();
     document.addEventListener('mousedown', handleOutside);
     window.addEventListener('keydown', handleEsc);
-    window.addEventListener('resize', handleReposition);
-    window.addEventListener('scroll', handleReposition, true);
     return () => {
       document.removeEventListener('mousedown', handleOutside);
       window.removeEventListener('keydown', handleEsc);
-      window.removeEventListener('resize', handleReposition);
-      window.removeEventListener('scroll', handleReposition, true);
     };
-  }, [dummyMenuOpen]);
+  }, [openMenu, mobileMenuOpen]);
+
+  const toggleMenu = (menu: Exclude<OpenMenu, null>) => {
+    setOpenMenu((prev) => (prev === menu ? null : menu));
+  };
+
+  const handleSelectTool = (tab: MainTabId) => {
+    onOpenTool(tab);
+    setOpenMenu(null);
+    setMobileMenuOpen(false);
+  };
+
+  const isToolActive = activeTab !== 'tab-form';
 
   return (
-    <header className="no-print sticky top-0 z-40 border-b border-slate-200 bg-white">
-      {/* Primary 3-Zone Top Bar */}
-      <div className="mx-auto flex h-14 max-w-[1680px] items-center justify-between gap-3 px-4">
-        {/* Left: Wordmark */}
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#183a63] text-xs font-extrabold tracking-tight text-[#f3d17c]">
+    <header
+      ref={headerRef}
+      className="no-print sticky top-0 z-40 border-b border-slate-200 bg-white hc-surface"
+    >
+      <div className="mx-auto flex h-16 max-w-[1680px] items-center justify-between gap-3 px-4">
+        {/* Left: Brand */}
+        <button
+          type="button"
+          onClick={() => {
+            onSelectStep(1);
+            setMobileMenuOpen(false);
+          }}
+          className="flex min-h-[44px] min-w-0 items-center gap-2.5 rounded-md text-left"
+          title="Kembali ke Langkah 1: Pilih Layanan"
+        >
+          <span
+            aria-hidden="true"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-[#183a63] text-xs font-extrabold tracking-tight text-[#f3d17c]"
+          >
             BPN
-          </div>
-          <div className="min-w-0 leading-tight">
-            <div className="flex items-center gap-1.5">
-              <span className="truncate text-sm font-bold tracking-tight text-slate-900">
-                SIMPEL PERTANAHAN
-              </span>
-              <span className="hidden text-xs font-semibold text-[#9a6f14] sm:inline">
-                BERKASMU
-              </span>
-            </div>
-            <p className="truncate text-[11px] font-medium text-slate-600 hc-muted">
+          </span>
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate text-sm font-bold tracking-tight text-slate-900 sm:text-base">
+              SIMPEL PERTANAHAN
+            </span>
+            <span className="hidden truncate text-xs font-medium text-slate-600 sm:block hc-muted">
               Kantor Pertanahan Kota Bitung
-            </p>
-          </div>
-        </div>
+            </span>
+          </span>
+        </button>
 
-        {/* Center: 4 Single-Line Workspace Tabs */}
-        <nav aria-label="Navigasi Utama" className="hidden items-center gap-1 md:flex">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
+        {/* Center: 4-Step Numeric Stepper (Desktop) */}
+        <nav
+          aria-label="Langkah Pengajuan"
+          className="hidden items-center gap-1 lg:flex"
+        >
+          {STEPS.map((item, idx) => {
+            const isActive = activeTab === 'tab-form' && currentStep === item.step;
+            const isDone = item.step === 2 && coreFilled === 6;
             return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onTabChange(item.id)}
-                className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs font-semibold transition-colors ${
-                  active
-                    ? 'bg-[#183a63] text-white hc-active'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5 shrink-0" />
-                <span>{item.label}</span>
-                {item.id === 'tab-sketch' && sketchPointCount > 0 && (
+              <React.Fragment key={item.step}>
+                {idx > 0 && (
                   <span
-                    className={`font-mono-num ml-0.5 text-[11px] ${
-                      active ? 'text-[#f3d17c]' : 'text-slate-500'
+                    aria-hidden="true"
+                    className="h-px w-3 bg-slate-300"
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectStep(item.step);
+                    setOpenMenu(null);
+                  }}
+                  aria-current={isActive ? 'step' : undefined}
+                  className={`inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-md px-3 text-sm font-semibold transition-colors ${
+                    isActive
+                      ? 'bg-[#183a63] text-white hc-active'
+                      : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <span
+                    className={`font-mono-num flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs font-bold ${
+                      isActive
+                        ? 'bg-[#f3d17c] text-[#183a63]'
+                        : isDone
+                        ? 'bg-emerald-700 text-white'
+                        : 'border border-slate-300 bg-slate-100 text-slate-800'
                     }`}
                   >
-                    ({sketchPointCount})
+                    {isDone && !isActive ? (
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      item.step
+                    )}
                   </span>
-                )}
-              </button>
+                  <span>{item.label}</span>
+                  {isDone && (
+                    <span className="sr-only"> (data inti lengkap)</span>
+                  )}
+                </button>
+              </React.Fragment>
             );
           })}
         </nav>
 
-        {/* Right: Single Primary Action */}
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenWizard}
-            className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md bg-[#b5851d] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#9a6f14] hc-active"
-          >
-            <Compass className="h-3.5 w-3.5 shrink-0" />
-            <span className="hidden sm:inline">Asisten Pilih Layanan</span>
-            <span className="sm:hidden">Asisten</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Slim Workspace Utility Strip + Mobile Horizontal Tab Bar */}
-      <div className="border-t border-slate-100 bg-slate-50/90 hc-surface">
-        <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-2 px-4 py-1.5">
-          {/* Mobile Tab Strip (md:hidden) */}
-          <div className="flex w-full items-center gap-1 overflow-x-auto pb-0.5 md:hidden">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onTabChange(item.id)}
-                  className={`inline-flex h-8 shrink-0 items-center gap-1 rounded px-2.5 text-xs font-semibold ${
-                    active
-                      ? 'bg-[#183a63] text-white hc-active'
-                      : 'border border-slate-200 bg-white text-slate-700'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{item.shortLabel}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="hidden items-center gap-2 text-[11px] text-slate-600 md:flex hc-muted">
-            {activeTab === 'tab-form' && (
-              <div className="hidden items-center gap-1 lg:inline-flex">
-                <button
-                  type="button"
-                  onClick={onToggleServiceSidebar}
-                  aria-pressed={showServiceSidebar}
-                  className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-[11px] font-semibold transition-colors ${
-                    showServiceSidebar
-                      ? 'border-[#183a63]/40 bg-[#183a63]/10 text-[#183a63] hc-active'
-                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 hc-card'
-                  }`}
-                  title={
-                    showServiceSidebar
-                      ? 'Sembunyikan panel Menu Layanan di sebelah kiri'
-                      : 'Tampilkan kembali panel Menu Layanan di sebelah kiri'
-                  }
-                >
-                  {showServiceSidebar ? (
-                    <PanelLeftClose className="h-3.5 w-3.5" />
-                  ) : (
-                    <PanelLeftOpen className="h-3.5 w-3.5" />
-                  )}
-                  <span>Menu Layanan</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onTogglePreviewPane}
-                  aria-pressed={showPreviewPane}
-                  className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-[11px] font-semibold transition-colors ${
-                    showPreviewPane
-                      ? 'border-[#183a63]/40 bg-[#183a63]/10 text-[#183a63] hc-active'
-                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 hc-card'
-                  }`}
-                  title={
-                    showPreviewPane
-                      ? 'Sembunyikan panel Pratinjau Surat di sebelah kanan'
-                      : 'Tampilkan kembali panel Pratinjau Surat di sebelah kanan'
-                  }
-                >
-                  {showPreviewPane ? (
-                    <PanelRightClose className="h-3.5 w-3.5" />
-                  ) : (
-                    <PanelRightOpen className="h-3.5 w-3.5" />
-                  )}
-                  <span>Pratinjau</span>
-                </button>
-                <span className="mx-1 text-slate-300">|</span>
+        {/* Right: Desktop Menus */}
+        <div className="hidden shrink-0 items-center gap-1.5 lg:flex">
+          {/* Alat Dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => toggleMenu('tools')}
+              aria-expanded={openMenu === 'tools'}
+              aria-haspopup="menu"
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 text-sm font-semibold transition-colors ${
+                isToolActive || openMenu === 'tools'
+                  ? 'border-[#183a63] bg-[#183a63] text-white hc-active'
+                  : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card'
+              }`}
+            >
+              <Wrench className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Alat</span>
+              <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </button>
+            {openMenu === 'tools' && (
+              <div
+                role="menu"
+                className="absolute right-0 z-50 mt-2 w-72 rounded-md border border-slate-200 bg-white py-1.5 shadow-lg hc-card"
+              >
+                {TOOL_ITEMS.map((tool) => {
+                  const Icon = tool.icon;
+                  const active = activeTab === tool.id;
+                  return (
+                    <button
+                      key={tool.id}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => handleSelectTool(tool.id)}
+                      className={`flex min-h-[44px] w-full items-start gap-2.5 px-3.5 py-2.5 text-left text-sm transition-colors ${
+                        active
+                          ? 'bg-[#183a63] text-white hc-active'
+                          : 'text-slate-800 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Icon
+                        className={`mt-0.5 h-4 w-4 shrink-0 ${
+                          active ? 'text-[#f3d17c]' : 'text-[#183a63]'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-2 font-semibold">
+                          <span>{tool.label}</span>
+                          {tool.id === 'tab-sketch' && sketchPointCount > 0 && (
+                            <span
+                              className={`font-mono-num text-xs ${
+                                active ? 'text-[#f3d17c]' : 'text-slate-600'
+                              }`}
+                            >
+                              ({sketchPointCount})
+                            </span>
+                          )}
+                        </span>
+                        <span
+                          className={`block text-xs ${
+                            active ? 'text-slate-100' : 'text-slate-600 hc-muted'
+                          }`}
+                        >
+                          {tool.desc}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             )}
-            <span className="font-semibold text-slate-800">Anjungan Mandiri 73 Layanan</span>
-            <span>·</span>
-            <span>Sinkronisasi Regulasi ATR/BPN 2026 (v2.12)</span>
           </div>
 
-          {/* Kiosk Dummy, Accessibility & Reset Controls */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {/* Dummy Data Dropdown Menu (Works for all 73 services) */}
-            <div ref={dummyMenuRef} className="relative">
-              <button
-                ref={dummyBtnRef}
-                type="button"
-                onClick={() => {
-                  if (!dummyMenuOpen) updateDummyMenuPos();
-                  setDummyMenuOpen((v) => !v);
-                }}
-                aria-expanded={dummyMenuOpen}
-                className="inline-flex h-7 items-center gap-1 rounded border border-[#b5851d]/50 bg-amber-50/80 px-2.5 text-[11px] font-semibold text-[#855e0d] hover:bg-amber-100 hc-card"
-                title="Isi otomatis contoh data (dummy) untuk layanan yang sedang aktif"
-              >
-                <Sparkles className="h-3 w-3" />
-                <span>Isi Dummy</span>
-                <ChevronDown className="h-3 w-3" />
-              </button>
-
-              {dummyMenuOpen && (
-                <div
-                  style={{
-                    top: `${dummyMenuPos.top}px`,
-                    left: `${dummyMenuPos.left}px`,
-                    width: `${dummyMenuPos.width}px`,
-                  }}
-                  className="workspace-scroll fixed z-50 max-h-[75vh] overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-xl hc-card"
-                >
-                  <div className="border-b border-slate-100 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                    Isian Dummy (Semua 73 Layanan)
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onFillDummy('otomatis');
-                      setDummyMenuOpen(false);
-                    }}
-                    className="flex w-full items-start gap-2 px-3 py-2 text-left text-xs hover:bg-slate-50"
-                  >
-                    <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#b5851d]" />
-                    <span>
-                      <strong className="block text-slate-900">Sesuai Layanan Aktif</strong>
-                      <span className="text-[11px] text-slate-500 hc-muted">
-                        Formulir + poligon peta otomatis sesuai jenis hak &amp; syarat layanan.
-                      </span>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onFillDummy('badan_hukum');
-                      setDummyMenuOpen(false);
-                    }}
-                    className="flex w-full items-start gap-2 px-3 py-2 text-left text-xs hover:bg-slate-50"
-                  >
-                    <Building2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#183a63]" />
-                    <span>
-                      <strong className="block text-slate-900">Dummy Badan Hukum / PT</strong>
-                      <span className="text-[11px] text-slate-500 hc-muted">
-                        Isi lengkap PT, Direktur, NPWP, &amp; bidang komersial Bitung.
-                      </span>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onFillDummy('lembeh');
-                      setDummyMenuOpen(false);
-                    }}
-                    className="flex w-full items-start gap-2 px-3 py-2 text-left text-xs hover:bg-slate-50"
-                  >
-                    <Waves className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-600" />
-                    <span>
-                      <strong className="block text-slate-900">Dummy Wilayah Pulau Lembeh</strong>
-                      <span className="text-[11px] text-slate-500 hc-muted">
-                        Uji deteksi pulau kecil (Permen 17/2016) &amp; moda laut TAK.
-                      </span>
-                    </span>
-                  </button>
-                  <div className="my-1 border-t border-slate-100" />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClearFormOnly();
-                      setDummyMenuOpen(false);
-                    }}
-                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-medium text-red-700 hover:bg-red-50"
-                  >
-                    <Eraser className="h-3.5 w-3.5" />
-                    <span>Kosongkan Isian Formulir</span>
-                  </button>
-                </div>
-              )}
-            </div>
-
+          {/* Tampilan Dropdown */}
+          <div className="relative">
             <button
               type="button"
-              onClick={onOpenGlossary}
-              className="inline-flex h-7 items-center gap-1 rounded border border-slate-200 bg-white px-2 text-[11px] font-medium text-slate-700 hover:bg-slate-100 hc-card"
-            >
-              <BookOpen className="h-3 w-3" />
-              <span>Kamus (12)</span>
-            </button>
-
-            <div
-              className="inline-flex h-7 items-center overflow-hidden rounded border border-slate-200 bg-white hc-card"
-              role="group"
-              aria-label="Ukuran huruf"
-            >
-              {(['sm', 'md', 'lg'] as FontScale[]).map((sc) => (
-                <button
-                  key={sc}
-                  type="button"
-                  onClick={() => onFontScaleChange(sc)}
-                  className={`h-full px-2 text-[11px] font-semibold transition-colors ${
-                    fontScale === sc
-                      ? 'bg-slate-900 text-white hc-active'
-                      : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-                  title={sc === 'sm' ? 'Huruf Kecil' : sc === 'md' ? 'Huruf Standar' : 'Huruf Besar'}
-                >
-                  {sc === 'sm' ? 'A-' : sc === 'md' ? 'A' : 'A+'}
-                </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={onToggleHighContrast}
-              aria-pressed={highContrast}
-              className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-[11px] font-semibold transition-colors ${
-                highContrast
-                  ? 'border-[#ffd54f] bg-[#ffd54f] text-black hc-active'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+              onClick={() => toggleMenu('display')}
+              aria-expanded={openMenu === 'display'}
+              aria-haspopup="menu"
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 text-sm font-semibold transition-colors ${
+                openMenu === 'display'
+                  ? 'border-[#183a63] bg-slate-100 text-[#183a63] hc-active'
+                  : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card'
               }`}
-              title="Mode Kontras Tinggi WCAG AAA"
             >
-              <Contrast className="h-3 w-3" />
-              <span>AAA</span>
+              <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Tampilan</span>
+              <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
+            {openMenu === 'display' && (
+              <div
+                role="menu"
+                className="absolute right-0 z-50 mt-2 w-64 rounded-md border border-slate-200 bg-white p-3.5 shadow-lg hc-card"
+              >
+                <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600 hc-muted">
+                  Ukuran Huruf
+                </div>
+                <div
+                  className="grid grid-cols-3 gap-1.5"
+                  role="group"
+                  aria-label="Ukuran huruf"
+                >
+                  {(
+                    [
+                      { id: 'sm', label: 'A-', title: 'Huruf Kecil (14px)' },
+                      { id: 'md', label: 'A', title: 'Huruf Standar (16px)' },
+                      { id: 'lg', label: 'A+', title: 'Huruf Besar (18px)' },
+                    ] as Array<{ id: FontScale; label: string; title: string }>
+                  ).map((sc) => (
+                    <button
+                      key={sc.id}
+                      type="button"
+                      onClick={() => onFontScaleChange(sc.id)}
+                      aria-pressed={fontScale === sc.id}
+                      title={sc.title}
+                      className={`min-h-[44px] rounded-md border text-sm font-bold transition-colors ${
+                        fontScale === sc.id
+                          ? 'border-[#183a63] bg-[#183a63] text-white hc-active'
+                          : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card'
+                      }`}
+                    >
+                      {sc.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="my-3 border-t border-slate-200" />
+                <button
+                  type="button"
+                  onClick={onToggleHighContrast}
+                  aria-pressed={highContrast}
+                  className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-md border px-3 text-sm font-semibold transition-colors ${
+                    highContrast
+                      ? 'border-[#ffd54f] bg-[#ffd54f] text-black hc-active'
+                      : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Contrast className="h-4 w-4" aria-hidden="true" />
+                    <span>Kontras Tinggi</span>
+                  </span>
+                  <span className="font-mono-num text-xs font-bold">
+                    {highContrast ? 'AKTIF' : 'MATI'}
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
 
+          {/* Kamus */}
+          <button
+            type="button"
+            onClick={() => {
+              onOpenGlossary();
+              setOpenMenu(null);
+            }}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100 hc-card"
+          >
+            <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Kamus</span>
+          </button>
+
+          {/* Petugas Dropdown */}
+          <div className="relative">
             <button
               type="button"
-              onClick={onResetClick}
-              className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-[11px] font-semibold transition-colors ${
+              onClick={() => toggleMenu('staff')}
+              aria-expanded={openMenu === 'staff'}
+              aria-haspopup="menu"
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 text-sm font-semibold transition-colors ${
                 resetArmed
                   ? 'border-red-600 bg-red-600 text-white'
-                  : 'border-slate-200 bg-white text-slate-700 hover:border-red-300 hover:text-red-700 hc-card'
+                  : openMenu === 'staff'
+                  ? 'border-[#183a63] bg-slate-100 text-[#183a63] hc-active'
+                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 hc-card'
               }`}
-              title="Hapus seluruh isian pemohon di perangkat kios ini"
             >
-              <RotateCcw className="h-3 w-3" />
-              <span>{resetArmed ? 'Klik Lagi untuk Hapus' : 'Hapus Data Kios'}</span>
+              <UserCog className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Petugas</span>
+              <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
+            {openMenu === 'staff' && (
+              <div
+                role="menu"
+                className="absolute right-0 z-50 mt-2 w-72 rounded-md border border-slate-200 bg-white py-1.5 shadow-lg hc-card"
+              >
+                <div className="border-b border-slate-100 px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-slate-600 hc-muted">
+                  Contoh Data (Isi Dummy)
+                </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onFillDummy('otomatis');
+                    setOpenMenu(null);
+                  }}
+                  className="flex min-h-[44px] w-full items-start gap-2.5 px-3.5 py-2 text-left text-sm hover:bg-slate-50"
+                >
+                  <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#9a6f14]" aria-hidden="true" />
+                  <span>
+                    <strong className="block text-slate-900">Sesuai Layanan Aktif</strong>
+                    <span className="text-xs text-slate-600 hc-muted">
+                      Formulir dan sketsa peta contoh otomatis.
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onFillDummy('badan_hukum');
+                    setOpenMenu(null);
+                  }}
+                  className="flex min-h-[44px] w-full items-start gap-2.5 px-3.5 py-2 text-left text-sm hover:bg-slate-50"
+                >
+                  <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-[#183a63]" aria-hidden="true" />
+                  <span>
+                    <strong className="block text-slate-900">Dummy Badan Hukum / PT</strong>
+                    <span className="text-xs text-slate-600 hc-muted">
+                      Contoh PT, direktur, NPWP, dan bidang usaha.
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onFillDummy('lembeh');
+                    setOpenMenu(null);
+                  }}
+                  className="flex min-h-[44px] w-full items-start gap-2.5 px-3.5 py-2 text-left text-sm hover:bg-slate-50"
+                >
+                  <Waves className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+                  <span>
+                    <strong className="block text-slate-900">Dummy Pulau Lembeh</strong>
+                    <span className="text-xs text-slate-600 hc-muted">
+                      Uji deteksi pulau kecil dan moda laut TAK.
+                    </span>
+                  </span>
+                </button>
+
+                <div className="my-1.5 border-t border-slate-200" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onClearFormOnly();
+                    setOpenMenu(null);
+                  }}
+                  className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-slate-800 hover:bg-slate-50"
+                >
+                  <Eraser className="h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
+                  <span>Kosongkan Isian Formulir</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => onResetClick()}
+                  className={`flex min-h-[44px] w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm font-semibold transition-colors ${
+                    resetArmed
+                      ? 'bg-red-600 text-white'
+                      : 'text-red-700 hover:bg-red-50'
+                  }`}
+                >
+                  <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {resetArmed ? 'Klik Lagi untuk Hapus Semua' : 'Hapus Data Kios'}
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
+
+        {/* Mobile / Tablet Single Menu Button */}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((v) => !v)}
+          aria-expanded={mobileMenuOpen}
+          aria-label={mobileMenuOpen ? 'Tutup menu' : 'Buka menu'}
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 lg:hidden hc-card"
+        >
+          {mobileMenuOpen ? (
+            <X className="h-5 w-5" aria-hidden="true" />
+          ) : (
+            <Menu className="h-5 w-5" aria-hidden="true" />
+          )}
+          <span>Menu</span>
+        </button>
       </div>
+
+      {/* Mobile Slide-Down Menu Panel */}
+      {mobileMenuOpen && (
+        <div className="workspace-scroll max-h-[calc(100vh-120px)] overflow-y-auto border-t border-slate-200 bg-white px-4 py-4 shadow-xl lg:hidden hc-surface">
+          <div className="space-y-5">
+            {/* Alat */}
+            <div>
+              <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600 hc-muted">
+                Alat Bantu
+              </h2>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {TOOL_ITEMS.map((tool) => {
+                  const Icon = tool.icon;
+                  const active = activeTab === tool.id;
+                  return (
+                    <button
+                      key={tool.id}
+                      type="button"
+                      onClick={() => handleSelectTool(tool.id)}
+                      className={`flex min-h-[48px] items-center gap-2.5 rounded-md border px-3 text-left text-sm font-semibold ${
+                        active
+                          ? 'border-[#183a63] bg-[#183a63] text-white hc-active'
+                          : 'border-slate-200 bg-slate-50 text-slate-800 hc-card'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{tool.label}</span>
+                      {tool.id === 'tab-sketch' && sketchPointCount > 0 && (
+                        <span className="font-mono-num text-xs">({sketchPointCount})</span>
+                      )}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenGlossary();
+                    setMobileMenuOpen(false);
+                  }}
+                  className="flex min-h-[48px] items-center gap-2.5 rounded-md border border-slate-200 bg-slate-50 px-3 text-left text-sm font-semibold text-slate-800 hc-card"
+                >
+                  <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Kamus Istilah (12)</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Tampilan */}
+            <div>
+              <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600 hc-muted">
+                Tampilan
+              </h2>
+              <div className="grid grid-cols-4 gap-2">
+                {(
+                  [
+                    { id: 'sm', label: 'A-' },
+                    { id: 'md', label: 'A' },
+                    { id: 'lg', label: 'A+' },
+                  ] as Array<{ id: FontScale; label: string }>
+                ).map((sc) => (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    onClick={() => onFontScaleChange(sc.id)}
+                    aria-pressed={fontScale === sc.id}
+                    className={`min-h-[44px] rounded-md border text-sm font-bold ${
+                      fontScale === sc.id
+                        ? 'border-[#183a63] bg-[#183a63] text-white hc-active'
+                        : 'border-slate-300 bg-white text-slate-800 hc-card'
+                    }`}
+                  >
+                    {sc.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={onToggleHighContrast}
+                  aria-pressed={highContrast}
+                  className={`flex min-h-[44px] items-center justify-center gap-1 rounded-md border text-xs font-bold ${
+                    highContrast
+                      ? 'border-[#ffd54f] bg-[#ffd54f] text-black hc-active'
+                      : 'border-slate-300 bg-white text-slate-800 hc-card'
+                  }`}
+                  title="Mode Kontras Tinggi"
+                >
+                  <Contrast className="h-4 w-4" aria-hidden="true" />
+                  <span>AAA</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Petugas */}
+            <div>
+              <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600 hc-muted">
+                Menu Petugas
+              </h2>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onFillDummy('otomatis');
+                    setMobileMenuOpen(false);
+                  }}
+                  className="flex min-h-[44px] items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-left text-sm font-medium text-slate-800 hc-card"
+                >
+                  <Sparkles className="h-4 w-4 shrink-0 text-[#9a6f14]" aria-hidden="true" />
+                  <span>Dummy Sesuai Layanan</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onFillDummy('badan_hukum');
+                    setMobileMenuOpen(false);
+                  }}
+                  className="flex min-h-[44px] items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-left text-sm font-medium text-slate-800 hc-card"
+                >
+                  <Building2 className="h-4 w-4 shrink-0 text-[#183a63]" aria-hidden="true" />
+                  <span>Dummy Badan Hukum / PT</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onFillDummy('lembeh');
+                    setMobileMenuOpen(false);
+                  }}
+                  className="flex min-h-[44px] items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-left text-sm font-medium text-slate-800 hc-card"
+                >
+                  <Waves className="h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+                  <span>Dummy Pulau Lembeh</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClearFormOnly();
+                    setMobileMenuOpen(false);
+                  }}
+                  className="flex min-h-[44px] items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-left text-sm font-medium text-slate-800 hc-card"
+                >
+                  <Eraser className="h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
+                  <span>Kosongkan Formulir</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onResetClick()}
+                  className={`flex min-h-[44px] items-center gap-2 rounded-md border px-3 text-left text-sm font-semibold sm:col-span-2 ${
+                    resetArmed
+                      ? 'border-red-600 bg-red-600 text-white'
+                      : 'border-red-200 bg-red-50 text-red-700 hc-card'
+                  }`}
+                >
+                  <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {resetArmed ? 'Klik Lagi untuk Hapus Semua' : 'Hapus Data Kios'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   );
 };

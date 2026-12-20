@@ -5,6 +5,7 @@ import {
   Calculator,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   ExternalLink,
   Eye,
@@ -45,6 +46,11 @@ interface SmartFormPaneProps {
   onOpenServiceSidebar?: () => void;
   showPreviewPane?: boolean;
   onTogglePreviewPane?: () => void;
+  section?: 'data' | 'syarat' | 'all';
+  onBackStep?: () => void;
+  onNextStep?: () => void;
+  backStepLabel?: string;
+  nextStepLabel?: string;
 }
 
 const ALERT_STYLES: Record<'info' | 'warning' | 'danger' | 'success', string> = {
@@ -76,7 +82,27 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
   onOpenServiceSidebar,
   showPreviewPane = true,
   onTogglePreviewPane,
+  section = 'all',
+  onBackStep,
+  onNextStep,
+  backStepLabel = 'Kembali',
+  nextStepLabel = 'Lanjut',
 }) => {
+  const showData = section === 'all' || section === 'data';
+  const showSyarat = section === 'all' || section === 'syarat';
+  const stepNumber = section === 'data' ? 2 : section === 'syarat' ? 3 : null;
+  const stepTitle =
+    section === 'data'
+      ? 'Isi Data Pemohon & Bidang'
+      : section === 'syarat'
+      ? 'Cek Syarat & Kondisi Khusus'
+      : resolved.service.name;
+  const stepSubtitle =
+    section === 'data'
+      ? 'Lengkapi identitas, lokasi tanah, luas, dan batas bidang.'
+      : section === 'syarat'
+      ? 'Centang kondisi yang berlaku dan periksa daftar syarat loket.'
+      : '';
   const [showAdvancedParty, setShowAdvancedParty] = useState(false);
   const [expandedAlerts, setExpandedAlerts] = useState<Record<number, boolean>>({});
   const [wnaBidangCount, setWnaBidangCount] = useState(1);
@@ -140,6 +166,23 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
       <div className="mx-auto max-w-3xl space-y-4">
         {/* Active Service Summary Header */}
         <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
+          {stepNumber !== null && (
+            <div className="mb-3 flex items-center gap-3 border-b border-slate-100 pb-3">
+              <span
+                aria-hidden="true"
+                className="font-mono-num flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[#183a63] text-base font-bold text-[#f3d17c]"
+              >
+                {stepNumber}
+              </span>
+              <div className="min-w-0 flex-1">
+                <h1 className="text-base font-bold leading-tight text-slate-900 sm:text-lg">
+                  {stepTitle}
+                </h1>
+                <p className="text-sm text-slate-600 hc-muted">{stepSubtitle}</p>
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -157,15 +200,25 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                   </>
                 )}
               </div>
-              <h1 className="mt-1 text-base font-bold leading-snug text-slate-900">
-                {srv.name}
-              </h1>
-              <p className="mt-1 text-xs leading-relaxed text-slate-600 hc-muted">
-                Dasar Hukum: {srv.dasar}
-              </p>
-              <p className="mt-1 text-xs text-slate-700 hc-muted">
-                Tujuan Surat: <strong className="text-slate-900">{resolved.tujuanSurat}</strong>
-              </p>
+              {stepNumber === null ? (
+                <h1 className="mt-1 text-base font-bold leading-snug text-slate-900">
+                  {srv.name}
+                </h1>
+              ) : (
+                <p className="mt-1 text-sm font-bold leading-snug text-slate-900">
+                  {srv.name}
+                </p>
+              )}
+              {stepNumber === null && (
+                <>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 hc-muted">
+                    Dasar Hukum: {srv.dasar}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-700 hc-muted">
+                    Tujuan Surat: <strong className="text-slate-900">{resolved.tujuanSurat}</strong>
+                  </p>
+                </>
+              )}
             </div>
 
             <div className="flex shrink-0 flex-wrap items-center gap-1.5">
@@ -225,8 +278,8 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
           </div>
         </div>
 
-        {/* Interactive Service Scheme Selector (17 Services) */}
-        {schemeDef && (
+        {/* Interactive Service Scheme Selector (shown in 'all' mode; moved to Step 1 in 4-step flow) */}
+        {section === 'all' && schemeDef && (
           <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
             <label
               htmlFor="scheme-select"
@@ -238,7 +291,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
               id="scheme-select"
               value={resolved.scheme?.id || schemeDef.items[0].id}
               onChange={(e) => onSelectScheme(srv.id, e.target.value)}
-              className="mt-1.5 h-9 w-full min-w-0 max-w-full truncate rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 outline-none focus:border-[#183a63]"
+              className="mt-1.5 h-9 w-full min-w-0 max-w-full truncate rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-[#183a63]"
             >
               {schemeDef.items.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -255,7 +308,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
         )}
 
         {/* WNA Live Validator (s22) */}
-        {wnaValidation && (
+        {showSyarat && wnaValidation && (
           <div
             className={`rounded-lg border p-3.5 text-xs hc-alert ${ALERT_STYLES[wnaValidation.level]}`}
           >
@@ -278,7 +331,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
         )}
 
         {/* Regulatory Alerts (Collapsible by default for long text so form stays accessible) */}
-        {resolved.alerts.length > 0 && (() => {
+        {showSyarat && resolved.alerts.length > 0 && (() => {
           const longAlertIndices = resolved.alerts
             .map((al, i) => (al.text.length > 140 ? i : -1))
             .filter((i) => i >= 0);
@@ -364,7 +417,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
         })()}
 
         {/* Dynamic Condition Toggles */}
-        {resolved.toggles.length > 0 && (
+        {showSyarat && resolved.toggles.length > 0 && (
           <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
             <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-500 hc-muted">
               Kondisi Khusus &amp; Opsi Berkas Otomatis
@@ -375,7 +428,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 return (
                   <label
                     key={tg.key}
-                    className={`flex cursor-pointer items-start gap-2.5 rounded-md border p-2.5 transition-colors ${
+                    className={`flex min-h-[44px] cursor-pointer items-start gap-2.5 rounded-md border p-3 transition-colors ${
                       checked
                         ? 'border-[#183a63]/40 bg-[#183a63]/[0.04]'
                         : 'border-slate-200 bg-white hover:bg-slate-50'
@@ -387,10 +440,10 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                       onChange={() => onToggleDyn(tg.key)}
                       className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-[#183a63]"
                     />
-                    <span className="min-w-0 flex-1 text-xs">
+                    <span className="min-w-0 flex-1 text-sm">
                       <span className="font-semibold text-slate-900">{tg.label}</span>
                       {tg.note && (
-                        <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500 hc-muted">
+                        <span className="mt-0.5 block text-xs leading-relaxed text-slate-600 hc-muted">
                           {tg.note}
                         </span>
                       )}
@@ -403,6 +456,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
         )}
 
         {/* Active Companion Documents List */}
+        {showSyarat && (
         <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
           <div className="mb-2 flex items-center justify-between">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 hc-muted">
@@ -436,15 +490,18 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
             })}
           </div>
         </div>
+        )}
 
         {/* SECTION A: Identitas Pemohon */}
+        {showData && (
+        <>
         <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
-          <h3 className="mb-3 border-b border-slate-100 pb-2 text-xs font-bold uppercase tracking-wider text-[#183a63]">
+          <h3 className="mb-3 border-b border-slate-100 pb-2 text-sm font-bold uppercase tracking-wider text-[#183a63]">
             A. Identitas Pemohon / Kuasa
           </h3>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 Nama Lengkap <span className="text-red-600">*</span>
               </label>
               <input
@@ -452,11 +509,11 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 value={f.nama}
                 onChange={(e) => onFormChange('nama', e.target.value)}
                 placeholder="Sesuai KTP-el"
-                className="h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 NIK (16 Digit) <span className="text-red-600">*</span>
               </label>
               <input
@@ -465,7 +522,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 value={f.nik}
                 onChange={(e) => onFormChange('nik', e.target.value)}
                 placeholder="7172xxxxxxxxxxxx"
-                className="font-mono-num h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
               {nikStatus && (
                 <p
@@ -479,21 +536,21 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Umur</label>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">Umur</label>
               <input
                 type="text"
                 value={f.umur}
                 onChange={(e) => onFormChange('umur', e.target.value)}
                 placeholder="Contoh: 42 Tahun"
-                className="h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Agama</label>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">Agama</label>
               <select
                 value={f.agama}
                 onChange={(e) => onFormChange('agama', e.target.value)}
-                className="h-9 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="h-11 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-3 text-sm focus:border-[#183a63]"
               >
                 <option value="">-- Pilih Agama --</option>
                 <option value="Kristen Protestan">Kristen Protestan</option>
@@ -506,17 +563,17 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Pekerjaan</label>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">Pekerjaan</label>
               <input
                 type="text"
                 value={f.pekerjaan}
                 onChange={(e) => onFormChange('pekerjaan', e.target.value)}
                 placeholder="Wiraswasta / ASN / Nelayan / Petani"
-                className="h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 Nomor HP / WhatsApp
               </label>
               <input
@@ -524,7 +581,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 value={f.hp}
                 onChange={(e) => onFormChange('hp', e.target.value)}
                 placeholder="08xxxxxxxxxx"
-                className="font-mono-num h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
               {hpStatus && (
                 <p
@@ -538,7 +595,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
             </div>
 
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 Alamat Domisili Lengkap <span className="text-red-600">*</span>
               </label>
               <textarea
@@ -546,7 +603,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 value={f.alamat}
                 onChange={(e) => onFormChange('alamat', e.target.value)}
                 placeholder="Jalan, Lingkungan/RT/RW, Kelurahan, Kecamatan, Kota"
-                className="w-full rounded-md border border-slate-300 px-2.5 py-2 text-xs outline-none focus:border-[#183a63]"
+                className="w-full rounded-md border border-slate-300 px-3 py-2.5 text-sm focus:border-[#183a63]"
               />
             </div>
           </div>
@@ -555,7 +612,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
         {/* SECTION B: Data Bidang Tanah */}
         <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#183a63]">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-[#183a63]">
               B. Data Bidang Tanah &amp; Objek
             </h3>
             <span className="text-[11px] text-slate-500">8 Kecamatan · 69 Kelurahan Kota Bitung</span>
@@ -601,7 +658,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 Kecamatan (Kota Bitung) <span className="text-red-600">*</span>
               </label>
               <select
@@ -613,7 +670,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                     onFormChange('kel', '');
                   }
                 }}
-                className="h-9 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="h-11 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-3 text-sm focus:border-[#183a63]"
               >
                 <option value="">-- Pilih Kecamatan --</option>
                 {Object.keys(BITUNG_WILAYAH).map((kec) => (
@@ -624,14 +681,14 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 Kelurahan <span className="text-red-600">*</span>
               </label>
               <select
                 value={f.kel}
                 disabled={!f.kec}
                 onChange={(e) => onFormChange('kel', e.target.value)}
-                className="h-9 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs outline-none focus:border-[#183a63] disabled:bg-slate-100 disabled:text-slate-400"
+                className="h-11 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-3 text-sm focus:border-[#183a63] disabled:bg-slate-100 disabled:text-slate-400"
               >
                 <option value="">
                   {f.kec ? '-- Pilih Kelurahan --' : '-- Pilih Kecamatan Dahulu --'}
@@ -645,7 +702,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
             </div>
 
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 Letak / Jalan / Lingkungan Tanah
               </label>
               <input
@@ -653,12 +710,12 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 value={f.letak}
                 onChange={(e) => onFormChange('letak', e.target.value)}
                 placeholder="Contoh: Jl. Wolter Monginsidi, Lingkungan II"
-                className="h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 Luas Tanah (m² atau Ha) <span className="text-red-600">*</span>
               </label>
               <input
@@ -666,7 +723,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 value={f.luas}
                 onChange={(e) => onFormChange('luas', e.target.value)}
                 placeholder="Contoh: 350 m2 atau 1,5 Ha"
-                className="font-mono-num h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
               {luasDiffInfo && (
                 <p
@@ -681,7 +738,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
               )}
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 Nomor Sertipikat / Hak (jika ada)
               </label>
               <input
@@ -689,12 +746,12 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 value={f.noHak}
                 onChange={(e) => onFormChange('noHak', e.target.value)}
                 placeholder="Contoh: SHM No. 00123 / Girian"
-                className="h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 NIB / Nomor SU / GS
               </label>
               <input
@@ -702,17 +759,17 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 value={f.nib}
                 onChange={(e) => onFormChange('nib', e.target.value)}
                 placeholder="Contoh: NIB 18.02.01.01.00456"
-                className="font-mono-num h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 Jenis Hak Dimohon / Terdaftar
               </label>
               <select
                 value={f.jenisHak}
                 onChange={(e) => onFormChange('jenisHak', e.target.value)}
-                className="h-9 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="h-11 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-3 text-sm focus:border-[#183a63]"
               >
                 <option value="">-- Pilih / Opsional --</option>
                 <option value="Hak Milik (HM)">Hak Milik (HM)</option>
@@ -726,7 +783,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 Penggunaan Tanah Saat Ini
               </label>
               <input
@@ -734,11 +791,11 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 value={f.penggunaan}
                 onChange={(e) => onFormChange('penggunaan', e.target.value)}
                 placeholder="Rumah Tinggal / Kebun / Usaha / Ruko"
-                className="h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 Dasar Perolehan / Alas Hak
               </label>
               <input
@@ -746,12 +803,12 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 value={f.dasarPerolehan}
                 onChange={(e) => onFormChange('dasarPerolehan', e.target.value)}
                 placeholder="AJB / Waris / Hibah / Register Lurah / SK"
-                className="h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 Diperoleh Dari (Pemilik Sebelumnya)
               </label>
               <input
@@ -759,11 +816,11 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 value={f.perolehDari}
                 onChange={(e) => onFormChange('perolehDari', e.target.value)}
                 placeholder="Nama penjual / pewaris / pemberi hibah"
-                className="h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 Tahun Mulai Menguasai &amp; Tanggal Surat
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -772,13 +829,13 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                   value={f.tahunKuasai}
                   onChange={(e) => onFormChange('tahunKuasai', e.target.value)}
                   placeholder="Tahun (mis. 2002)"
-                  className="font-mono-num h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                  className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
                 />
                 <input
                   type="date"
                   value={f.tanggal}
                   onChange={(e) => onFormChange('tanggal', e.target.value)}
-                  className="font-mono-num h-9 w-full rounded-md border border-slate-300 px-2 text-xs outline-none focus:border-[#183a63]"
+                  className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-2.5 text-sm focus:border-[#183a63]"
                 />
               </div>
             </div>
@@ -787,52 +844,52 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
 
         {/* SECTION C: Batas Bidang & Saksi */}
         <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
-          <h3 className="mb-3 border-b border-slate-100 pb-2 text-xs font-bold uppercase tracking-wider text-[#183a63]">
+          <h3 className="mb-3 border-b border-slate-100 pb-2 text-sm font-bold uppercase tracking-wider text-[#183a63]">
             C. Batas-Batas Bidang &amp; Saksi (Pasal 19A / Lampiran III)
           </h3>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Batas Utara</label>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">Batas Utara</label>
               <input
                 type="text"
                 value={f.batasU}
                 onChange={(e) => onFormChange('batasU', e.target.value)}
                 placeholder="Nama tetangga / Jalan / Sungai"
-                className="h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Batas Timur</label>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">Batas Timur</label>
               <input
                 type="text"
                 value={f.batasT}
                 onChange={(e) => onFormChange('batasT', e.target.value)}
                 placeholder="Nama tetangga / Jalan / Sungai"
-                className="h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Batas Selatan</label>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">Batas Selatan</label>
               <input
                 type="text"
                 value={f.batasS}
                 onChange={(e) => onFormChange('batasS', e.target.value)}
                 placeholder="Nama tetangga / Jalan / Sungai"
-                className="h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Batas Barat</label>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">Batas Barat</label>
               <input
                 type="text"
                 value={f.batasB}
                 onChange={(e) => onFormChange('batasB', e.target.value)}
                 placeholder="Nama tetangga / Jalan / Sungai"
-                className="h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 Saksi 1 (Nama / Umur / Pekerjaan)
               </label>
               <input
@@ -840,11 +897,11 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 value={f.saksi1}
                 onChange={(e) => onFormChange('saksi1', e.target.value)}
                 placeholder="Budi Santoso / 50 Tahun / Wiraswasta"
-                className="h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 Saksi 2 (Nama / Umur / Pekerjaan)
               </label>
               <input
@@ -852,7 +909,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 value={f.saksi2}
                 onChange={(e) => onFormChange('saksi2', e.target.value)}
                 placeholder="Maria Lengkong / 46 Tahun / Ibu Rumah Tangga"
-                className="h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
           </div>
@@ -879,7 +936,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
           {showAdvancedParty && (
             <div className="grid grid-cols-1 gap-3 border-t border-slate-200 p-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                   Nama Badan Hukum / Instansi / MHA
                 </label>
                 <input
@@ -887,11 +944,11 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                   value={f.namaBH}
                   onChange={(e) => onFormChange('namaBH', e.target.value)}
                   placeholder="PT / Yayasan / Pemkot / BUMN"
-                  className="h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                  className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                   Jabatan Penandatangan
                 </label>
                 <input
@@ -899,21 +956,21 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                   value={f.jabatan}
                   onChange={(e) => onFormChange('jabatan', e.target.value)}
                   placeholder="Direktur Utama / Ketua / Kepala Dinas"
-                  className="h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                  className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">NPWP</label>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-800">NPWP</label>
                 <input
                   type="text"
                   value={f.npwp}
                   onChange={(e) => onFormChange('npwp', e.target.value)}
                   placeholder="xx.xxx.xxx.x-xxx.xxx"
-                  className="font-mono-num h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                  className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                   Pihak Lain (Kreditur / Penerima Kuasa / Nazhir)
                 </label>
                 <input
@@ -921,11 +978,11 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                   value={f.pihakLain}
                   onChange={(e) => onFormChange('pihakLain', e.target.value)}
                   placeholder="Nama penerima kuasa / kreditur bank / nazhir"
-                  className="h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                  className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                   Nomor Dokumen Pendukung (Akta / SK / Putusan / Laporan Polisi / AIW)
                 </label>
                 <input
@@ -933,17 +990,20 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                   value={f.noDokPendukung}
                   onChange={(e) => onFormChange('noDokPendukung', e.target.value)}
                   placeholder="Contoh: AJB No. 12/2026 tanggal 10 Maret 2026"
-                  className="h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                  className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
                 />
               </div>
             </div>
           )}
         </div>
+        </>
+        )}
 
         {/* SECTION D: Ceklis Mandiri Persyaratan Loket */}
+        {showSyarat && (
         <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
           <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2">
-            <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#183a63]">
+            <h3 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider text-[#183a63]">
               <FileCheck2 className="h-4 w-4" />
               <span>D. Ceklis Mandiri Persyaratan Loket ({resolved.requirements.length})</span>
             </h3>
@@ -957,7 +1017,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
               return (
                 <label
                   key={key}
-                  className={`flex cursor-pointer items-start gap-2.5 rounded-md border px-2.5 py-2 text-xs transition-colors ${
+                  className={`flex min-h-[44px] cursor-pointer items-start gap-2.5 rounded-md border px-3 py-2.5 text-sm transition-colors ${
                     checked
                       ? 'border-emerald-200 bg-emerald-50/50 text-slate-800'
                       : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -986,7 +1046,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
               <span>Dokumen Otomatis yang Dicetak Sistem:</span>
             </div>
-            <p className="mt-0.5 text-[11px] leading-relaxed">
+            <p className="mt-0.5 text-xs leading-relaxed">
               Surat Permohonan Resmi + Ceklis Loket +{' '}
               {companions
                 .map((k) => COMPANION_CATALOG[k]?.title || k)
@@ -994,6 +1054,35 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
             </p>
           </div>
         </div>
+        )}
+
+        {/* Step Navigation Footer */}
+        {(onBackStep || onNextStep) && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
+            {onBackStep ? (
+              <button
+                type="button"
+                onClick={onBackStep}
+                className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100 hc-card"
+              >
+                <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{backStepLabel}</span>
+              </button>
+            ) : (
+              <span />
+            )}
+            {onNextStep && (
+              <button
+                type="button"
+                onClick={onNextStep}
+                className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-md bg-[#183a63] px-5 text-sm font-bold text-white transition-colors hover:bg-[#122c4d] hc-active"
+              >
+                <span>{nextStepLabel}</span>
+                <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );

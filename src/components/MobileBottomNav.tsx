@@ -1,77 +1,66 @@
 import React from 'react';
-import { FileText, ListTree, MapPin, Printer } from 'lucide-react';
-import type { MainTabId, MobilePaneId } from '../types';
+import { Check } from 'lucide-react';
+import type { FlowStep, MainTabId } from '../types';
 
 interface MobileBottomNavProps {
   activeTab: MainTabId;
-  mobilePane: MobilePaneId;
-  onSelectPane: (pane: MobilePaneId) => void;
-  onOpenMapTab: () => void;
+  currentStep: FlowStep;
+  coreFilled: number;
+  onSelectStep: (step: FlowStep) => void;
 }
+
+const ITEMS: Array<{ step: FlowStep; label: string }> = [
+  { step: 1, label: 'Layanan' },
+  { step: 2, label: 'Data' },
+  { step: 3, label: 'Syarat' },
+  { step: 4, label: 'Cetak' },
+];
 
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   activeTab,
-  mobilePane,
-  onSelectPane,
-  onOpenMapTab,
+  currentStep,
+  coreFilled,
+  onSelectStep,
 }) => {
-  const isFormTab = activeTab === 'tab-form';
-  const isMapTab = activeTab === 'tab-sketch';
-
   return (
     <nav
-      aria-label="Navigasi Mobile"
+      aria-label="Langkah Pengajuan"
       className="no-print fixed right-0 bottom-0 left-0 z-40 grid grid-cols-4 border-t border-slate-200 bg-white lg:hidden hc-surface"
     >
-      <button
-        type="button"
-        onClick={() => onSelectPane('services')}
-        className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
-          isFormTab && mobilePane === 'services'
-            ? 'bg-[#183a63] text-white hc-active'
-            : 'text-slate-600'
-        }`}
-      >
-        <ListTree className="h-4 w-4" />
-        <span>Layanan</span>
-      </button>
-
-      <button
-        type="button"
-        onClick={() => onSelectPane('form')}
-        className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
-          isFormTab && mobilePane === 'form'
-            ? 'bg-[#183a63] text-white hc-active'
-            : 'text-slate-600'
-        }`}
-      >
-        <FileText className="h-4 w-4" />
-        <span>Formulir</span>
-      </button>
-
-      <button
-        type="button"
-        onClick={onOpenMapTab}
-        className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
-          isMapTab ? 'bg-[#183a63] text-white hc-active' : 'text-slate-600'
-        }`}
-      >
-        <MapPin className="h-4 w-4" />
-        <span>Peta</span>
-      </button>
-
-      <button
-        type="button"
-        onClick={() => onSelectPane('preview')}
-        className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
-          isFormTab && mobilePane === 'preview'
-            ? 'bg-[#183a63] text-white hc-active'
-            : 'text-slate-600'
-        }`}
-      >
-        <Printer className="h-4 w-4" />
-        <span>Pratinjau</span>
-      </button>
+      {ITEMS.map((item) => {
+        const isActive = activeTab === 'tab-form' && currentStep === item.step;
+        const isDone = item.step === 2 && coreFilled === 6;
+        return (
+          <button
+            key={item.step}
+            type="button"
+            onClick={() => onSelectStep(item.step)}
+            aria-current={isActive ? 'step' : undefined}
+            className={`flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 text-xs font-semibold transition-colors ${
+              isActive
+                ? 'bg-[#183a63] text-white hc-active'
+                : 'text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <span
+              className={`font-mono-num flex h-5 w-5 items-center justify-center rounded text-[11px] font-bold ${
+                isActive
+                  ? 'bg-[#f3d17c] text-[#183a63]'
+                  : isDone
+                  ? 'bg-emerald-700 text-white'
+                  : 'border border-slate-300 bg-slate-100 text-slate-800'
+              }`}
+            >
+              {isDone && !isActive ? (
+                <Check className="h-3 w-3" aria-hidden="true" />
+              ) : (
+                item.step
+              )}
+            </span>
+            <span className="truncate">{item.label}</span>
+          </button>
+        );
+      })}
     </nav>
   );
 };

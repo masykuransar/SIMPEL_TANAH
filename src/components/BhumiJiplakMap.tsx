@@ -464,7 +464,7 @@ export default function BhumiJiplakMap({
   const bhumiPetaUrl = 'https://bhumi.atrbpn.go.id/peta';
 
   return (
-    <div className="relative z-0 flex min-h-[calc(100vh-96px)] w-full flex-col overflow-x-hidden bg-slate-950 pb-20 text-slate-100 lg:h-[calc(100vh-96px)] lg:flex-row lg:overflow-hidden lg:pb-0">
+    <div className="relative z-0 flex min-h-[calc(100vh-112px)] w-full flex-col overflow-x-hidden bg-slate-950 pb-20 text-slate-100 lg:h-[calc(100vh-112px)] lg:flex-row lg:overflow-hidden lg:pb-0">
       {/* Peta (di atas pada HP agar langsung terlihat, di kanan pada desktop) */}
       <div className="relative z-0 isolate order-1 h-[46vh] min-h-[320px] max-h-[460px] w-full shrink-0 overflow-hidden bg-slate-900 lg:order-2 lg:h-full lg:max-h-none lg:min-w-0 lg:flex-1">
         <div

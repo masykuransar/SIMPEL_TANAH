@@ -1183,7 +1183,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
   }, [targetAreasText]);
 
   return (
-    <div className="workspace-scroll h-[calc(100vh-96px)] overflow-y-auto bg-[#f4f5f7] pb-24 lg:pb-8 hc-surface">
+    <div className="workspace-scroll h-[calc(100vh-112px)] overflow-y-auto bg-[#f4f5f7] pb-24 lg:pb-8 hc-surface">
       {/* Sticky Quick Action Bar */}
       <div className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-4 py-2.5 backdrop-blur hc-surface">
         <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-2">

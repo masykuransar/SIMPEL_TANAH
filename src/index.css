@@ -10,20 +10,20 @@
 
   html {
     font-family: var(--font-sans);
-    font-size: 14px;
+    font-size: 16px;
     color: #0f172a;
     background-color: #f4f5f7;
     -webkit-font-smoothing: antialiased;
   }
 
   html.font-sm {
-    font-size: 13px;
-  }
-  html.font-md {
     font-size: 14px;
   }
+  html.font-md {
+    font-size: 16px;
+  }
   html.font-lg {
-    font-size: 15.5px;
+    font-size: 18px;
   }
 
   body {
@@ -31,6 +31,48 @@
     min-height: 100vh;
     background-color: #f4f5f7;
     color: #0f172a;
+    overflow-x: hidden;
+  }
+
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='tab']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid #183a63;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -236,6 +278,17 @@ html.hc-mode .hc-card {
   color: #ffffff !important;
   border: 1px solid #ffffff !important;
 }
+html.hc-mode :is(h1, h2, h3, h4, p, label, dt, dd, li, strong, button, a) {
+  color: #ffffff !important;
+}
+html.hc-mode [class*='text-slate-'],
+html.hc-mode [class*='text-[#183a63]'],
+html.hc-mode [class*='text-[#9a6f14]'],
+html.hc-mode [class*='text-emerald-'],
+html.hc-mode [class*='text-amber-'],
+html.hc-mode [class*='text-sky-'] {
+  color: #ffffff !important;
+}
 html.hc-mode .hc-muted {
   color: #e5e7eb !important;
 }
@@ -250,13 +303,19 @@ html.hc-mode input::placeholder,
 html.hc-mode textarea::placeholder {
   color: #cbd5e1 !important;
 }
-html.hc-mode button:not(.hc-keep) {
+html.hc-mode button:not(.hc-keep):not(.hc-active) {
+  background-color: #0a0a0a !important;
   border-color: #ffffff !important;
 }
-html.hc-mode .hc-active {
+html.hc-mode .hc-active,
+html.hc-mode .hc-active * {
   background-color: #ffd54f !important;
   color: #000000 !important;
   border-color: #ffd54f !important;
+}
+html.hc-mode :focus-visible {
+  outline: 2px solid #ffd54f !important;
+  outline-offset: 2px;
 }
 html.hc-mode .hc-alert {
   background-color: #111111 !important;

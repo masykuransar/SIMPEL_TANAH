@@ -3,6 +3,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   Copy,
   Download,
   Eye,
@@ -12,6 +13,7 @@ import {
   FolderUp,
   Layers,
   MessageCircle,
+  MoreHorizontal,
   Printer,
   RefreshCw,
   Save,
@@ -60,6 +62,8 @@ interface DocumentPreviewPaneProps {
   onImportJson: (jsonText: string) => void;
   onJumpToMap: () => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'warning' | 'danger') => void;
+  stepMode?: 'side' | 'full';
+  onBackStep?: () => void;
 }
 
 export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
@@ -72,25 +76,35 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
   onImportJson,
   onJumpToMap,
   onNotify,
+  stepMode = 'side',
+  onBackStep,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const compMenuRef = useRef<HTMLDivElement>(null);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
   const [isLoadingBasemap, setIsLoadingBasemap] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [isExportingWord, setIsExportingWord] = useState(false);
   const [basemapReloadNonce, setBasemapReloadNonce] = useState(0);
   const [compDropdownOpen, setCompDropdownOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [showLabelControls, setShowLabelControls] = useState(false);
 
   useEffect(() => {
-    if (!compDropdownOpen) return;
+    if (!compDropdownOpen && !moreMenuOpen) return;
     const onMouseDown = (e: MouseEvent) => {
-      if (compMenuRef.current && !compMenuRef.current.contains(e.target as Node)) {
+      if (compDropdownOpen && compMenuRef.current && !compMenuRef.current.contains(e.target as Node)) {
         setCompDropdownOpen(false);
+      }
+      if (moreMenuOpen && moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setMoreMenuOpen(false);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setCompDropdownOpen(false);
+      if (e.key === 'Escape') {
+        setCompDropdownOpen(false);
+        setMoreMenuOpen(false);
+      }
     };
     document.addEventListener('mousedown', onMouseDown);
     document.addEventListener('keydown', onKeyDown);
@@ -98,7 +112,7 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
       document.removeEventListener('mousedown', onMouseDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [compDropdownOpen]);
+  }, [compDropdownOpen, moreMenuOpen]);
 
   const sketchOpts = getSketchOpts(state.sketch);
   const hasAnySketch = state.sketch.points.length >= 3;
@@ -340,17 +354,53 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
   return (
     <section className="flex h-full min-w-0 flex-col border-l border-slate-200 bg-slate-100/80 hc-surface">
       {/* Top Export & Paper Size Bar */}
-      <div className="min-w-0 border-b border-slate-200 bg-white px-3 py-2.5 hc-surface">
+      <div className="min-w-0 border-b border-slate-200 bg-white px-3 py-3 hc-surface">
+        {stepMode === 'full' && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="font-mono-num flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[#183a63] text-base font-bold text-[#f3d17c]"
+              >
+                4
+              </span>
+              <div>
+                <h1 className="text-base font-bold leading-tight text-slate-900 sm:text-lg">
+                  Periksa &amp; Cetak Berkas
+                </h1>
+                <p className="text-xs text-slate-600 sm:text-sm hc-muted">
+                  PDF &amp; Cetak memuat semua dokumen: Surat Permohonan, Ceklis Loket, dan {companions.length} surat pendamping.
+                </p>
+              </div>
+            </div>
+            {onBackStep && (
+              <button
+                type="button"
+                onClick={onBackStep}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-800 hover:bg-slate-100 hc-card"
+              >
+                <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Kembali ke Cek Syarat</span>
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-2">
           {/* Paper size toggle */}
-          <div className="inline-flex h-8 shrink-0 items-center overflow-hidden rounded-md border border-slate-300 bg-slate-50 hc-card">
+          <div
+            className="inline-flex min-h-[44px] shrink-0 items-center overflow-hidden rounded-md border border-slate-300 bg-slate-50 hc-card"
+            role="group"
+            aria-label="Ukuran kertas"
+          >
             <button
               type="button"
               onClick={() => onPaperSizeChange('f4')}
-              className={`h-full px-2.5 text-xs font-semibold ${
+              aria-pressed={state.paperSize === 'f4'}
+              className={`min-h-[44px] px-3 text-sm font-bold ${
                 state.paperSize === 'f4'
                   ? 'bg-[#183a63] text-white hc-active'
-                  : 'text-slate-600 hover:bg-slate-100'
+                  : 'text-slate-700 hover:bg-slate-100'
               }`}
             >
               F4
@@ -358,10 +408,11 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
             <button
               type="button"
               onClick={() => onPaperSizeChange('a4')}
-              className={`h-full px-2.5 text-xs font-semibold ${
+              aria-pressed={state.paperSize === 'a4'}
+              className={`min-h-[44px] px-3 text-sm font-bold ${
                 state.paperSize === 'a4'
                   ? 'bg-[#183a63] text-white hc-active'
-                  : 'text-slate-600 hover:bg-slate-100'
+                  : 'text-slate-700 hover:bg-slate-100'
               }`}
             >
               A4
@@ -374,116 +425,143 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
               type="button"
               disabled={isExportingPdf}
               onClick={handleExportPdf}
-              className="inline-flex h-8 items-center gap-1 rounded-md bg-[#183a63] px-2.5 text-xs font-semibold text-white hover:bg-[#122c4d] disabled:opacity-60 hc-active"
-              title="Unduh Paket Berkas PDF (dengan peta & tabel rapi)"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[#183a63] px-4 text-sm font-bold text-white hover:bg-[#122c4d] disabled:opacity-60 hc-active"
+              title="Unduh semua dokumen dalam satu berkas PDF"
             >
-              <FileDown className={`h-3.5 w-3.5 ${isExportingPdf ? 'animate-pulse' : ''}`} />
-              <span>{isExportingPdf ? 'PDF...' : 'PDF'}</span>
+              <FileDown className={`h-4 w-4 ${isExportingPdf ? 'animate-pulse' : ''}`} aria-hidden="true" />
+              <span>{isExportingPdf ? 'Membuat PDF...' : 'Unduh Paket PDF'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 hc-card"
+              title="Cetak semua dokumen"
+            >
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              <span>Cetak</span>
             </button>
             <button
               type="button"
               disabled={isExportingWord}
               onClick={handleExportWord}
-              className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60 hc-card"
-              title="Unduh Dokumen Word Bookman Old Style 11pt (dengan peta)"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60 hc-card"
+              title="Unduh Dokumen Word Bookman Old Style 11pt"
             >
-              <Download className={`h-3.5 w-3.5 text-[#183a63] ${isExportingWord ? 'animate-pulse' : ''}`} />
+              <Download className={`h-4 w-4 text-[#183a63] ${isExportingWord ? 'animate-pulse' : ''}`} aria-hidden="true" />
               <span>{isExportingWord ? 'Word...' : 'Word'}</span>
             </button>
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 hc-card"
-              title="Cetak Langsung Paket Berkas"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span>Cetak</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleCopyText}
-              className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hc-card"
-              title="Salin seluruh teks paket"
-            >
-              <Copy className="h-3.5 w-3.5" />
-              <span>Salin</span>
-            </button>
-          </div>
-        </div>
 
-        {/* Secondary Share & JSON Backup Row (keeps toolbar spacious and uncluttered) */}
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleCopyWa}
-              className="inline-flex h-7 items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 hc-card"
-              title="Salin Ringkasan untuk WhatsApp"
-            >
-              <MessageCircle className="h-3.5 w-3.5" />
-              <span>Ringkas WA</span>
-            </button>
-            <a
-              href={waSummary.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-7 items-center rounded-md border border-emerald-200 bg-white px-2 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 hc-card"
-              title="Buka tautan WhatsApp dengan ringkasan berkas"
-            >
-              Buka WA
-            </a>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleSaveJson}
-              className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 hc-card"
-              title="Simpan Cadangan Berkas (.json)"
-              aria-label="Simpan Cadangan Berkas JSON"
-            >
-              <Save className="h-3.5 w-3.5 text-[#183a63]" />
-              <span>Simpan JSON</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 hc-card"
-              title="Muat Cadangan Berkas (.json)"
-              aria-label="Muat Cadangan Berkas JSON"
-            >
-              <FolderUp className="h-3.5 w-3.5 text-[#183a63]" />
-              <span>Muat JSON</span>
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json,application/json"
-              onChange={handleFileChange}
-              className="hidden"
-            />
+            {/* More Actions Dropdown */}
+            <div ref={moreMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setMoreMenuOpen((v) => !v)}
+                aria-expanded={moreMenuOpen}
+                aria-haspopup="menu"
+                aria-label="Aksi lainnya"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 hc-card"
+              >
+                <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                <span>Lainnya</span>
+                <ChevronDown className="h-4 w-4" aria-hidden="true" />
+              </button>
+              {moreMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 z-30 mt-1.5 w-60 rounded-md border border-slate-200 bg-white py-1.5 shadow-lg hc-card"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      handleCopyText();
+                      setMoreMenuOpen(false);
+                    }}
+                    className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 text-left text-sm text-slate-800 hover:bg-slate-50"
+                  >
+                    <Copy className="h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
+                    <span>Salin Teks Paket</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      handleCopyWa();
+                      setMoreMenuOpen(false);
+                    }}
+                    className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 text-left text-sm text-emerald-800 hover:bg-emerald-50"
+                  >
+                    <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Salin Ringkasan WA</span>
+                  </button>
+                  <a
+                    href={waSummary.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    role="menuitem"
+                    onClick={() => setMoreMenuOpen(false)}
+                    className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 text-left text-sm text-emerald-800 hover:bg-emerald-50"
+                  >
+                    <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Buka WhatsApp</span>
+                  </a>
+                  <div className="my-1 border-t border-slate-200" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      handleSaveJson();
+                      setMoreMenuOpen(false);
+                    }}
+                    className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 text-left text-sm text-slate-800 hover:bg-slate-50"
+                  >
+                    <Save className="h-4 w-4 shrink-0 text-[#183a63]" aria-hidden="true" />
+                    <span>Simpan Draf JSON</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      fileInputRef.current?.click();
+                      setMoreMenuOpen(false);
+                    }}
+                    className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 text-left text-sm text-slate-800 hover:bg-slate-50"
+                  >
+                    <FolderUp className="h-4 w-4 shrink-0 text-[#183a63]" aria-hidden="true" />
+                    <span>Muat Draf JSON</span>
+                  </button>
+                </div>
+              )}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+            </div>
           </div>
         </div>
 
         {/* Readiness Strip */}
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-2 text-[11px] text-slate-600 hc-muted">
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-2 text-xs text-slate-700 hc-muted">
           <span className="inline-flex items-center gap-1 font-medium">
             {readiness.coreFilled === 6 ? (
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
             ) : (
-              <AlertCircle className="h-3.5 w-3.5 text-amber-600" />
+              <AlertCircle className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
             )}
             <span className="font-mono-num">Data Inti {readiness.coreFilled}/6</span>
           </span>
           <span>·</span>
-          <span className={readiness.nikOk ? 'font-medium text-emerald-700' : 'text-slate-500'}>
+          <span className={readiness.nikOk ? 'font-medium text-emerald-700' : 'text-slate-600'}>
             NIK {readiness.nikOk ? 'Valid' : 'Belum 16 digit'}
           </span>
           <span>·</span>
           <button
             type="button"
             onClick={onJumpToMap}
-            className="font-mono-num underline decoration-slate-300 underline-offset-2 hover:text-[#183a63]"
+            className="font-mono-num underline decoration-slate-400 underline-offset-2 hover:text-[#183a63]"
           >
             Sketsa Peta: {readiness.pts} titik
             {readiness.areaMatch !== null
@@ -495,14 +573,14 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
         </div>
 
         {/* Preview Sub-Tabs */}
-        <div className="mt-2.5 flex flex-wrap items-center gap-1 border-t border-slate-100 pt-2">
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
           <button
             type="button"
             onClick={() => onSubTabChange('sub-permohonan')}
-            className={`h-8 rounded px-2.5 text-xs font-semibold transition-colors ${
+            className={`min-h-[40px] rounded-md px-3 text-sm font-semibold transition-colors ${
               state.activeSubTab === 'sub-permohonan'
                 ? 'bg-slate-900 text-white hc-active'
-                : 'text-slate-600 hover:bg-slate-100'
+                : 'text-slate-700 hover:bg-slate-100'
             }`}
           >
             Surat Permohonan
@@ -510,10 +588,10 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
           <button
             type="button"
             onClick={() => onSubTabChange('sub-ceklis')}
-            className={`h-8 rounded px-2.5 text-xs font-semibold transition-colors ${
+            className={`min-h-[40px] rounded-md px-3 text-sm font-semibold transition-colors ${
               state.activeSubTab === 'sub-ceklis'
                 ? 'bg-slate-900 text-white hc-active'
-                : 'text-slate-600 hover:bg-slate-100'
+                : 'text-slate-700 hover:bg-slate-100'
             }`}
           >
             Ceklis Loket
@@ -521,10 +599,10 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
           <button
             type="button"
             onClick={() => onSubTabChange('sub-pendamping')}
-            className={`h-8 rounded px-2.5 text-xs font-semibold transition-colors ${
+            className={`min-h-[40px] rounded-md px-3 text-sm font-semibold transition-colors ${
               state.activeSubTab === 'sub-pendamping'
                 ? 'bg-slate-900 text-white hc-active'
-                : 'text-slate-600 hover:bg-slate-100'
+                : 'text-slate-700 hover:bg-slate-100'
             }`}
           >
             Surat Pendamping ({companions.length})
@@ -545,7 +623,7 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
                   aria-haspopup="listbox"
                   aria-expanded={compDropdownOpen}
                   title={activeLabel}
-                  className="flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded border border-slate-300 bg-white px-2.5 text-left text-xs font-medium text-slate-900 outline-none hover:bg-slate-50 focus:border-[#183a63] hc-card"
+                  className="flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded border border-slate-300 bg-white px-2.5 text-left text-xs font-medium text-slate-900 hover:bg-slate-50 focus:border-[#183a63] hc-card"
                 >
                   <span className="min-w-0 flex-1 truncate">{activeLabel}</span>
                   <ChevronDown

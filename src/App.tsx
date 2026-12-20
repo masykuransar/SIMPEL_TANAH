@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Info, AlertTriangle, X } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, Info, AlertTriangle, X } from 'lucide-react';
 import type {
   AppState,
+  FlowStep,
   FontScale,
   FormDataState,
   MainTabId,
-  MobilePaneId,
   PaperSize,
   PreviewSubTabId,
   SketchState,
@@ -27,6 +27,7 @@ import {
 } from './logic/dummyData';
 import { Header } from './components/Header';
 import { ServiceNavigator } from './components/ServiceNavigator';
+import { ServiceSummaryPanel } from './components/ServiceSummaryPanel';
 import { SmartFormPane } from './components/SmartFormPane';
 import { DocumentPreviewPane } from './components/DocumentPreviewPane';
 import { CalculatorTab } from './components/CalculatorTab';
@@ -36,12 +37,19 @@ import BhumiJiplakMap from './components/BhumiJiplakMap';
 import { GlossaryModal, WizardModal } from './components/Modals';
 import { MobileBottomNav } from './components/MobileBottomNav';
 
+const STEP_LABELS: Record<FlowStep, string> = {
+  1: 'Pilih Layanan',
+  2: 'Isi Data',
+  3: 'Cek Syarat',
+  4: 'Cetak',
+};
+
 export default function App() {
   const [state, setState] = useState<AppState>(() => loadPersistedState());
   const [activeTab, setActiveTab] = useState<MainTabId>('tab-form');
-  const [mobilePane, setMobilePane] = useState<MobilePaneId>('form');
-  const [showServiceSidebar, setShowServiceSidebar] = useState<boolean>(true);
-  const [showPreviewPane, setShowPreviewPane] = useState<boolean>(true);
+  const [currentStep, setCurrentStep] = useState<FlowStep>(1);
+  const [returnStep, setReturnStep] = useState<FlowStep>(1);
+  const [mobilePickingService, setMobilePickingService] = useState(false);
 
   const [fontScale, setFontScale] = useState<FontScale>(() => {
     try {
@@ -129,6 +137,33 @@ export default function App() {
     [state.activeServiceId, state.dynState, state.schemeSelection]
   );
 
+  const coreFilled = useMemo(() => {
+    const f = state.form;
+    return [f.nama, f.nik, f.alamat, f.kec, f.kel, f.luas].filter(
+      (v) => String(v || '').trim().length > 0
+    ).length;
+  }, [state.form]);
+
+  const handleSelectStep = useCallback((step: FlowStep) => {
+    setActiveTab('tab-form');
+    setCurrentStep(step);
+    setMobilePickingService(false);
+  }, []);
+
+  const handleOpenTool = useCallback(
+    (tab: MainTabId) => {
+      if (tab === 'tab-form') {
+        setActiveTab('tab-form');
+        return;
+      }
+      if (activeTab === 'tab-form') {
+        setReturnStep(currentStep);
+      }
+      setActiveTab(tab);
+    },
+    [activeTab, currentStep]
+  );
+
   const handleSelectService = useCallback(
     (serviceId: string) => {
       const srv = getServiceById(serviceId);
@@ -145,14 +180,18 @@ export default function App() {
         };
       });
       setActiveTab('tab-form');
-      setMobilePane('form');
-      notify(`Layanan aktif: [${srv.id.toUpperCase()}] ${srv.name}`, 'info');
+      setCurrentStep(1);
+      setMobilePickingService(false);
+      notify(`Layanan dipilih: [${srv.id.toUpperCase()}] ${srv.name}.`, 'info');
     },
     [notify]
   );
 
   const handleOpenMapForService = useCallback(
     (serviceId: string) => {
+      if (activeTab === 'tab-form') {
+        setReturnStep(currentStep);
+      }
       const profile = MAP_SERVICE_PROFILES[serviceId];
       setState((prev) => ({
         ...prev,
@@ -166,7 +205,7 @@ export default function App() {
       }));
       setActiveTab('tab-sketch');
     },
-    []
+    [activeTab, currentStep]
   );
 
   const handleFormChange = useCallback(
@@ -212,7 +251,7 @@ export default function App() {
       activeCompanionKey: key,
     }));
     setActiveTab('tab-form');
-    setMobilePane('preview');
+    setCurrentStep(4);
   }, []);
 
   const handleUpdateSketch = useCallback((updater: (prev: SketchState) => SketchState) => {
@@ -261,7 +300,7 @@ export default function App() {
         };
       });
       setActiveTab('tab-form');
-      setMobilePane('preview');
+      setCurrentStep(4);
       notify('Luas, batas, dan sketsa peta berhasil diterapkan ke formulir & dokumen.', 'success');
     },
     [notify]
@@ -315,7 +354,7 @@ export default function App() {
         activeCompanionKey: 'permohonan_pnbp_25',
       }));
       setActiveTab('tab-form');
-      setMobilePane('preview');
+      setCurrentStep(4);
       notify('Surat Permohonan Keringanan PNBP (s68) siap dilengkapi.', 'success');
     },
     [notify]
@@ -331,7 +370,7 @@ export default function App() {
         activeCompanionKey: 'daftar_pengeluaran_riil_tak',
       }));
       setActiveTab('tab-form');
-      setMobilePane('preview');
+      setCurrentStep(4);
       notify('Templat Daftar Pengeluaran Riil TAK ([TAK-1]) diaktifkan & dibuka.', 'success');
     },
     [notify]
@@ -399,7 +438,7 @@ export default function App() {
   const handleResetClick = useCallback(() => {
     if (!resetArmed) {
       setResetArmed(true);
-      notify('Klik tombol "Hapus Data Kios" sekali lagi dalam 6 detik untuk mengonfirmasi.', 'warning');
+      notify('Klik "Hapus Data Kios" sekali lagi dalam 6 detik untuk mengonfirmasi.', 'warning');
       if (resetTimerRef.current) window.clearTimeout(resetTimerRef.current);
       resetTimerRef.current = window.setTimeout(() => {
         setResetArmed(false);
@@ -412,7 +451,8 @@ export default function App() {
     setState(fresh);
     savePersistedState(fresh);
     setActiveTab('tab-form');
-    setMobilePane('form');
+    setCurrentStep(1);
+    setMobilePickingService(false);
     notify('Seluruh data pemohon & peta di kios telah dibersihkan.', 'success');
   }, [resetArmed, notify]);
 
@@ -420,8 +460,10 @@ export default function App() {
     <div className="min-h-screen bg-[#f4f5f7] text-slate-900 hc-surface">
       <Header
         activeTab={activeTab}
-        onTabChange={setActiveTab}
-        onOpenWizard={() => setWizardOpen(true)}
+        currentStep={currentStep}
+        coreFilled={coreFilled}
+        onSelectStep={handleSelectStep}
+        onOpenTool={handleOpenTool}
         onOpenGlossary={() => setGlossaryOpen(true)}
         onFillDummy={handleFillDummy}
         onClearFormOnly={handleClearFormOnly}
@@ -432,46 +474,62 @@ export default function App() {
         resetArmed={resetArmed}
         onResetClick={handleResetClick}
         sketchPointCount={state.sketch.points.length}
-        showServiceSidebar={showServiceSidebar}
-        onToggleServiceSidebar={() => setShowServiceSidebar((v) => !v)}
-        showPreviewPane={showPreviewPane}
-        onTogglePreviewPane={() => setShowPreviewPane((v) => !v)}
       />
 
       <main className="mx-auto max-w-[1680px]">
-        {/* TAB 1: 3-Pane Smart Workspace with Collapsible Left/Right Panels */}
-        {activeTab === 'tab-form' && (
-          <div
-            className={`grid h-[calc(100vh-96px)] grid-cols-1 ${
-              showServiceSidebar && showPreviewPane
-                ? 'lg:grid-cols-[270px_minmax(0,1fr)_minmax(440px,46%)]'
-                : showServiceSidebar && !showPreviewPane
-                ? 'lg:grid-cols-[270px_minmax(0,1fr)]'
-                : !showServiceSidebar && showPreviewPane
-                ? 'lg:grid-cols-[minmax(0,1fr)_minmax(460px,48%)]'
-                : 'lg:grid-cols-1'
-            }`}
-          >
+        {/* Back bar when viewing a tool from the Alat menu */}
+        {activeTab !== 'tab-form' && (
+          <div className="no-print flex h-12 items-center border-b border-slate-200 bg-white px-4 hc-surface">
+            <button
+              type="button"
+              onClick={() => handleSelectStep(returnStep)}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-[#183a63] hover:bg-slate-100 hc-card"
+            >
+              <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                Kembali ke Langkah {returnStep}: {STEP_LABELS[returnStep]}
+              </span>
+            </button>
+          </div>
+        )}
+
+        {/* 4-STEP APPLICANT FLOW */}
+        {activeTab === 'tab-form' && currentStep === 1 && (
+          <div className="grid h-[calc(100vh-64px)] grid-cols-1 lg:grid-cols-[340px_minmax(0,1fr)]">
             <div
               className={`${
-                mobilePane === 'services' ? 'block' : 'hidden'
-              } h-full min-w-0 overflow-hidden ${showServiceSidebar ? 'lg:block' : 'lg:hidden'}`}
+                mobilePickingService ? 'block' : 'hidden'
+              } h-full min-w-0 overflow-hidden lg:block`}
             >
               <ServiceNavigator
                 activeServiceId={state.activeServiceId}
                 onSelectService={handleSelectService}
-                onClose={() => {
-                  setShowServiceSidebar(false);
-                  if (mobilePane === 'services') setMobilePane('form');
-                }}
+                onClose={
+                  mobilePickingService ? () => setMobilePickingService(false) : undefined
+                }
               />
             </div>
 
             <div
               className={`${
-                mobilePane === 'form' ? 'block' : 'hidden'
+                mobilePickingService ? 'hidden' : 'block'
               } h-full min-w-0 overflow-hidden lg:block`}
             >
+              <ServiceSummaryPanel
+                resolved={resolved}
+                companionCount={companions.length}
+                onSelectScheme={handleSelectScheme}
+                onOpenWizard={() => setWizardOpen(true)}
+                onNextStep={() => setCurrentStep(2)}
+                onOpenMobilePicker={() => setMobilePickingService(true)}
+              />
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'tab-form' && (currentStep === 2 || currentStep === 3) && (
+          <div className="grid h-[calc(100vh-64px)] grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(440px,46%)]">
+            <div className="h-full min-w-0 overflow-hidden">
               <SmartFormPane
                 state={state}
                 resolved={resolved}
@@ -482,22 +540,20 @@ export default function App() {
                 onToggleManualCheck={handleToggleManualCheck}
                 onOpenCompanion={handleOpenCompanion}
                 onOpenMap={() => handleOpenMapForService(state.activeServiceId)}
-                onOpenTakCalc={() => setActiveTab('tab-calc')}
-                showServiceSidebar={showServiceSidebar}
-                onOpenServiceSidebar={() => {
-                  setShowServiceSidebar(true);
-                  setMobilePane('services');
-                }}
-                showPreviewPane={showPreviewPane}
-                onTogglePreviewPane={() => setShowPreviewPane((v) => !v)}
+                onOpenTakCalc={() => handleOpenTool('tab-calc')}
+                section={currentStep === 2 ? 'data' : 'syarat'}
+                onBackStep={() => setCurrentStep(currentStep === 2 ? 1 : 2)}
+                backStepLabel={
+                  currentStep === 2 ? 'Kembali: Pilih Layanan' : 'Kembali: Isi Data'
+                }
+                onNextStep={() => setCurrentStep(currentStep === 2 ? 3 : 4)}
+                nextStepLabel={
+                  currentStep === 2 ? 'Lanjut: Cek Syarat' : 'Lanjut: Cetak'
+                }
               />
             </div>
 
-            <div
-              className={`${
-                mobilePane === 'preview' ? 'block' : 'hidden'
-              } h-full min-w-0 overflow-hidden ${showPreviewPane ? 'lg:block' : 'lg:hidden'}`}
-            >
+            <div className="hidden h-full min-w-0 overflow-hidden lg:block">
               <DocumentPreviewPane
                 state={state}
                 companions={companions}
@@ -514,12 +570,37 @@ export default function App() {
                 onImportJson={handleImportJson}
                 onJumpToMap={() => handleOpenMapForService(state.activeServiceId)}
                 onNotify={notify}
+                stepMode="side"
               />
             </div>
           </div>
         )}
 
-        {/* TAB 2: PNBP, Pajak, TAK & PPAT Simulator */}
+        {activeTab === 'tab-form' && currentStep === 4 && (
+          <div className="h-[calc(100vh-64px)] min-w-0 overflow-hidden">
+            <DocumentPreviewPane
+              state={state}
+              companions={companions}
+              onSubTabChange={(tab: PreviewSubTabId) =>
+                setState((prev) => ({ ...prev, activeSubTab: tab }))
+              }
+              onCompanionKeyChange={(key: string) =>
+                setState((prev) => ({ ...prev, activeCompanionKey: key }))
+              }
+              onPaperSizeChange={(size: PaperSize) =>
+                setState((prev) => ({ ...prev, paperSize: size }))
+              }
+              onUpdateSketch={handleUpdateSketch}
+              onImportJson={handleImportJson}
+              onJumpToMap={() => handleOpenMapForService(state.activeServiceId)}
+              onNotify={notify}
+              stepMode="full"
+              onBackStep={() => setCurrentStep(3)}
+            />
+          </div>
+        )}
+
+        {/* TOOL: PNBP, Pajak, TAK & PPAT Simulator */}
         {activeTab === 'tab-calc' && (
           <CalculatorTab
             state={state}
@@ -530,7 +611,7 @@ export default function App() {
           />
         )}
 
-        {/* TAB 3: Full 73-Service Catalog */}
+        {/* TOOL: Full 73-Service Catalog */}
         {activeTab === 'tab-catalog' && (
           <CatalogTab
             activeServiceId={state.activeServiceId}
@@ -539,7 +620,7 @@ export default function App() {
           />
         )}
 
-        {/* TAB 4: Interactive Map & Parcel Sketch */}
+        {/* TOOL: Interactive Map & Parcel Sketch */}
         {activeTab === 'tab-sketch' && (
           <SketchMapTab
             state={state}
@@ -550,7 +631,7 @@ export default function App() {
           />
         )}
 
-        {/* TAB 5: Bhumi ATR/BPN Mini-Window & Mode Jiplak */}
+        {/* TOOL: Bhumi ATR/BPN Mini-Window & Mode Jiplak */}
         {activeTab === 'tab-bhumi' && (() => {
           const pin = state.sketch.pinpoint;
           const geoPts = state.sketch.mode === 'geo' ? state.sketch.points : [];
@@ -568,15 +649,12 @@ export default function App() {
         })()}
       </main>
 
-      {/* Mobile Bottom Navigation */}
+      {/* Mobile / Tablet Single 4-Step Bottom Navigation */}
       <MobileBottomNav
         activeTab={activeTab}
-        mobilePane={mobilePane}
-        onSelectPane={(pane) => {
-          setActiveTab('tab-form');
-          setMobilePane(pane);
-        }}
-        onOpenMapTab={() => setActiveTab('tab-sketch')}
+        currentStep={currentStep}
+        coreFilled={coreFilled}
+        onSelectStep={handleSelectStep}
       />
 
       {/* Modals */}
@@ -589,7 +667,11 @@ export default function App() {
 
       {/* Non-intrusive Toast Stack */}
       {toasts.length > 0 && (
-        <div className="no-print pointer-events-none fixed right-4 bottom-16 z-50 flex max-w-sm flex-col gap-2 lg:bottom-4">
+        <div
+          role="status"
+          aria-live="polite"
+          className="no-print pointer-events-none fixed top-20 right-4 left-4 z-50 flex flex-col gap-2 sm:left-auto sm:max-w-sm lg:top-auto lg:bottom-4"
+        >
           {toasts.map((t) => {
             const tone =
               t.type === 'success'
@@ -608,17 +690,17 @@ export default function App() {
             return (
               <div
                 key={t.id}
-                className={`pointer-events-auto flex items-start gap-2 rounded-md border px-3 py-2.5 text-xs shadow-lg ${tone}`}
+                className={`pointer-events-auto flex items-start gap-2 rounded-md border px-3 py-2.5 text-sm shadow-lg ${tone}`}
               >
-                <Icon className="mt-0.5 h-4 w-4 shrink-0" />
+                <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="flex-1 leading-snug">{t.msg}</span>
                 <button
                   type="button"
                   onClick={() => setToasts((prev) => prev.filter((item) => item.id !== t.id))}
                   aria-label="Tutup notifikasi"
-                  className="opacity-70 hover:opacity-100"
+                  className="opacity-80 hover:opacity-100"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             );
