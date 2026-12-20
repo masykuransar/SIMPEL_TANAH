@@ -354,6 +354,11 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
         setCache((prev) => {
           const keepScale = Boolean(prev?.scaleLocked) || (Boolean(prev) && !opts.resetCrop && source === 'live');
           const keepPrevTuning = Boolean(prev) && !opts.resetCrop && source === 'live';
+          const hasLockedPin =
+            keepPrevTuning &&
+            (prev?.anchorKind === 'manual_pin' || prev?.anchorKind === 'auto_blue_pin') &&
+            Number.isFinite(prev?.anchorPixelX) &&
+            Number.isFinite(prev?.anchorPixelY);
           const next: BhumiOverlayCache = {
             rawImage,
             imageWidth,
@@ -361,9 +366,9 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
             centerLat: latRef.current,
             centerLng: lngRef.current,
             anchorSource: hasPinpointRef.current ? 'pinpoint' : 'fallback',
-            anchorPixelX: keepPrevTuning && prev?.anchorKind === 'manual_pin' ? prev.anchorPixelX : undefined,
-            anchorPixelY: keepPrevTuning && prev?.anchorKind === 'manual_pin' ? prev.anchorPixelY : undefined,
-            anchorKind: keepPrevTuning && prev?.anchorKind === 'manual_pin' ? 'manual_pin' : 'center',
+            anchorPixelX: hasLockedPin ? prev?.anchorPixelX : undefined,
+            anchorPixelY: hasLockedPin ? prev?.anchorPixelY : undefined,
+            anchorKind: hasLockedPin ? prev?.anchorKind : 'center',
             customMpp: keepScale ? prev?.customMpp : undefined,
             bhumiZoom: keepScale ? prev?.bhumiZoom : undefined,
             zoomDpr: keepScale ? prev?.zoomDpr : (typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1),
@@ -407,6 +412,10 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
             }
             setCache((prev) => {
               if (!prev || prev.rawImage !== rawImage) return prev;
+              // Never overwrite a pin that was already locked (manual or auto)
+              if (prev.anchorKind === 'manual_pin' || prev.anchorKind === 'auto_blue_pin') {
+                return prev;
+              }
               const updated: BhumiOverlayCache = {
                 ...prev,
                 anchorPixelX: tip.x,
@@ -418,8 +427,14 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
               if (opts.fit) onFitBounds(computeBhumiOverlayBounds(updated));
               return updated;
             });
+            // Stop 2.5s auto-polling once pin is locked so the overlay stays rock-solid
+            if (source === 'live') {
+              setAutoSyncCapture(false);
+            }
             setStatus(
-              `Pin biru Bhumi terdeteksi otomatis di (${tip.x}, ${tip.y}) px dan dikunci ke Pinpoint.`
+              source === 'live'
+                ? `Pin biru terkunci di (${tip.x}, ${tip.y}) px. Auto 2.5 dtk dijeda agar gambar diam presisi (klik "Ambil Frame" bila pindah lokasi).`
+                : `Pin biru Bhumi terdeteksi otomatis di (${tip.x}, ${tip.y}) px dan dikunci ke Pinpoint.`
             );
             onNotify('Pin biru Bhumi otomatis disejajarkan ke Pinpoint!', 'success');
           });
@@ -444,7 +459,7 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
       }
       setCache((prev) => {
         if (!prev) return prev;
-        const updated: BhumiOverlayCache = {
+        return {
           ...prev,
           anchorPixelX: tip.x,
           anchorPixelY: tip.y,
@@ -452,11 +467,13 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
           offsetLatM: 0,
           offsetLngM: 0,
         };
-        onFitBounds(computeBhumiOverlayBounds(updated));
-        return updated;
       });
-      setStatus(`Pin biru ditemukan di (${tip.x}, ${tip.y}) px dan disejajarkan ke Pinpoint.`);
-      onNotify('Pin biru Bhumi terdeteksi & disejajarkan.', 'success');
+      // Freeze live auto-polling immediately so the locked overlay never jumps up/down again
+      setAutoSyncCapture(false);
+      setStatus(
+        `Pin biru terkunci di (${tip.x}, ${tip.y}) px dan diam presisi. Auto 2.5 dtk dijeda (klik "Ambil Frame" untuk perbarui).`
+      );
+      onNotify('Pin biru Bhumi terkunci diam di Pinpoint!', 'success');
     };
 
     const handleApplyBhumiCoord = () => {
@@ -671,6 +688,7 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
         liveStreamRef.current = stream;
         liveVideoRef.current = video;
         setIsLive(true);
+        setAutoSyncCapture(true);
         isLiveRef.current = true;
 
         const track = stream.getVideoTracks()[0];
@@ -835,7 +853,7 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
       if (pickerMode === 'anchor_pin') {
         setCache((prev) => {
           if (!prev) return prev;
-          const updated: BhumiOverlayCache = {
+          return {
             ...prev,
             anchorPixelX: rawX,
             anchorPixelY: rawY,
@@ -846,14 +864,13 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
             offsetLatM: 0,
             offsetLngM: 0,
           };
-          onFitBounds(computeBhumiOverlayBounds(updated));
-          return updated;
         });
+        setAutoSyncCapture(false);
         setPickerMode(null);
         setStatus(
-          `Ujung pin biru ditandai di (${rawX}, ${rawY}) px dan terkunci tepat ke Pinpoint.`
+          `Ujung pin biru dikunci manual di (${rawX}, ${rawY}) px. Auto 2.5 dtk dijeda agar diam presisi.`
         );
-        onNotify('Overlay Bhumi terkunci presisi di Pinpoint!', 'success');
+        onNotify('Overlay Bhumi terkunci diam di Pinpoint!', 'success');
       } else if (pickerMode === 'scale_landmark') {
         setScaleImagePt({ x: rawX, y: rawY });
         setPickerMode(null);
