@@ -187,6 +187,9 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
     const deleteTimerRef = useRef<number | null>(null);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+    const cacheRef = useRef<BhumiOverlayCache | null>(null);
+    cacheRef.current = cache;
+
     const latRef = useRef(centerLat);
     const lngRef = useRef(centerLng);
     const hasPinpointRef = useRef(hasPinpoint);
@@ -387,8 +390,14 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
           return next;
         });
 
-        // Auto-detect Bhumi's blue teardrop pin on every new paste/drop/upload or first live frame
-        if (source !== 'live' || opts.resetCrop) {
+        // Auto-detect Bhumi's blue teardrop pin on paste/drop/upload, first live frame,
+        // or any subsequent live frame while no pin is locked yet
+        const needAutoDetect =
+          source !== 'live' ||
+          opts.resetCrop ||
+          !cacheRef.current ||
+          cacheRef.current.anchorKind === 'center';
+        if (needAutoDetect) {
           void runBluePinDetectionFromDataUrl(rawImage).then((tip) => {
             if (!tip) {
               setStatus(

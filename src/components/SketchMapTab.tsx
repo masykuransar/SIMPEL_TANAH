@@ -1953,7 +1953,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
         <aside
           className={`${
             sideOpen ? 'flex' : 'hidden'
-          } w-full shrink-0 flex-col border-t border-slate-200 bg-white lg:h-full lg:w-[400px] lg:border-t-0 lg:border-l hc-surface`}
+          } w-full min-w-0 shrink-0 flex-col overflow-x-hidden border-t border-slate-200 bg-white lg:h-full lg:w-[400px] lg:border-t-0 lg:border-l hc-surface`}
         >
           <div
             role="tablist"

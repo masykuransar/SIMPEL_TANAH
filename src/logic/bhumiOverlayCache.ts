@@ -250,13 +250,10 @@ export function detectBhumiBluePinTip(
   const { width, height, data } = imageData;
   if (width < 40 || height < 40) return null;
 
+  // Tuned from real Bhumi ATR/BPN screenshots (both full-res PNG and 65%-opacity JPEG over water)
   const isPinBlue = (r: number, g: number, b: number): boolean =>
-    b >= 70 && b <= 185 && g >= 40 && g <= 145 && r <= 75 && b - r >= 45 && b >= g;
+    b >= 60 && b <= 190 && g >= 35 && g <= 150 && r <= 80 && b - r >= 38 && b >= g;
 
-  const isBrightWhite = (r: number, g: number, b: number): boolean =>
-    r >= 225 && g >= 225 && b >= 225;
-
-  // Build coarse visited mask to find connected blue blobs shaped like the pin
   const stride = width >= 900 || height >= 900 ? 2 : 1;
   const gw = Math.ceil(width / stride);
   const gh = Math.ceil(height / stride);
@@ -283,6 +280,9 @@ export function detectBhumiBluePinTip(
       let minY = py;
       let maxY = py;
       let count = 0;
+      let sumR = 0;
+      let sumG = 0;
+      let sumB = 0;
 
       while (stack.length > 0) {
         const cur = stack.pop()!;
@@ -290,6 +290,10 @@ export function detectBhumiBluePinTip(
         const cy = (cur - cx) / gw;
         const rx = cx * stride;
         const ry = cy * stride;
+        const cDi = (ry * width + rx) * 4;
+        sumR += data[cDi];
+        sumG += data[cDi + 1];
+        sumB += data[cDi + 2];
         count++;
         if (rx < minX) minX = rx;
         if (rx > maxX) maxX = rx;
@@ -317,29 +321,46 @@ export function detectBhumiBluePinTip(
 
       const bw = maxX - minX + 1;
       const bh = maxY - minY + 1;
-      if (count < 18 || count > 6000) continue;
-      if (bw < 12 || bw > 110 || bh < 16 || bh > 140) continue;
+      if (count < 14 || count > 6000) continue;
+      if (bw < 12 || bw > 120 || bh < 15 || bh > 150) continue;
       const ratio = bh / bw;
-      if (ratio < 1.0 || ratio > 1.9) continue;
+      if (ratio < 0.95 || ratio > 1.95) continue;
 
-      // Verify bright white center hole inside upper-middle of teardrop
-      let whiteHits = 0;
+      const meanLum = (sumR + sumG + sumB) / (3 * count);
+
+      // Inner hole is noticeably brighter than the dark-blue ring (handles anti-aliased cyan-white & low opacity)
+      let holeBright = 0;
       let holeSamples = 0;
-      const hx0 = Math.round(minX + bw * 0.25);
-      const hx1 = Math.round(maxX - bw * 0.25);
-      const hy0 = Math.round(minY + bh * 0.16);
-      const hy1 = Math.round(minY + bh * 0.62);
+      let holeMax = 0;
+      const hx0 = Math.round(minX + bw * 0.28);
+      const hx1 = Math.round(maxX - bw * 0.28);
+      const hy0 = Math.round(minY + bh * 0.18);
+      const hy1 = Math.round(minY + bh * 0.6);
       for (let y = hy0; y <= hy1; y += stride) {
         for (let x = hx0; x <= hx1; x += stride) {
-          holeSamples++;
           const hDi = (y * width + x) * 4;
-          if (isBrightWhite(data[hDi], data[hDi + 1], data[hDi + 2])) whiteHits++;
+          const lum = (data[hDi] + data[hDi + 1] + data[hDi + 2]) / 3;
+          holeSamples++;
+          if (lum > holeMax) holeMax = lum;
+          if (lum >= meanLum + 55 || lum >= 195) holeBright++;
         }
       }
-      const holeRatio = holeSamples > 0 ? whiteHits / holeSamples : 0;
-      if (holeRatio < 0.08 || holeRatio > 0.72) continue;
+      const holeRatio = holeSamples > 0 ? holeBright / holeSamples : 0;
+      if (holeRatio < 0.08 || holeRatio > 0.78 || holeMax < 175) continue;
 
-      // Compute tip as average x of bottom-most blue rows
+      // Require teardrop shape: upper head wider than bottom tip
+      const topRow = Math.min(height - 1, Math.round(minY + bh * 0.3));
+      const botRow = Math.min(height - 1, Math.max(minY, maxY - stride));
+      let topW = 0;
+      let botW = 0;
+      for (let x = minX; x <= maxX; x += stride) {
+        const tDi = (topRow * width + x) * 4;
+        const bDi = (botRow * width + x) * 4;
+        if (isPinBlue(data[tDi], data[tDi + 1], data[tDi + 2])) topW++;
+        if (isPinBlue(data[bDi], data[bDi + 1], data[bDi + 2])) botW++;
+      }
+      if (botW > Math.max(1, topW * 0.75)) continue;
+
       let sumTipX = 0;
       let tipCount = 0;
       for (let y = Math.max(minY, maxY - Math.max(2, stride * 2)); y <= maxY; y++) {
@@ -354,12 +375,11 @@ export function detectBhumiBluePinTip(
       const tipX = tipCount > 0 ? Math.round(sumTipX / tipCount) : Math.round((minX + maxX) / 2);
       const tipY = maxY;
 
-      // Prefer pins closer to expected Bhumi aspect ratio (1.35) & center of frame
       const distCenter =
         Math.hypot(tipX - width / 2, tipY - height / 2) / Math.hypot(width, height);
       const confidence = Math.max(
         0,
-        1 - Math.abs(ratio - 1.35) * 0.7 - distCenter * 0.6 + Math.min(0.25, holeRatio)
+        1 - Math.abs(ratio - 1.25) * 0.6 - distCenter * 0.5 + Math.min(0.3, holeRatio)
       );
       if (!best || confidence > best.confidence) {
         best = { x: tipX, y: tipY, confidence };
