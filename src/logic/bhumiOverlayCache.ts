@@ -7,6 +7,7 @@ export interface BhumiOverlayCache {
   imageHeight: number;
   centerLat: number;
   centerLng: number;
+  anchorSource?: 'pinpoint' | 'fallback';
   deltaLat: number;
   refWidth: number;
   refHeight: number;
@@ -27,6 +28,9 @@ export interface BhumiOverlayCache {
 export interface BhumiRenderState {
   dataUrl: string;
   bounds: [[number, number], [number, number]];
+  centerLat: number;
+  centerLng: number;
+  anchorSource: 'pinpoint' | 'fallback';
   opacity: number;
   visible: boolean;
   isLive: boolean;

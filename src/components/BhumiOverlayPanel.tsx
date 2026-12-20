@@ -54,6 +54,10 @@ export interface BhumiOverlayHandle {
 interface BhumiOverlayPanelProps {
   centerLat: number;
   centerLng: number;
+  hasPinpoint: boolean;
+  pinpointLat?: number;
+  pinpointLng?: number;
+  onRequestSetPinpoint?: () => void;
   onRenderChange: (state: BhumiRenderState | null) => void;
   onFitBounds: (bounds: [[number, number], [number, number]]) => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'warning' | 'danger') => void;
@@ -80,7 +84,17 @@ function detectSourceAspect(imgW: number, imgH: number, mode: BhumiAspectMode): 
 
 export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPanelProps>(
   function BhumiOverlayPanel(
-    { centerLat, centerLng, onRenderChange, onFitBounds, onNotify },
+    {
+      centerLat,
+      centerLng,
+      hasPinpoint,
+      pinpointLat,
+      pinpointLng,
+      onRequestSetPinpoint,
+      onRenderChange,
+      onFitBounds,
+      onNotify,
+    },
     ref
   ) {
     const [expanded, setExpanded] = useState(true);
@@ -113,16 +127,26 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
 
     const latRef = useRef(centerLat);
     const lngRef = useRef(centerLng);
+    const hasPinpointRef = useRef(hasPinpoint);
     const deltaRef = useRef(deltaLat);
     const windowModeRef = useRef(windowMode);
     const isLiveRef = useRef(false);
     const autoOpenRef = useRef(false);
+    const lastOpenAtRef = useRef(0);
+    const lastOpenedCoordRef = useRef('');
+    const [bhumiOpenedOnce, setBhumiOpenedOnce] = useState(false);
     const lastRefSizeRef = useRef<{ width: number; height: number }>(
       getSuggestedWindowSize('full')
     );
 
-    latRef.current = centerLat;
-    lngRef.current = centerLng;
+    const effectiveLat =
+      hasPinpoint && Number.isFinite(pinpointLat) ? (pinpointLat as number) : centerLat;
+    const effectiveLng =
+      hasPinpoint && Number.isFinite(pinpointLng) ? (pinpointLng as number) : centerLng;
+
+    latRef.current = effectiveLat;
+    lngRef.current = effectiveLng;
+    hasPinpointRef.current = hasPinpoint;
     deltaRef.current = deltaLat;
     windowModeRef.current = windowMode;
     isLiveRef.current = isLive;
@@ -220,6 +244,9 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
       onRenderChange({
         dataUrl: croppedUrl,
         bounds,
+        centerLat: cache.centerLat,
+        centerLng: cache.centerLng,
+        anchorSource: cache.anchorSource || 'fallback',
         opacity: cache.opacity,
         visible: cache.showOverlay,
         isLive,
@@ -259,6 +286,7 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
             imageHeight,
             centerLat: latRef.current,
             centerLng: lngRef.current,
+            anchorSource: hasPinpointRef.current ? 'pinpoint' : 'fallback',
             deltaLat: deltaRef.current,
             refWidth: refSize.width,
             refHeight: refSize.height,
@@ -281,6 +309,9 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
           return next;
         });
 
+        const anchorNote = hasPinpointRef.current
+          ? `terkunci di Pinpoint (${latRef.current.toFixed(6)}, ${lngRef.current.toFixed(6)})`
+          : 'BELUM memakai Pinpoint (pasang Pinpoint agar koordinat akurat)';
         const srcLabel =
           source === 'live'
             ? 'Live capture'
@@ -290,7 +321,7 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
             ? 'Drop gambar'
             : 'Unggah file';
         setStatus(
-          `${srcLabel} dimuat & disimpan ke cache (${imageWidth}x${imageHeight} px).`
+          `${srcLabel} dimuat & disimpan (${imageWidth}x${imageHeight} px) - ${anchorNote}.`
         );
       },
       [onFitBounds]
@@ -378,12 +409,45 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
     }, [grabLiveFrame]);
 
     const openBhumiWindow = useCallback(
-      (mode: BhumiAspectMode = windowModeRef.current, lat = latRef.current, lng = lngRef.current) => {
+      (
+        mode: BhumiAspectMode = windowModeRef.current,
+        lat = latRef.current,
+        lng = lngRef.current,
+        forceFreshTab = false
+      ) => {
         const size = getSuggestedWindowSize(mode);
         lastRefSizeRef.current = size;
-        const url = buildBhumiUrl(lat, lng, deltaRef.current, size.width, size.height);
         const coordText = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
         navigator.clipboard?.writeText?.(coordText).catch(() => {});
+
+        const now = Date.now();
+        const isRepeatSameCoord =
+          !forceFreshTab &&
+          lastOpenedCoordRef.current === coordText &&
+          now - lastOpenAtRef.current < 15000;
+
+        if (isRepeatSameCoord) {
+          if (miniTabRef.current && !miniTabRef.current.closed) {
+            try {
+              miniTabRef.current.focus();
+            } catch {
+              // Ignore cross-origin focus
+            }
+          }
+          setStatus(
+            `Bhumi untuk ${coordText} baru saja dibuka. Koordinat sudah disalin: gunakan tab Bhumi yang sudah terbuka (hindari batas muat ulang dari server Bhumi), atau klik "Muat Ulang Paksa".`
+          );
+          onNotify(
+            'Koordinat Pinpoint disalin. Gunakan tab Bhumi yang sudah terbuka agar tidak gagal muat ulang.',
+            'warning'
+          );
+          return false;
+        }
+
+        const url = buildBhumiUrl(lat, lng, deltaRef.current, size.width, size.height);
+        lastOpenAtRef.current = now;
+        lastOpenedCoordRef.current = coordText;
+        setBhumiOpenedOnce(true);
 
         if (mode === 'mini') {
           const sx = typeof window.screenX === 'number' ? window.screenX : 0;
@@ -391,11 +455,13 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
           const ow = window.outerWidth || window.innerWidth || 1280;
           const left = Math.max(0, Math.round(sx + ow - size.width - 20));
           const top = Math.max(0, Math.round(sy + 60));
+          // Reuse named popup only when opening a NEW coordinate; forceFreshTab opens a fresh one
+          const target = forceFreshTab ? `bhumiMini_${now}` : 'bhumiMiniTab';
           let popupWin: Window | null = null;
           try {
             popupWin = window.open(
               url,
-              'bhumiMiniTab',
+              target,
               `popup=yes,width=${size.width},height=${size.height},left=${left},top=${top},resizable=yes,scrollbars=yes`
             );
           } catch {
@@ -409,7 +475,9 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
             } catch {
               // Cross-origin focus ignored
             }
-            setStatus(`Mini-window Bhumi (${size.width}x${size.height}) diarahkan ke ${coordText}.`);
+            setStatus(
+              `Mini-window Bhumi (${size.width}x${size.height}) dibuka ke ${coordText}. Jika gagal muat ulang kedua kali, tempel koordinat di tab Bhumi yang sudah terbuka.`
+            );
             if (isLiveRef.current) scheduleDelayedGrab();
             return true;
           }
@@ -417,15 +485,20 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
           return false;
         }
 
-        const tab = window.open(url, '_blank', 'noopener,noreferrer');
+        // Open a distinct tab when user explicitly requests forceFreshTab so browser doesn't reuse stuck state
+        const tab = window.open(
+          url,
+          forceFreshTab ? '_blank' : 'bhumiFullTab',
+          'noopener,noreferrer'
+        );
         setStatus(
           tab
-            ? `Tab penuh Bhumi (${size.width}x${size.height}) dibuka ke ${coordText}.`
-            : 'Tab baru diblokir browser. Klik link Bhumi di bawah.'
+            ? `Tab Bhumi (${size.width}x${size.height}) dibuka ke ${coordText}. Koordinat Pinpoint otomatis disalin ke clipboard.`
+            : 'Tab baru diblokir browser. Klik link Bhumi atau "Salin Koordinat".'
         );
         return Boolean(tab);
       },
-      [scheduleDelayedGrab]
+      [onNotify, scheduleDelayedGrab]
     );
 
     const startLiveCapture = async () => {
@@ -534,9 +607,19 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
       }
     };
 
+    const handleCopyCoord = async () => {
+      const coordText = `${effectiveLat.toFixed(6)}, ${effectiveLng.toFixed(6)}`;
+      const ok = await copyTextReliable(coordText);
+      setStatus(
+        ok
+          ? `Koordinat ${hasPinpoint ? 'Pinpoint' : 'sementara'} disalin: ${coordText}. Tempel di kotak cari Bhumi yang sudah terbuka.`
+          : 'Gagal menyalin koordinat.'
+      );
+    };
+
     const handleCopyLink = async () => {
       const sz = getSuggestedWindowSize(windowMode);
-      const url = buildBhumiUrl(centerLat, centerLng, deltaLat, sz.width, sz.height);
+      const url = buildBhumiUrl(effectiveLat, effectiveLng, deltaLat, sz.width, sz.height);
       const ok = await copyTextReliable(url);
       setStatus(ok ? 'Link Bhumi ATR/BPN disalin.' : 'Gagal menyalin link.');
     };
@@ -587,13 +670,18 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
               ...prev,
               centerLat: latRef.current,
               centerLng: lngRef.current,
+              anchorSource: hasPinpointRef.current ? 'pinpoint' : 'fallback',
               deltaLat: deltaRef.current,
               offsetLatM: 0,
               offsetLngM: 0,
             }
           : prev
       );
-      setStatus('Pusat overlay Bhumi dipindahkan ke titik peta saat ini.');
+      setStatus(
+        hasPinpointRef.current
+          ? `Overlay Bhumi dikunci tepat ke Pinpoint (${latRef.current.toFixed(6)}, ${lngRef.current.toFixed(6)}).`
+          : 'Pusat overlay Bhumi dipindahkan ke titik peta saat ini (pasang Pinpoint agar presisi).'
+      );
     };
 
     // Expose controls to SketchMapTab's floating on-map pill & drop handler
@@ -630,13 +718,16 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
 
     const previewSize = getSuggestedWindowSize(windowMode);
     const activeUrl = buildBhumiUrl(
-      centerLat,
-      centerLng,
+      effectiveLat,
+      effectiveLng,
       deltaLat,
       previewSize.width,
       previewSize.height
     );
     const croppedDims = cache ? getCroppedDimensions(cache) : null;
+    const activeBounds = cache ? computeBhumiOverlayBounds(cache) : null;
+    const boundsCenterLat = activeBounds ? (activeBounds[0][0] + activeBounds[1][0]) / 2 : effectiveLat;
+    const boundsCenterLng = activeBounds ? (activeBounds[0][1] + activeBounds[1][1]) / 2 : effectiveLng;
 
     return (
       <div className="rounded-lg border border-slate-200 bg-white hc-card">
@@ -677,6 +768,52 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
 
         {expanded && (
           <div className="space-y-4 border-t border-slate-200 p-4 text-sm">
+            {/* Pinpoint Authoritative Anchor Bar */}
+            <div
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2.5 text-xs ${
+                hasPinpoint
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+                  : 'border-amber-300 bg-amber-50 text-amber-950'
+              } hc-alert`}
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5 font-bold">
+                  <Crosshair className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {hasPinpoint ? 'Acuan Koordinat: Pinpoint' : 'Belum Ada Pinpoint Acuan'}
+                  </span>
+                  <span className="font-mono-num font-semibold">
+                    ({effectiveLat.toFixed(6)}, {effectiveLng.toFixed(6)})
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[11px] opacity-90">
+                  {hasPinpoint
+                    ? 'Tengah hasil tempel / Live Capture selalu dikunci tepat ke koordinat Pinpoint ini.'
+                    : 'Pasang Pinpoint di lokasi lahan dulu agar posisi hasil tempel Bhumi akurat sesuai koordinat sebenarnya.'}
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                {onRequestSetPinpoint && (
+                  <button
+                    type="button"
+                    onClick={onRequestSetPinpoint}
+                    className="min-h-[36px] rounded border border-[#183a63] bg-white px-2.5 text-xs font-semibold text-[#183a63] hover:bg-slate-50 hc-card"
+                  >
+                    {hasPinpoint ? 'Geser Pinpoint' : 'Pasang Pinpoint'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void handleCopyCoord()}
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 hc-card"
+                  title="Salin koordinat Pinpoint untuk ditempel di kotak cari tab Bhumi"
+                >
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Salin Koordinat</span>
+                </button>
+              </div>
+            </div>
+
             {/* Step 1: Window mode & zoom */}
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <div>
@@ -831,6 +968,15 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
                 >
                   Bhumi /peta
                 </a>
+                {bhumiOpenedOnce && (
+                  <button
+                    type="button"
+                    onClick={() => openBhumiWindow(windowMode, effectiveLat, effectiveLng, true)}
+                    className="font-semibold text-[#183a63] underline underline-offset-2 hover:text-[#122c4d]"
+                  >
+                    Muat Ulang Paksa
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => void handleCopyLink()}
@@ -891,10 +1037,18 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
                     </button>
                     <button
                       type="button"
+                      onClick={recenterCacheToMap}
+                      className="inline-flex min-h-[36px] items-center gap-1 rounded border border-emerald-300 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 hc-card"
+                      title="Kunci ulang titik tengah overlay tepat ke Pinpoint aktif"
+                    >
+                      <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Kunci ke Pinpoint</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => onFitBounds(computeBhumiOverlayBounds(cache))}
                       className="inline-flex min-h-[36px] items-center gap-1 rounded border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 hc-card"
                     >
-                      <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Fokus</span>
                     </button>
                     <button
@@ -936,6 +1090,13 @@ export const BhumiOverlayPanel = forwardRef<BhumiOverlayHandle, BhumiOverlayPane
                 {/* Precision Full-Window Calibration */}
                 {showCalibration && (
                   <div className="space-y-3 border-t border-slate-200 pt-3">
+                    <p className="text-[11px] text-slate-600 hc-muted">
+                      Potong bar atas/bawah browser hingga tersisa bidang peta saja. Titik tengah hasil potongan otomatis terkunci di koordinat{' '}
+                      <strong className="font-mono-num text-slate-900">
+                        {boundsCenterLat.toFixed(6)}, {boundsCenterLng.toFixed(6)}
+                      </strong>
+                      {cache.anchorSource === 'pinpoint' ? ' (Pinpoint).' : ' (fallback, belum dikunci ke Pinpoint).'}
+                    </p>
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                       {(
                         [

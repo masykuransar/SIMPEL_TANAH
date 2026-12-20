@@ -342,6 +342,14 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
       opacity: bhumiRender.opacity,
       interactive: false,
     }).addTo(bg);
+    // Subtle center crosshair to visually verify exact Pinpoint anchor alignment
+    L.circleMarker([bhumiRender.centerLat, bhumiRender.centerLng], {
+      radius: 7,
+      color: bhumiRender.anchorSource === 'pinpoint' ? '#059669' : '#d97706',
+      weight: 2,
+      fill: false,
+      interactive: false,
+    }).addTo(bg);
   }, [bhumiRender, sketch.mode]);
 
   const handleFitBhumiBounds = useCallback(
@@ -2002,6 +2010,17 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
               ref={bhumiRef}
               centerLat={bhumiCenter.lat}
               centerLng={bhumiCenter.lng}
+              hasPinpoint={Boolean(sketch.pinpoint)}
+              pinpointLat={sketch.pinpoint?.lat}
+              pinpointLng={sketch.pinpoint?.lon}
+              onRequestSetPinpoint={() => {
+                if (sketch.mode !== 'geo') {
+                  onUpdateSketch((prev) => ({ ...prev, mode: 'geo' }));
+                }
+                setClickTool('pinpoint');
+                mapContainerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                onNotify('Klik lokasi lahan di peta satelit untuk memasang Pinpoint acuan Bhumi.', 'info');
+              }}
               onRenderChange={setBhumiRender}
               onFitBounds={handleFitBhumiBounds}
               onNotify={onNotify}
