@@ -23,6 +23,7 @@ import {
 import type {
   AppState,
   BasemapKey,
+  FlowStep,
   PaperSize,
   PreviewSubTabId,
   SketchLabelOffset,
@@ -61,6 +62,7 @@ interface DocumentPreviewPaneProps {
   onUpdateSketch: (updater: (prev: SketchState) => SketchState) => void;
   onImportJson: (jsonText: string) => void;
   onJumpToMap: () => void;
+  onJumpToStep?: (step: FlowStep) => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'warning' | 'danger') => void;
   stepMode?: 'side' | 'full';
   onBackStep?: () => void;
@@ -75,6 +77,7 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
   onUpdateSketch,
   onImportJson,
   onJumpToMap,
+  onJumpToStep,
   onNotify,
   stepMode = 'side',
   onBackStep,
@@ -393,31 +396,31 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
             role="group"
             aria-label="Ukuran kertas"
           >
-            <button
-              type="button"
-              onClick={() => onPaperSizeChange('f4')}
-              aria-pressed={state.paperSize === 'f4'}
-              className={`min-h-[44px] px-3 text-sm font-bold ${
-                state.paperSize === 'f4'
-                  ? 'bg-[#183a63] text-white hc-active'
-                  : 'text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              F4
-            </button>
-            <button
-              type="button"
-              onClick={() => onPaperSizeChange('a4')}
-              aria-pressed={state.paperSize === 'a4'}
-              className={`min-h-[44px] px-3 text-sm font-bold ${
-                state.paperSize === 'a4'
-                  ? 'bg-[#183a63] text-white hc-active'
-                  : 'text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              A4
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => onPaperSizeChange('f4')}
+                aria-pressed={state.paperSize === 'f4'}
+                className={`min-h-[44px] px-3 text-sm font-bold ${
+                  state.paperSize === 'f4'
+                    ? 'bg-[var(--action-primary)] text-white hc-active'
+                    : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                F4
+              </button>
+              <button
+                type="button"
+                onClick={() => onPaperSizeChange('a4')}
+                aria-pressed={state.paperSize === 'a4'}
+                className={`min-h-[44px] px-3 text-sm font-bold ${
+                  state.paperSize === 'a4'
+                    ? 'bg-[var(--action-primary)] text-white hc-active'
+                    : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                A4
+              </button>
+            </div>
 
           {/* Primary Document Output Actions */}
           <div className="flex flex-wrap items-center gap-1.5">
@@ -425,7 +428,7 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
               type="button"
               disabled={isExportingPdf}
               onClick={handleExportPdf}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[#183a63] px-4 text-sm font-bold text-white hover:bg-[#122c4d] disabled:opacity-60 hc-active"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[var(--action-primary)] px-4 text-sm font-bold text-white hover:bg-[var(--action-primary-hover)] disabled:opacity-60 hc-active"
               title="Unduh semua dokumen dalam satu berkas PDF"
             >
               <FileDown className={`h-4 w-4 ${isExportingPdf ? 'animate-pulse' : ''}`} aria-hidden="true" />
@@ -543,32 +546,59 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
           </div>
         </div>
 
-        {/* Readiness Strip */}
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-2 text-xs text-slate-700 hc-muted">
-          <span className="inline-flex items-center gap-1 font-medium">
+        {/* Actionable Readiness Strip (1-click jump to fix gaps) */}
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2 text-xs text-slate-700 hc-muted">
+          <button
+            type="button"
+            onClick={() => onJumpToStep?.(2)}
+            disabled={!onJumpToStep}
+            title="Lompat ke Langkah 2 untuk melengkapi data inti"
+            className={`inline-flex min-h-[30px] items-center gap-1 rounded border px-2 font-semibold transition-colors disabled:cursor-default hc-card ${
+              readiness.coreFilled === 6
+                ? 'border-[var(--state-healthy-border)] bg-[var(--state-healthy-bg)] text-[var(--state-healthy)]'
+                : 'border-[var(--state-warning-border)] bg-[var(--state-warning-bg)] text-[var(--state-warning)] hover:opacity-90'
+            }`}
+          >
             {readiness.coreFilled === 6 ? (
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             ) : (
-              <AlertCircle className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             )}
             <span className="font-mono-num">Data Inti {readiness.coreFilled}/6</span>
-          </span>
-          <span>·</span>
-          <span className={readiness.nikOk ? 'font-medium text-emerald-700' : 'text-slate-600'}>
-            NIK {readiness.nikOk ? 'Valid' : 'Belum 16 digit'}
-          </span>
-          <span>·</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onJumpToStep?.(2)}
+            disabled={!onJumpToStep}
+            title="Lompat ke Langkah 2 untuk memeriksa NIK"
+            className={`inline-flex min-h-[30px] items-center gap-1 rounded border px-2 font-semibold transition-colors disabled:cursor-default hc-card ${
+              readiness.nikOk
+                ? 'border-[var(--state-healthy-border)] bg-[var(--state-healthy-bg)] text-[var(--state-healthy)]'
+                : 'border-[var(--state-warning-border)] bg-[var(--state-warning-bg)] text-[var(--state-warning)] hover:opacity-90'
+            }`}
+          >
+            {readiness.nikOk ? (
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span>NIK {readiness.nikOk ? 'Valid' : 'Belum 16 digit'}</span>
+          </button>
+
           <button
             type="button"
             onClick={onJumpToMap}
-            className="font-mono-num underline decoration-slate-400 underline-offset-2 hover:text-[#183a63]"
+            className="inline-flex min-h-[30px] items-center gap-1 rounded border border-slate-300 bg-white px-2 font-mono-num font-semibold text-slate-800 hover:bg-slate-100 hc-card"
           >
-            Sketsa Peta: {readiness.pts} titik
-            {readiness.areaMatch !== null
-              ? readiness.areaMatch
-                ? ' (Luas cocok)'
-                : ' (Cek selisih luas)'
-              : ''}
+            <span>
+              Sketsa Peta: {readiness.pts} titik
+              {readiness.areaMatch !== null
+                ? readiness.areaMatch
+                  ? ' (Luas cocok)'
+                  : ' (Cek selisih luas)'
+                : ''}
+            </span>
           </button>
         </div>
 

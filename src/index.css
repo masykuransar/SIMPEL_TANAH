@@ -6,6 +6,28 @@
     --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     --font-doc: 'Bookman Old Style', Georgia, 'Times New Roman', serif;
+
+    /* Static UI Action Tokens (UX Movement: component roles) */
+    --action-primary: #183a63;
+    --action-primary-hover: #122c4d;
+    --action-neutral-bg: #f1f5f9;
+    --action-caution: #b45309;
+    --action-destructive: #b91c1c;
+    --action-destructive-hover: #991b1b;
+
+    /* Dynamic Data State Tokens (UX Movement: data threshold roles) */
+    --state-healthy: #15803d;
+    --state-healthy-bg: #f0fdf4;
+    --state-healthy-border: #86efac;
+    --state-warning: #a16207;
+    --state-warning-bg: #fefce8;
+    --state-warning-border: #fde047;
+    --state-critical: #b91c1c;
+    --state-critical-bg: #fef2f2;
+    --state-critical-border: #fca5a5;
+    --state-neutral: #475569;
+    --state-neutral-bg: #f8fafc;
+    --state-neutral-border: #e2e8f0;
   }
 
   html {

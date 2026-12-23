@@ -51,7 +51,7 @@ export const ServiceNavigator: React.FC<ServiceNavigatorProps> = ({
   return (
     <aside className="flex h-full flex-col border-r border-slate-200 bg-white hc-surface">
       {/* Search Header */}
-      <div className="border-b border-slate-200 p-3">
+      <div className="border-b border-slate-200 bg-slate-50/70 p-3 hc-surface">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-slate-800 hc-muted">
             Daftar Layanan (73)
@@ -117,8 +117,8 @@ export const ServiceNavigator: React.FC<ServiceNavigatorProps> = ({
                     onClick={() => onSelectService(id)}
                     className={`flex min-h-[44px] w-full items-center gap-2 rounded-md border px-2.5 py-2 text-left text-sm font-medium transition-colors ${
                       active
-                        ? 'border-[#183a63] bg-[#183a63] text-white hc-active'
-                        : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-300 hover:bg-slate-100 hc-card'
+                        ? 'border-[var(--action-primary)] bg-[var(--action-primary)] text-white hc-active'
+                        : 'border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-100 hc-card'
                     }`}
                     title={`${id.toUpperCase()} - ${srv.name}`}
                   >
@@ -160,7 +160,7 @@ export const ServiceNavigator: React.FC<ServiceNavigatorProps> = ({
                     aria-expanded={isOpen}
                     className={`flex min-h-[44px] w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm font-semibold transition-colors ${
                       hasActive
-                        ? 'bg-slate-100 text-[#183a63]'
+                        ? 'bg-slate-100 text-[var(--action-primary)]'
                         : 'bg-slate-50/70 text-slate-800 hover:bg-slate-100'
                     }`}
                   >
@@ -189,7 +189,7 @@ export const ServiceNavigator: React.FC<ServiceNavigatorProps> = ({
                             title={`${srv.id.toUpperCase()} - ${srv.name}`}
                             className={`flex min-h-[44px] w-full items-start gap-2 px-3 py-2.5 text-left text-sm transition-colors ${
                               isActive
-                                ? 'bg-[#183a63] font-semibold text-white hc-active'
+                                ? 'bg-[var(--action-primary)] font-semibold text-white hc-active'
                                 : 'bg-white text-slate-800 hover:bg-slate-50'
                             }`}
                           >

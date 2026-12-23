@@ -6,6 +6,7 @@ import {
   Copy,
   ExternalLink,
   FilePlus2,
+  Info,
   MapPin,
   Navigation,
   Scale,
@@ -39,16 +40,16 @@ interface CalculatorTabProps {
 }
 
 const PNBP_OPTIONS: Array<{ value: PnbpJenisKey; label: string }> = [
-  { value: 'ukur', label: 'Pengukuran & Pemetaan Kadastral (Tu — Pasal 4(1))' },
-  { value: 'ukur_massal', label: 'Pengukuran Massal ≥10 Bidang (75% × Tu — Pasal 4(2))' },
-  { value: 'pengembalian_batas', label: 'Pengembalian Batas (150% × Tu — Pasal 4(3))' },
-  { value: 'legalisasi_gu', label: 'Legalisasi Gambar Ukur KJSB (30% × Tu — Pasal 4(4))' },
-  { value: 'panitia_a', label: 'Pemeriksaan Tanah Panitia A (Tpa — Pasal 7)' },
-  { value: 'konstatasi', label: 'Petugas Konstatasi (50% × Tpa)' },
+  { value: 'ukur', label: 'Pengukuran & Pemetaan Kadastral (Tu, Pasal 4 ayat 1)' },
+  { value: 'ukur_massal', label: 'Pengukuran Massal min. 10 Bidang (75% x Tu, Pasal 4 ayat 2)' },
+  { value: 'pengembalian_batas', label: 'Pengembalian Batas (150% x Tu, Pasal 4 ayat 3)' },
+  { value: 'legalisasi_gu', label: 'Legalisasi Gambar Ukur KJSB (30% x Tu, Pasal 4 ayat 4)' },
+  { value: 'panitia_a', label: 'Pemeriksaan Tanah Panitia A (Tpa, Pasal 7)' },
+  { value: 'konstatasi', label: 'Petugas Konstatasi (50% x Tpa)' },
   { value: 'daftar_pertama', label: 'Pendaftaran Pertama Kali Perorangan / HPL (Rp50.000)' },
   { value: 'daftar_pertama_bh', label: 'Pendaftaran SK Badan Hukum / HMSRS Non-Subsidi (Rp100.000)' },
-  { value: 'balik_nama', label: 'Peralihan / Balik Nama Hak (1‰ × Nilai + Rp50.000)' },
-  { value: 'perpanjangan', label: 'Perpanjangan / Pembaruan Hak di atas TN (2‰ × Nilai + Rp100.000)' },
+  { value: 'balik_nama', label: 'Peralihan / Balik Nama Hak (1 permil x Nilai + Rp50.000)' },
+  { value: 'perpanjangan', label: 'Perpanjangan / Pembaruan Hak di atas TN (2 permil x Nilai + Rp100.000)' },
 ];
 
 export const CalculatorTab: React.FC<CalculatorTabProps> = ({
@@ -121,6 +122,63 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
     onUpdateTakSnapshot(takResult.snapshot);
   }, [takResult.snapshot, onUpdateTakSnapshot]);
 
+  // Transparent total cost breakdown & Permen 25/2016 savings (UX Movement §7.1 + §3.2)
+  const pnbpSavings = Math.max(0, pnbpResult.pnbpBase - pnbpResult.pnbp);
+  const pnbpSavingsPct =
+    pnbpResult.pnbpBase > 0 ? Math.round((pnbpSavings / pnbpResult.pnbpBase) * 100) : 0;
+
+  const totalResmi = pnbpResult.pnbp + pnbpResult.bphtb + pnbpResult.pph;
+  const shareDenom = totalResmi > 0 ? totalResmi : 1;
+  const pctPnbp = totalResmi > 0 ? (pnbpResult.pnbp / shareDenom) * 100 : 0;
+  const pctBphtb = totalResmi > 0 ? (pnbpResult.bphtb / shareDenom) * 100 : 0;
+  const pctPph = totalResmi > 0 ? (pnbpResult.pph / shareDenom) * 100 : 0;
+
+  // Dynamic TAK Threshold Progress Bar (UX Movement §3.3)
+  const takPlafon = takResult.snapshot.total;
+  const takRatio = takPlafon > 0 ? (diminta / takPlafon) * 100 : 0;
+  const takBarWidth = Math.min(100, Math.max(0, takRatio));
+  const takBarMeta =
+    diminta <= 0
+      ? {
+          color: 'bg-[var(--state-neutral)]',
+          badge:
+            'border-[var(--state-neutral-border)] bg-[var(--state-neutral-bg)] text-[var(--state-neutral)]',
+          label: 'Belum diuji',
+          Icon: Info,
+        }
+      : takRatio > 100
+      ? takMode === 'medan_khusus'
+        ? {
+            color: 'bg-[var(--state-warning)]',
+            badge:
+              'border-[var(--state-warning-border)] bg-[var(--state-warning-bg)] text-[var(--state-warning)]',
+            label: 'Di atas plafon (Medan laut)',
+            Icon: AlertTriangle,
+          }
+        : {
+            color: 'bg-[var(--state-critical)]',
+            badge:
+              'border-[var(--state-critical-border)] bg-[var(--state-critical-bg)] text-[var(--state-critical)]',
+            label: 'Melebihi plafon SBM',
+            Icon: ShieldAlert,
+          }
+      : takRatio >= 85
+      ? {
+          color: 'bg-[var(--state-warning)]',
+          badge:
+            'border-[var(--state-warning-border)] bg-[var(--state-warning-bg)] text-[var(--state-warning)]',
+          label: 'Mendekati plafon',
+          Icon: AlertTriangle,
+        }
+      : {
+          color: 'bg-[var(--state-healthy)]',
+          badge:
+            'border-[var(--state-healthy-border)] bg-[var(--state-healthy-bg)] text-[var(--state-healthy)]',
+          label: 'Dalam plafon SBM',
+          Icon: CheckCircle2,
+        };
+  const TakStatusIcon = takBarMeta.Icon;
+
   const handleCheckDistanceFromKantah = () => {
     let lat: number | null = null;
     let lon: number | null = null;
@@ -172,7 +230,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
     } else {
       setTakMode('dalam_kota_le8');
       onNotify(
-        `Jarak garis lurus ${km.toFixed(1)} km dari Kantah Bitung. Mode Dalam Kota ≤ 8 Jam.`,
+        `Jarak garis lurus ${km.toFixed(1)} km dari Kantah Bitung. Mode Dalam Kota <= 8 Jam.`,
         'success'
       );
     }
@@ -193,10 +251,15 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
 
   const statusTone = {
     info: 'border-sky-200 bg-sky-50 text-sky-950',
-    success: 'border-emerald-300 bg-emerald-50 text-emerald-950',
-    warning: 'border-amber-300 bg-amber-50 text-amber-950',
-    danger: 'border-red-300 bg-red-50 text-red-950',
+    success:
+      'border-[var(--state-healthy-border)] bg-[var(--state-healthy-bg)] text-emerald-950',
+    warning:
+      'border-[var(--state-warning-border)] bg-[var(--state-warning-bg)] text-amber-950',
+    danger:
+      'border-[var(--state-critical-border)] bg-[var(--state-critical-bg)] text-red-950',
   }[takResult.statusLevel];
+
+  const formLuasM2 = parseLuasToM2(state.form.luas);
 
   return (
     <div className="workspace-scroll h-[calc(100vh-112px)] overflow-y-auto bg-[#f4f5f7] p-4 pb-24 lg:p-6 lg:pb-8 hc-surface">
@@ -204,45 +267,47 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
         {/* Page Heading */}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-lg font-bold tracking-tight text-slate-900">
-              Simulasi PNBP, Pajak (BPHTB &amp; PPh), TAK SBM TA 2026 &amp; Jasa PPAT
+            <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+              Simulasi PNBP, Pajak (BPHTB &amp; PPh), TAK &amp; Jasa PPAT
             </h1>
-            <p className="mt-0.5 text-xs text-slate-600 hc-muted">
-              Mengacu PP 128/2015, Permen ATR/BPN 25/2016, PMK 32/2025 (SBM TA 2026 Prov. Sulawesi Utara), dan Permen ATR/BPN 33/2021.
+            <p className="mt-0.5 text-sm text-slate-600 hc-muted">
+              Acuan PP 128/2015, Permen ATR/BPN 25/2016, PMK 32/2025 (SBM TA 2026 Sulut), dan Permen ATR/BPN 33/2021.
             </p>
           </div>
-          {parseLuasToM2(state.form.luas) > 0 && (
+          {formLuasM2 > 0 && (
             <button
               type="button"
               onClick={() => {
-                setLuas(parseLuasToM2(state.form.luas));
+                setLuas(formLuasM2);
                 onNotify('Luas tanah disinkronkan dari Formulir.', 'info');
               }}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-[#183a63] hover:bg-slate-50 hc-card"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 text-sm font-semibold text-[var(--action-primary)] hover:bg-slate-50 hc-card"
             >
-              <Calculator className="h-3.5 w-3.5" />
-              <span>Ambil Luas Formulir ({parseLuasToM2(state.form.luas).toLocaleString('id-ID')} m²)</span>
+              <Calculator className="h-4 w-4" aria-hidden="true" />
+              <span>Ambil Luas Formulir ({formLuasM2.toLocaleString('id-ID')} m²)</span>
             </button>
           )}
         </div>
 
         {/* SECTION 1: PNBP & PAJAK */}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Input Panel */}
-          <div className="rounded-lg border border-slate-200 bg-white p-5 lg:col-span-7 hc-card">
-            <h2 className="mb-4 border-b border-slate-100 pb-2 text-xs font-bold uppercase tracking-wider text-[#183a63]">
-              1. Simulasi PNBP Resmi (PP 128/2015) &amp; Keringanan (Permen 25/2016)
-            </h2>
+          {/* Input Panel (3-zone card) */}
+          <div className="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white lg:col-span-7 hc-card">
+            <div className="border-b border-slate-200 bg-slate-50 px-5 py-3.5 hc-surface">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--action-primary)]">
+                1. Simulasi PNBP Resmi &amp; Keringanan (Permen 25/2016)
+              </h2>
+            </div>
 
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <div className="grid flex-1 grid-cols-1 gap-4 p-5 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                   Jenis Layanan PNBP
                 </label>
                 <select
                   value={jenis}
                   onChange={(e) => setJenis(e.target.value as PnbpJenisKey)}
-                  className="h-9 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium outline-none focus:border-[#183a63]"
+                  className="h-11 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900 focus:border-[var(--action-primary)]"
                 >
                   {PNBP_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -253,7 +318,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                   Luas Bidang Tanah (m²)
                 </label>
                 <input
@@ -261,12 +326,12 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                   min={1}
                   value={luas}
                   onChange={(e) => setLuas(Math.max(1, Number(e.target.value) || 1))}
-                  className="font-mono-num h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                  className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[var(--action-primary)]"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                   HSBKu / HSBKpa Sulut (Rp)
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -277,7 +342,8 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                     value={hsbku}
                     onChange={(e) => setHsbku(Number(e.target.value) || 80000)}
                     title="HSBKu (Pengukuran)"
-                    className="font-mono-num h-9 w-full rounded-md border border-slate-300 px-2 text-xs outline-none focus:border-[#183a63]"
+                    aria-label="HSBKu Pengukuran"
+                    className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-2.5 text-sm focus:border-[var(--action-primary)]"
                   />
                   <input
                     type="number"
@@ -286,19 +352,20 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                     value={hsbkpa}
                     onChange={(e) => setHsbkpa(Number(e.target.value) || 67000)}
                     title="HSBKpa (Panitia A)"
-                    className="font-mono-num h-9 w-full rounded-md border border-slate-300 px-2 text-xs outline-none focus:border-[#183a63]"
+                    aria-label="HSBKpa Panitia A"
+                    className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-2.5 text-sm focus:border-[var(--action-primary)]"
                   />
                 </div>
               </div>
 
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Kategori Keringanan / Pengenaan Tarif Rp0 (Permen ATR/BPN 25/2016)
+                <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                  Kategori Keringanan / Tarif Rp0 (Permen ATR/BPN 25/2016)
                 </label>
                 <select
                   value={keringananKey}
                   onChange={(e) => setKeringananKey(e.target.value)}
-                  className="h-9 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs outline-none focus:border-[#183a63]"
+                  className="h-11 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[var(--action-primary)]"
                 >
                   {Object.entries(PNBP_PERMEN25_RULES).map(([k, rule]) => (
                     <option key={k} value={k}>
@@ -306,14 +373,14 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                     </option>
                   ))}
                 </select>
-                <p className="mt-1 text-[11px] text-slate-500 hc-muted">
-                  Batas: <strong>{pnbpResult.rule.batas}</strong> · Syarat: {pnbpResult.rule.syarat}
+                <p className="mt-1.5 text-xs text-slate-600 hc-muted">
+                  Batas: <strong>{pnbpResult.rule.batas}</strong>. Syarat: {pnbpResult.rule.syarat}
                 </p>
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Nilai Transaksi / NPOP / Zona Nilai Tanah (Rp)
+                <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                  Nilai Transaksi / NPOP / ZNT (Rp)
                 </label>
                 <input
                   type="number"
@@ -321,12 +388,12 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                   step={5000000}
                   value={npop}
                   onChange={(e) => setNpop(Math.max(0, Number(e.target.value) || 0))}
-                  className="font-mono-num h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                  className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[var(--action-primary)]"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                   NPOPTKP Kota Bitung (Rp)
                 </label>
                 <input
@@ -335,317 +402,457 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                   step={5000000}
                   value={npoptkp}
                   onChange={(e) => setNpoptkp(Math.max(0, Number(e.target.value) || 0))}
-                  className="font-mono-num h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs outline-none focus:border-[#183a63]"
+                  className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[var(--action-primary)]"
                 />
               </div>
+
+              {pnbpResult.scopeMismatch && (
+                <div className="flex items-start gap-2 rounded-md border border-[var(--state-warning-border)] bg-[var(--state-warning-bg)] p-3 text-xs text-amber-950 sm:col-span-2 hc-alert">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--state-warning)]" aria-hidden="true" />
+                  <div>
+                    Kategori keringanan ini khusus Pendaftaran Tanah Pertama Kali (Pasal 2 Permen 25/2016). Untuk layanan pemeliharaan data ini, simulasi tetap memakai tarif normal 100%.
+                  </div>
+                </div>
+              )}
+
+              {pnbpResult.overLimit && (
+                <div className="flex items-start gap-2 rounded-md border border-[var(--state-critical-border)] bg-[var(--state-critical-bg)] p-3 text-xs text-red-950 sm:col-span-2 hc-alert">
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--state-critical)]" aria-hidden="true" />
+                  <div>
+                    Luas bidang ({luas.toLocaleString('id-ID')} m²) melebihi batas maksimum kategori ini ({pnbpResult.rule.maxM2?.toLocaleString('id-ID')} m²). Kelebihan luas dikenai tarif normal.
+                  </div>
+                </div>
+              )}
             </div>
 
-            {pnbpResult.scopeMismatch && (
-              <div className="mt-3 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950 hc-alert">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                <div>
-                  Kategori keringanan ini khusus Pendaftaran Tanah Pertama Kali (Pasal 2 Permen 25/2016). Untuk layanan pemeliharaan data ini, simulasi tetap menggunakan tarif normal 100%.
-                </div>
-              </div>
-            )}
-
-            {pnbpResult.overLimit && (
-              <div className="mt-3 flex items-start gap-2 rounded-md border border-red-300 bg-red-50 p-2.5 text-xs text-red-950 hc-alert">
-                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-                <div>
-                  Luas bidang ({luas.toLocaleString('id-ID')} m²) melebihi batas maksimum kategori ini ({pnbpResult.rule.maxM2?.toLocaleString('id-ID')} m²). Kelebihan luas dikenai tarif normal.
-                </div>
-              </div>
-            )}
-
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-              <p className="max-w-md text-[11px] text-slate-500 hc-muted">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-5 py-3 hc-surface">
+              <p className="max-w-md text-xs text-slate-600 hc-muted">
                 {PNBP_PASAL10_NOTE}
               </p>
               <button
                 type="button"
                 onClick={() => onOpenPnbpService(keringananKey)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#183a63] px-3 text-xs font-semibold text-white hover:bg-[#122c4d] hc-active"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[var(--action-primary)] px-4 text-sm font-bold text-white hover:bg-[var(--action-primary-hover)] hc-active"
               >
-                <FilePlus2 className="h-3.5 w-3.5" />
-                <span>Buat Surat Permohonan PNBP (s68)</span>
+                <FilePlus2 className="h-4 w-4" aria-hidden="true" />
+                <span>Buat Surat PNBP (s68)</span>
               </button>
             </div>
           </div>
 
-          {/* Output KPI Cards */}
+          {/* Transparent Pricing & Visual Proportion Panel (UX Movement §3.1, §3.2, §7.1) */}
           <div className="space-y-3 lg:col-span-5">
-            <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 hc-muted">
-                Estimasi PNBP Resmi ATR/BPN
+            {/* Total Estimasi Hero KPI + Stacked Proportion Bar */}
+            <div className="overflow-hidden rounded-lg border border-slate-200 bg-white hc-card">
+              <div className="border-b border-slate-200 bg-slate-50 px-4 py-3 hc-surface">
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-600 hc-muted">
+                  Total Estimasi Kewajiban Resmi (PNBP + Pajak)
+                </div>
+                <div className="font-mono-num mt-1 text-2xl font-extrabold text-[var(--action-primary)] sm:text-3xl">
+                  {formatRp(totalResmi)}
+                </div>
+                <p className="mt-1 text-xs text-slate-600 hc-muted">
+                  Tidak termasuk jasa PPAT opsional dan biaya lapangan TAK (bukan PNBP).
+                </p>
               </div>
-              <div className="font-mono-num mt-1 text-2xl font-extrabold text-[#183a63]">
+
+              <div className="space-y-2.5 p-4">
+                <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
+                  <span>Komposisi Biaya Resmi</span>
+                  <span className="font-mono-num text-slate-600">100%</span>
+                </div>
+                {/* Horizontal Stacked Proportion Bar */}
+                <div
+                  className="flex h-3.5 w-full overflow-hidden rounded-full bg-slate-200"
+                  role="img"
+                  aria-label={`Proporsi biaya: PNBP ${pctPnbp.toFixed(0)}%, BPHTB ${pctBphtb.toFixed(0)}%, PPh ${pctPph.toFixed(0)}%`}
+                >
+                  {pctPnbp > 0 && (
+                    <div
+                      className="h-full bg-[var(--action-primary)]"
+                      style={{ width: `${pctPnbp}%` }}
+                      title={`PNBP: ${pctPnbp.toFixed(1)}%`}
+                    />
+                  )}
+                  {pctBphtb > 0 && (
+                    <div
+                      className="h-full bg-[#b5851d]"
+                      style={{ width: `${pctBphtb}%` }}
+                      title={`BPHTB: ${pctBphtb.toFixed(1)}%`}
+                    />
+                  )}
+                  {pctPph > 0 && (
+                    <div
+                      className="h-full bg-slate-500"
+                      style={{ width: `${pctPph}%` }}
+                      title={`PPh Final: ${pctPph.toFixed(1)}%`}
+                    />
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-sm bg-[var(--action-primary)]" />
+                      <span>PNBP</span>
+                    </span>
+                    <div className="font-mono-num mt-0.5 text-slate-600">
+                      {pctPnbp.toFixed(1)}%
+                    </div>
+                  </div>
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-sm bg-[#b5851d]" />
+                      <span>BPHTB</span>
+                    </span>
+                    <div className="font-mono-num mt-0.5 text-slate-600">
+                      {pctBphtb.toFixed(1)}%
+                    </div>
+                  </div>
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-sm bg-slate-500" />
+                      <span>PPh</span>
+                    </span>
+                    <div className="font-mono-num mt-0.5 text-slate-600">
+                      {pctPph.toFixed(1)}%
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* PNBP Detail KPI Card with Explicit Savings */}
+            <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-600 hc-muted">
+                  PNBP Resmi ATR/BPN
+                </span>
+                {pnbpSavings > 0 && (
+                  <span className="font-mono-num inline-flex items-center gap-1 rounded border border-[var(--state-healthy-border)] bg-[var(--state-healthy-bg)] px-2 py-0.5 text-[11px] font-bold text-[var(--state-healthy)] hc-card">
+                    <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>
+                      Hemat {formatRp(pnbpSavings)} ({pnbpSavingsPct}%)
+                    </span>
+                  </span>
+                )}
+              </div>
+              <div className="font-mono-num mt-1 text-xl font-extrabold text-[var(--action-primary)]">
                 {formatRp(pnbpResult.pnbp)}
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600 hc-muted">
+              <p className="mt-1 text-xs leading-relaxed text-slate-600 hc-muted">
                 {pnbpResult.displayNote}
               </p>
             </div>
 
+            {/* Tax Pair KPI Cards (explicit payer & empty state) */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 hc-muted">
-                  Estimasi BPHTB (5%)
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-600 hc-muted">
+                  BPHTB (5%)
                 </div>
                 <div className="font-mono-num mt-1 text-lg font-bold text-slate-900">
-                  {formatRp(pnbpResult.bphtb)}
+                  {npop > 0 ? formatRp(pnbpResult.bphtb) : '-'}
                 </div>
-                <p className="mt-1 text-[11px] text-slate-500 hc-muted">
-                  5% × (NPOP − NPOPTKP) · Disetor ke Pemkot Bitung (NTPD).
+                <p className="mt-1 text-xs text-slate-600 hc-muted">
+                  {npop > 0
+                    ? 'Ditanggung pembeli. Setor ke Pemkot Bitung (NTPD).'
+                    : 'Isi nilai NPOP untuk menghitung.'}
                 </p>
               </div>
 
               <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 hc-muted">
-                  Estimasi PPh Final (2,5%)
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-600 hc-muted">
+                  PPh Final (2,5%)
                 </div>
                 <div className="font-mono-num mt-1 text-lg font-bold text-slate-900">
-                  {formatRp(pnbpResult.pph)}
+                  {npop > 0 ? formatRp(pnbpResult.pph) : '-'}
                 </div>
-                <p className="mt-1 text-[11px] text-slate-500 hc-muted">
-                  2,5% × Nilai Pengalihan · Ditanggung penjual (PP 34/2016).
+                <p className="mt-1 text-xs text-slate-600 hc-muted">
+                  {npop > 0
+                    ? 'Ditanggung penjual (PP 34/2016).'
+                    : 'Isi nilai NPOP untuk menghitung.'}
                 </p>
               </div>
             </div>
 
             {/* PPAT Fee Cap Card */}
             <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 hc-muted">
-                <Scale className="h-3.5 w-3.5 text-[#b5851d]" />
+              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600 hc-muted">
+                <Scale className="h-4 w-4 text-[#b5851d]" aria-hidden="true" />
                 <span>Plafon Maks. Jasa PPAT (Permen 33/2021)</span>
               </div>
               <div className="font-mono-num mt-1 text-lg font-bold text-slate-900">
-                {formatRp(takResult.ppatCap)}
+                {npop > 0 ? formatRp(takResult.ppatCap) : '-'}
               </div>
-              <p className="mt-1 text-[11px] text-slate-500 hc-muted">{takResult.ppatNote}</p>
+              <p className="mt-1 text-xs text-slate-600 hc-muted">
+                {npop > 0
+                  ? takResult.ppatNote
+                  : 'Isi nilai transaksi / NPOP untuk melihat plafon PPAT.'}
+              </p>
             </div>
           </div>
         </div>
 
         {/* SECTION 2: TAK BENCHMARK (SBM TA 2026 PMK 32/2025) */}
-        <div className="rounded-lg border border-slate-200 bg-white p-5 hc-card">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white hc-card">
+          {/* Header Zone */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-3.5 hc-surface">
             <div>
-              <h2 className="text-xs font-bold uppercase tracking-wider text-[#183a63]">
-                2. Uji Kewajaran Biaya Transportasi, Akomodasi &amp; Konsumsi / TAK (Bukan PNBP · Pasal 21 PP 128/2015)
+              <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--action-primary)]">
+                2. Uji Kewajaran TAK (Bukan PNBP, Pasal 21 PP 128/2015)
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500 hc-muted">
-                Menggunakan acuan SBM TA 2026 Provinsi Sulawesi Utara (PMK 32/2025) untuk transparansi biaya lapangan.
+              <p className="mt-0.5 text-xs text-slate-600 hc-muted">
+                Acuan SBM TA 2026 Provinsi Sulawesi Utara (PMK 32/2025) untuk transparansi biaya lapangan.
               </p>
             </div>
             <button
               type="button"
               onClick={handleCheckDistanceFromKantah}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#183a63] bg-white px-3 text-xs font-semibold text-[#183a63] hover:bg-slate-50 hc-card"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[var(--action-primary)] bg-white px-3.5 text-sm font-semibold text-[var(--action-primary)] hover:bg-slate-100 hc-card"
             >
-              <Navigation className="h-3.5 w-3.5" />
-              <span>Cek Jarak dari Kantah Bitung (Peta)</span>
+              <Navigation className="h-4 w-4" aria-hidden="true" />
+              <span>Cek Jarak dari Kantah Bitung</span>
             </button>
           </div>
 
-          {distanceNote && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs hc-alert">
-              <div className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-[#183a63]" />
-                <span>
-                  Sumber: <strong>{distanceNote.source}</strong> · Jarak garis lurus:{' '}
-                  <strong className="font-mono-num">{distanceNote.km.toFixed(2)} km</strong>
-                  {distanceNote.lembeh ? ' · Terdeteksi Wilayah Pulau Lembeh (Moda Laut)' : ''}
-                </span>
-              </div>
-              <a
-                href={distanceNote.mapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-semibold text-[#183a63] underline"
-              >
-                <span>Lihat Rute Google Maps</span>
-                <ExternalLink className="h-3 w-3" />
-              </a>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            {/* TAK Form Controls */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-7">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Mode Jarak / Lokasi Lapangan
-                </label>
-                <select
-                  value={takMode}
-                  onChange={(e) => setTakMode(e.target.value as TakCalcInput['mode'])}
-                  className="h-9 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs outline-none focus:border-[#183a63]"
-                >
-                  <option value="dalam_kota_le8">Dalam Kota ≤ 8 Jam (Transpor Rp170rb/OH)</option>
-                  <option value="dalam_kota_gt8">Dalam Kota &gt; 8 Jam (UH Rp150rb + Transpor)</option>
-                  <option value="luar_kota_mdo_btg">Luar Kota / Tim Kanwil Manado–Bitung</option>
-                  <option value="medan_khusus">Medan Khusus / Pulau Lembeh (Moda Laut)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Skema Transportasi
-                </label>
-                <select
-                  value={transMode}
-                  onChange={(e) => setTransMode(e.target.value as TakCalcInput['transMode'])}
-                  className="h-9 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs outline-none focus:border-[#183a63]"
-                >
-                  <option value="sbm">Acuan Transpor SBM (Rp170.000/OH)</option>
-                  <option value="disediakan">Kendaraan Disediakan Pemohon (Rp0)</option>
-                  <option value="sewa_r4">Sewa Kendaraan Roda 4 Sulut (Rp1.195.000/hari)</option>
-                </select>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Petugas</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={20}
-                    value={petugas}
-                    onChange={(e) => setPetugas(Math.max(1, Number(e.target.value) || 1))}
-                    className="font-mono-num h-9 w-full rounded-md border border-slate-300 px-2 text-xs"
-                  />
+          <div className="space-y-4 p-5">
+            {distanceNote && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs hc-alert">
+                <div className="flex items-center gap-2">
+                  <MapPin className="h-4 w-4 shrink-0 text-[var(--action-primary)]" aria-hidden="true" />
+                  <span>
+                    Sumber: <strong>{distanceNote.source}</strong>. Jarak garis lurus:{' '}
+                    <strong className="font-mono-num">{distanceNote.km.toFixed(2)} km</strong>
+                    {distanceNote.lembeh ? ' (Terdeteksi Wilayah Pulau Lembeh, Moda Laut)' : ''}
+                  </span>
                 </div>
+                <a
+                  href={distanceNote.mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-[var(--action-primary)] underline"
+                >
+                  <span>Rute Google Maps</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+              {/* TAK Form Controls */}
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:col-span-7">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Hari</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={30}
-                    value={hari}
-                    onChange={(e) => setHari(Math.max(1, Number(e.target.value) || 1))}
-                    className="font-mono-num h-9 w-full rounded-md border border-slate-300 px-2 text-xs"
-                  />
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                    Mode Jarak / Lokasi Lapangan
+                  </label>
+                  <select
+                    value={takMode}
+                    onChange={(e) => setTakMode(e.target.value as TakCalcInput['mode'])}
+                    className="h-11 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-3 text-sm focus:border-[var(--action-primary)]"
+                  >
+                    <option value="dalam_kota_le8">Dalam Kota s.d. 8 Jam (Transpor Rp170rb/OH)</option>
+                    <option value="dalam_kota_gt8">Dalam Kota &gt; 8 Jam (UH Rp150rb + Transpor)</option>
+                    <option value="luar_kota_mdo_btg">Luar Kota / Tim Kanwil Manado - Bitung</option>
+                    <option value="medan_khusus">Medan Khusus / Pulau Lembeh (Moda Laut)</option>
+                  </select>
                 </div>
+
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Malam</label>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                    Skema Transportasi
+                  </label>
+                  <select
+                    value={transMode}
+                    onChange={(e) => setTransMode(e.target.value as TakCalcInput['transMode'])}
+                    className="h-11 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-3 text-sm focus:border-[var(--action-primary)]"
+                  >
+                    <option value="sbm">Acuan Transpor SBM (Rp170.000/OH)</option>
+                    <option value="disediakan">Kendaraan Disediakan Pemohon (Rp0)</option>
+                    <option value="sewa_r4">Sewa Kendaraan Roda 4 Sulut (Rp1.195.000/hari)</option>
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-800">Petugas</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={petugas}
+                      onChange={(e) => setPetugas(Math.max(1, Number(e.target.value) || 1))}
+                      className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-2.5 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-800">Hari</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={hari}
+                      onChange={(e) => setHari(Math.max(1, Number(e.target.value) || 1))}
+                      className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-2.5 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-800">Malam</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={30}
+                      value={malam}
+                      onChange={(e) => setMalam(Math.max(0, Number(e.target.value) || 0))}
+                      className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-2.5 text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                    Penginapan &amp; Plafon Hotel Sulut
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      value={inapMode}
+                      onChange={(e) => setInapMode(e.target.value as TakCalcInput['inapMode'])}
+                      className="h-11 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-2 text-sm"
+                    >
+                      <option value="tidak">Tidak Menginap</option>
+                      <option value="lumpsum30">Lumpsum 30%</option>
+                      <option value="riil">At Cost (Kuitansi)</option>
+                    </select>
+                    <input
+                      type="number"
+                      min={0}
+                      step={50000}
+                      value={hotelCap}
+                      onChange={(e) => setHotelCap(Math.max(0, Number(e.target.value) || 0))}
+                      aria-label="Plafon Hotel Sulut per malam"
+                      className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-2.5 text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                    Konsumsi Rapat Panitia (Orang)
+                  </label>
                   <input
                     type="number"
                     min={0}
-                    max={30}
-                    value={malam}
-                    onChange={(e) => setMalam(Math.max(0, Number(e.target.value) || 0))}
-                    className="font-mono-num h-9 w-full rounded-md border border-slate-300 px-2 text-xs"
+                    max={50}
+                    value={rapatOrang}
+                    onChange={(e) => setRapatOrang(Math.max(0, Number(e.target.value) || 0))}
+                    className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-3 text-sm"
                   />
                 </div>
-              </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Skema Penginapan &amp; Plafon Hotel Sulut
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={inapMode}
-                    onChange={(e) => setInapMode(e.target.value as TakCalcInput['inapMode'])}
-                    className="h-9 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-2 text-xs"
-                  >
-                    <option value="tidak">Tidak Menginap</option>
-                    <option value="lumpsum30">Lumpsum 30%</option>
-                    <option value="riil">At Cost (Kuitansi)</option>
-                  </select>
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                    Nominal TAK Diminta / Disepakati (Rp)
+                  </label>
                   <input
                     type="number"
                     min={0}
                     step={50000}
-                    value={hotelCap}
-                    onChange={(e) => setHotelCap(Math.max(0, Number(e.target.value) || 0))}
-                    className="font-mono-num h-9 w-full rounded-md border border-slate-300 px-2 text-xs"
+                    value={diminta}
+                    onChange={(e) => setDiminta(Math.max(0, Number(e.target.value) || 0))}
+                    placeholder="Isi untuk menguji kewajaran"
+                    className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-3 text-sm"
                   />
                 </div>
-              </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Konsumsi Rapat Panitia (Jumlah Orang)
+                <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 sm:col-span-2 hc-card">
+                  <input
+                    type="checkbox"
+                    checked={pakaiSimpul}
+                    onChange={(e) => setPakaiSimpul(e.target.checked)}
+                    className="h-4 w-4 shrink-0 rounded accent-[var(--action-primary)]"
+                  />
+                  <span>
+                    Tambahkan Transpor dari/ke Pelabuhan atau Terminal Simpul Sulut (Rp134.000 x 2 PP/petugas)
+                  </span>
                 </label>
-                <input
-                  type="number"
-                  min={0}
-                  max={50}
-                  value={rapatOrang}
-                  onChange={(e) => setRapatOrang(Math.max(0, Number(e.target.value) || 0))}
-                  className="font-mono-num h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs"
-                />
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Nominal TAK Diminta / Disepakati (Rp)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  step={50000}
-                  value={diminta}
-                  onChange={(e) => setDiminta(Math.max(0, Number(e.target.value) || 0))}
-                  placeholder="Isi untuk menguji kewajaran"
-                  className="font-mono-num h-9 w-full rounded-md border border-slate-300 px-2.5 text-xs"
-                />
-              </div>
-
-              <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 sm:col-span-2">
-                <input
-                  type="checkbox"
-                  checked={pakaiSimpul}
-                  onChange={(e) => setPakaiSimpul(e.target.checked)}
-                  className="h-4 w-4 rounded accent-[#183a63]"
-                />
-                <span>
-                  Tambahkan Transpor dari/ke Pelabuhan/Terminal Simpul Sulut (Rp134.000 × 2 PP/petugas)
-                </span>
-              </label>
-            </div>
-
-            {/* TAK Result Card */}
-            <div className="flex flex-col justify-between rounded-lg border border-slate-200 bg-slate-50/70 p-4 lg:col-span-5 hc-card">
-              <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 hc-muted">
-                  Plafon Acuan SBM TA 2026
-                </div>
-                <div className="font-mono-num mt-1 text-2xl font-extrabold text-slate-900">
-                  {formatRp(takResult.snapshot.total)}
-                </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 hc-muted">
-                  {takResult.breakdownText}
-                </p>
-
-                <div className={`mt-3 rounded-md border p-3 text-xs hc-alert ${statusTone}`}>
-                  <div className="flex items-center gap-1.5 font-bold">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    <span>{takResult.statusTitle}</span>
+              {/* TAK Result Card with Dynamic Threshold Bar */}
+              <div className="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-slate-50/70 lg:col-span-5 hc-card">
+                <div className="flex-1 space-y-3 p-4">
+                  <div>
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-600 hc-muted">
+                      Plafon Acuan SBM TA 2026
+                    </div>
+                    <div className="font-mono-num mt-1 text-2xl font-extrabold text-slate-900">
+                      {formatRp(takPlafon)}
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600 hc-muted">
+                      {takResult.breakdownText}
+                    </p>
                   </div>
-                  <p className="mt-1 leading-relaxed">{takResult.statusText}</p>
-                </div>
-              </div>
 
-              <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-200 pt-3">
-                <button
-                  type="button"
-                  onClick={() => onCreateTakDocument(takResult.snapshot)}
-                  className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md bg-[#183a63] px-3 text-xs font-semibold text-white hover:bg-[#122c4d] hc-active"
-                >
-                  <FilePlus2 className="h-3.5 w-3.5" />
-                  <span>Buat Daftar Pengeluaran Riil ([TAK-1])</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCopyTakSummary}
-                  className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 hc-card"
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  <span>Salin</span>
-                </button>
+                  {/* Dynamic Threshold Progress Bar (Diminta vs Plafon SBM) */}
+                  <div className="rounded-md border border-slate-200 bg-white p-3 hc-card">
+                    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-slate-700">
+                        Diminta vs Plafon SBM
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-bold hc-card ${takBarMeta.badge}`}
+                      >
+                        <TakStatusIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>{takBarMeta.label}</span>
+                      </span>
+                    </div>
+                    <div
+                      className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200"
+                      role="progressbar"
+                      aria-valuenow={Math.round(Math.min(100, takRatio))}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label="Rasio nominal TAK diminta terhadap plafon SBM"
+                    >
+                      <div
+                        className={`h-full transition-all duration-200 ${takBarMeta.color}`}
+                        style={{ width: `${takBarWidth}%` }}
+                      />
+                    </div>
+                    <div className="font-mono-num mt-1.5 flex items-center justify-between text-[11px] text-slate-600">
+                      <span>{diminta > 0 ? formatRp(diminta) : 'Rp 0'}</span>
+                      <span>
+                        {diminta > 0 ? `${takRatio.toFixed(0)}% dari plafon` : 'Isi nominal diminta'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className={`rounded-md border p-3 text-xs hc-alert ${statusTone}`}>
+                    <div className="flex items-center gap-1.5 font-bold">
+                      <TakStatusIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{takResult.statusTitle.replace(/—/g, ':')}</span>
+                    </div>
+                    <p className="mt-1 leading-relaxed">{takResult.statusText}</p>
+                  </div>
+                </div>
+
+                {/* Footer Zone */}
+                <div className="flex flex-wrap gap-2 border-t border-slate-200 bg-white px-4 py-3 hc-surface">
+                  <button
+                    type="button"
+                    onClick={() => onCreateTakDocument(takResult.snapshot)}
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-md bg-[var(--action-primary)] px-3 text-sm font-bold text-white hover:bg-[var(--action-primary-hover)] hc-active"
+                  >
+                    <FilePlus2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Buat Daftar Riil ([TAK-1])</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCopyTakSummary}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-800 hover:bg-slate-100 hc-card"
+                  >
+                    <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Salin</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>

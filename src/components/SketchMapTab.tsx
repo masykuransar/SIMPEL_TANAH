@@ -1318,7 +1318,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
               type="button"
               disabled={isApplying || sketch.points.length < 3}
               onClick={handleApplyToForm}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#183a63] px-3 text-xs font-semibold text-white hover:bg-[#122c4d] disabled:opacity-50 hc-active"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[var(--action-primary)] px-3 text-xs font-semibold text-white hover:bg-[var(--action-primary-hover)] disabled:opacity-50 hc-active"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
               <span>{isApplying ? 'Menyimpan Sketsa...' : 'Terapkan ke Formulir & Sketsa'}</span>
@@ -2045,10 +2045,10 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
             <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                 <div className="flex items-center gap-2">
-                  <Scissors className="h-4 w-4 text-[#183a63]" />
+                  <Scissors className="h-4 w-4 text-[var(--action-primary)]" />
                   <div>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#183a63]">
-                      Menu Bagi Bidang (Divide — Gaya ArcGIS Pro)
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--action-primary)]">
+                      Menu Bagi Bidang (Divide, Gaya ArcGIS Pro)
                     </h3>
                     <p className="text-[11px] text-slate-500 hc-muted">
                       Pilih garis referensi antar 2 patok (garis biru putus-putus di peta), lalu bagi rata, pecah sesuai luas (m²), atau potong manual.
@@ -2539,8 +2539,8 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                 >
                   <option value="auto">Otomatis (WGS84 / DMS / TM-3° 51.2 / UTM 51N)</option>
                   <option value="wgs84">WGS84 Geografis (Lat, Lon atau DMS)</option>
-                  <option value="tm3_512">TM-3° Zona 51.2 — BPN Sulawesi Utara (X, Y)</option>
-                  <option value="utm_51n">UTM Zona 51N — WGS84 (Easting, Northing)</option>
+                  <option value="tm3_512">TM-3° Zona 51.2: BPN Sulawesi Utara (X, Y)</option>
+                  <option value="utm_51n">UTM Zona 51N: WGS84 (Easting, Northing)</option>
                   <option value="local">Koordinat Lokal Meter (X, Y)</option>
                 </select>
               </div>

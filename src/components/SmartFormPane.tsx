@@ -257,25 +257,67 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
             </div>
           </div>
 
-          {/* 6-Field Readiness Progress Bar */}
-          <div className="mt-3 border-t border-slate-100 pt-3">
-            <div className="mb-1 flex items-center justify-between text-xs">
-              <span className="font-medium text-slate-600 hc-muted">
-                Kelengkapan Data Inti Formulir
-              </span>
-              <span className="font-mono-num font-semibold text-slate-900">
-                {filledCore}/6 ({progressPct}%)
-              </span>
-            </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-              <div
-                className={`h-full transition-all duration-200 ${
-                  filledCore === 6 ? 'bg-emerald-600' : 'bg-[#183a63]'
-                }`}
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
-          </div>
+          {/* 6-Field Readiness Progress Bar (UX Movement dynamic data state tokens) */}
+          {(() => {
+            const stateMeta =
+              filledCore === 6
+                ? {
+                    bar: 'bg-[var(--state-healthy)]',
+                    badge:
+                      'border-[var(--state-healthy-border)] bg-[var(--state-healthy-bg)] text-[var(--state-healthy)]',
+                    label: 'Siap cetak',
+                    Icon: CheckCircle2,
+                  }
+                : filledCore >= 3
+                ? {
+                    bar: 'bg-[var(--state-warning)]',
+                    badge:
+                      'border-[var(--state-warning-border)] bg-[var(--state-warning-bg)] text-[var(--state-warning)]',
+                    label: 'Hampir lengkap',
+                    Icon: AlertTriangle,
+                  }
+                : {
+                    bar: 'bg-[var(--state-neutral)]',
+                    badge:
+                      'border-[var(--state-neutral-border)] bg-[var(--state-neutral-bg)] text-[var(--state-neutral)]',
+                    label: 'Perlu dilengkapi',
+                    Icon: Info,
+                  };
+            const StatusIcon = stateMeta.Icon;
+            return (
+              <div className="mt-3 border-t border-slate-100 pt-3">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-slate-700 hc-muted">
+                    Kelengkapan Data Inti Formulir
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-semibold hc-card ${stateMeta.badge}`}
+                    >
+                      <StatusIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>{stateMeta.label}</span>
+                    </span>
+                    <span className="font-mono-num font-bold text-slate-900">
+                      {filledCore}/6 ({progressPct}%)
+                    </span>
+                  </div>
+                </div>
+                <div
+                  className="h-2 w-full overflow-hidden rounded-full bg-slate-200"
+                  role="progressbar"
+                  aria-valuenow={progressPct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="Kelengkapan data inti formulir"
+                >
+                  <div
+                    className={`h-full transition-all duration-200 ${stateMeta.bar}`}
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Interactive Service Scheme Selector (shown in 'all' mode; moved to Step 1 in 4-step flow) */}
@@ -330,22 +372,81 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
           </div>
         )}
 
-        {/* Regulatory Alerts (Collapsible by default for long text so form stays accessible) */}
+        {/* Dashboard Action Card: Perlu Perhatian Sebelum Cetak (UX Movement §2.2) */}
         {showSyarat && resolved.alerts.length > 0 && (() => {
-          const longAlertIndices = resolved.alerts
-            .map((al, i) => (al.text.length > 140 ? i : -1))
-            .filter((i) => i >= 0);
+          const severityRank: Record<'danger' | 'warning' | 'info' | 'success', number> = {
+            danger: 0,
+            warning: 1,
+            info: 2,
+            success: 3,
+          };
+          const urgencyLabel: Record<'danger' | 'warning' | 'info' | 'success', string> = {
+            danger: 'Wajib',
+            warning: 'Perhatian',
+            info: 'Info',
+            success: 'Terpenuhi',
+          };
+          const badgeTone: Record<'danger' | 'warning' | 'info' | 'success', string> = {
+            danger:
+              'border-[var(--state-critical-border)] bg-[var(--state-critical-bg)] text-[var(--state-critical)]',
+            warning:
+              'border-[var(--state-warning-border)] bg-[var(--state-warning-bg)] text-[var(--state-warning)]',
+            info: 'border-sky-200 bg-sky-50 text-sky-800',
+            success:
+              'border-[var(--state-healthy-border)] bg-[var(--state-healthy-bg)] text-[var(--state-healthy)]',
+          };
+
+          const sortedAlerts = resolved.alerts
+            .map((al, origIdx) => ({ al, origIdx }))
+            .sort((a, b) => severityRank[a.al.level] - severityRank[b.al.level]);
+
+          const longAlertIndices = sortedAlerts
+            .filter(({ al }) => al.text.length > 140)
+            .map(({ origIdx }) => origIdx);
           const allLongExpanded =
             longAlertIndices.length > 0 &&
             longAlertIndices.every((i) => Boolean(expandedAlerts[i]));
 
+          const pickAction = (title: string, text: string) => {
+            const hay = `${title} ${text}`.toLowerCase();
+            if (isTakService && (hay.includes('tak') || hay.includes('sbm') || hay.includes('lembeh') || hay.includes('transport'))) {
+              return { label: 'Cek Plafon TAK', onClick: onOpenTakCalc };
+            }
+            if (mapEnabled && (hay.includes('peta') || hay.includes('sketsa') || hay.includes('patok') || hay.includes('koordinat') || hay.includes('batas'))) {
+              return { label: 'Buka Peta', onClick: onOpenMap };
+            }
+            return {
+              label: 'Cek Daftar Syarat',
+              onClick: () => {
+                document.getElementById('section-d-ceklis')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              },
+            };
+          };
+
+          const urgentCount = sortedAlerts.filter(
+            ({ al }) => al.level === 'danger' || al.level === 'warning'
+          ).length;
+
           return (
-            <div className="space-y-1.5">
-              {longAlertIndices.length > 1 && (
-                <div className="flex items-center justify-between px-0.5 text-[11px] text-slate-600 hc-muted">
-                  <span className="font-semibold">
-                    Catatan Regulasi ({resolved.alerts.length})
-                  </span>
+            <div className="overflow-hidden rounded-lg border border-slate-200 bg-white hc-card">
+              {/* Header Zone */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 hc-surface">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Perlu Perhatian Sebelum Cetak
+                    </h3>
+                    {urgentCount > 0 && (
+                      <span className="font-mono-num rounded border border-[var(--state-warning-border)] bg-[var(--state-warning-bg)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--state-warning)] hc-card">
+                        {urgentCount} prioritas
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-600 hc-muted">
+                    Urutan prioritas: Wajib, Perhatian, Info, lalu Terpenuhi.
+                  </p>
+                </div>
+                {longAlertIndices.length > 1 && (
                   <button
                     type="button"
                     onClick={() => {
@@ -359,70 +460,107 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                         setExpandedAlerts(next);
                       }
                     }}
-                    className="font-semibold text-[#183a63] hover:underline"
+                    className="inline-flex min-h-[36px] items-center rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold text-[var(--action-primary)] hover:bg-slate-100 hc-card"
                   >
                     {allLongExpanded ? 'Ringkas semua' : 'Buka semua'}
                   </button>
-                </div>
-              )}
+                )}
+              </div>
 
-              {resolved.alerts.map((al, idx) => {
-                const Icon = ALERT_ICONS[al.level];
-                const isLong = al.text.length > 140;
-                const isOpen = !isLong || Boolean(expandedAlerts[idx]);
-                return (
-                  <div
-                    key={idx}
-                    className={`rounded-lg border px-3 py-2 text-xs leading-relaxed hc-alert ${
-                      ALERT_STYLES[al.level]
-                    }`}
-                  >
-                    <div className="flex items-start gap-2">
-                      <Icon className="mt-0.5 h-4 w-4 shrink-0" />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-                          <span className="font-bold">{al.title}</span>
-                          {isLong && (
-                            <button
-                              type="button"
-                              aria-expanded={isOpen}
-                              onClick={() =>
-                                setExpandedAlerts((prev) => ({ ...prev, [idx]: !prev[idx] }))
-                              }
-                              className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold underline decoration-current/40 underline-offset-2 opacity-90 hover:opacity-100"
-                            >
-                              <span>{isOpen ? 'Ringkas' : 'Selengkapnya'}</span>
-                              {isOpen ? (
-                                <ChevronDown className="h-3.5 w-3.5" />
-                              ) : (
-                                <ChevronRight className="h-3.5 w-3.5" />
-                              )}
-                            </button>
-                          )}
+              {/* Body Zone */}
+              <div className="divide-y divide-slate-100">
+                {sortedAlerts.map(({ al, origIdx }, rankIdx) => {
+                  const Icon = ALERT_ICONS[al.level];
+                  const isLong = al.text.length > 140;
+                  const isOpen = !isLong || Boolean(expandedAlerts[origIdx]);
+                  const action = pickAction(al.title, al.text);
+                  const isPrimaryCta =
+                    rankIdx === 0 && (al.level === 'danger' || al.level === 'warning');
+
+                  return (
+                    <div
+                      key={origIdx}
+                      className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start sm:justify-between"
+                    >
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-bold hc-card ${badgeTone[al.level]}`}
+                          >
+                            <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            <span>{urgencyLabel[al.level]}</span>
+                          </span>
+                          <span className="text-sm font-bold text-slate-900">
+                            {al.title}
+                          </span>
                         </div>
-                        <div
-                          className={`mt-0.5 opacity-95 ${
+                        <p
+                          className={`text-xs leading-relaxed text-slate-700 hc-muted ${
                             isOpen ? '' : 'line-clamp-2'
                           }`}
                         >
                           {al.text}
-                        </div>
+                        </p>
+                        {isLong && (
+                          <button
+                            type="button"
+                            aria-expanded={isOpen}
+                            onClick={() =>
+                              setExpandedAlerts((prev) => ({
+                                ...prev,
+                                [origIdx]: !prev[origIdx],
+                              }))
+                            }
+                            className="inline-flex items-center gap-0.5 text-xs font-semibold text-[var(--action-primary)] hover:underline"
+                          >
+                            <span>{isOpen ? 'Ringkas' : 'Selengkapnya'}</span>
+                            {isOpen ? (
+                              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                            ) : (
+                              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="shrink-0 sm:pt-0.5">
+                        <button
+                          type="button"
+                          onClick={action.onClick}
+                          className={`inline-flex min-h-[38px] items-center justify-center rounded-md px-3 text-xs font-semibold transition-colors ${
+                            isPrimaryCta
+                              ? 'bg-[var(--action-primary)] text-white hover:bg-[var(--action-primary-hover)] hc-active'
+                              : 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card'
+                          }`}
+                        >
+                          {action.label}
+                        </button>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
+
+              {/* Footer Zone */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-600 hc-surface hc-muted">
+                <span className="font-mono-num">
+                  Menampilkan {sortedAlerts.length} dari {resolved.alerts.length} catatan
+                </span>
+                <span>Tindakan di atas membantu melengkapi berkas sebelum cetak.</span>
+              </div>
             </div>
           );
         })()}
 
-        {/* Dynamic Condition Toggles */}
+        {/* Dynamic Condition Toggles (3-zone card) */}
         {showSyarat && resolved.toggles.length > 0 && (
-          <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
-            <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-500 hc-muted">
-              Kondisi Khusus &amp; Opsi Berkas Otomatis
-            </h3>
-            <div className="space-y-2">
+          <div className="overflow-hidden rounded-lg border border-slate-200 bg-white hc-card">
+            <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 hc-surface">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--action-primary)]">
+                Kondisi Khusus &amp; Opsi Berkas Otomatis
+              </h3>
+            </div>
+            <div className="space-y-2 p-4">
               {resolved.toggles.map((tg) => {
                 const checked = Boolean(state.dynState[tg.key]);
                 return (
@@ -455,16 +593,16 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
           </div>
         )}
 
-        {/* Active Companion Documents List */}
+        {/* Active Companion Documents List (3-zone card) */}
         {showSyarat && (
-        <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
-          <div className="mb-2 flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600 hc-muted">
+        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white hc-card">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 hc-surface">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--action-primary)]">
               Surat Pendamping Aktif ({companions.length})
             </h3>
-            <span className="text-[11px] text-slate-500 hc-muted">Terisi otomatis dari formulir</span>
+            <span className="text-[11px] text-slate-600 hc-muted">Terisi otomatis dari formulir</span>
           </div>
-          <div className="divide-y divide-slate-100 rounded-md border border-slate-200">
+          <div className="divide-y divide-slate-100">
             {companions.map((key) => {
               const meta = COMPANION_CATALOG[key];
               if (!meta) return null;
@@ -492,14 +630,16 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
         </div>
         )}
 
-        {/* SECTION A: Identitas Pemohon */}
+        {/* SECTION A: Identitas Pemohon (3-zone card) */}
         {showData && (
         <>
-        <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
-          <h3 className="mb-3 border-b border-slate-100 pb-2 text-sm font-bold uppercase tracking-wider text-[#183a63]">
-            A. Identitas Pemohon / Kuasa
-          </h3>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white hc-card">
+          <div className="border-b border-slate-200 bg-slate-50 px-4 py-3 hc-surface">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--action-primary)]">
+              A. Identitas Pemohon / Kuasa
+            </h3>
+          </div>
+          <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 Nama Lengkap <span className="text-red-600">*</span>
@@ -609,14 +749,15 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
           </div>
         </div>
 
-        {/* SECTION B: Data Bidang Tanah */}
-        <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-[#183a63]">
+        {/* SECTION B: Data Bidang Tanah (3-zone card) */}
+        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white hc-card">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 hc-surface">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--action-primary)]">
               B. Data Bidang Tanah &amp; Objek
             </h3>
-            <span className="text-[11px] text-slate-500">8 Kecamatan · 69 Kelurahan Kota Bitung</span>
+            <span className="text-xs text-slate-600 hc-muted">8 Kecamatan, 69 Kelurahan Kota Bitung</span>
           </div>
+          <div className="p-4">
 
           {/* Map Context Bar */}
           {mapEnabled && (
@@ -840,14 +981,17 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
               </div>
             </div>
           </div>
+          </div>
         </div>
 
-        {/* SECTION C: Batas Bidang & Saksi */}
-        <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
-          <h3 className="mb-3 border-b border-slate-100 pb-2 text-sm font-bold uppercase tracking-wider text-[#183a63]">
-            C. Batas-Batas Bidang &amp; Saksi (Pasal 19A / Lampiran III)
-          </h3>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {/* SECTION C: Batas Bidang & Saksi (3-zone card) */}
+        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white hc-card">
+          <div className="border-b border-slate-200 bg-slate-50 px-4 py-3 hc-surface">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--action-primary)]">
+              C. Batas-Batas Bidang &amp; Saksi (Pasal 19A / Lampiran III)
+            </h3>
+          </div>
+          <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-800">Batas Utara</label>
               <input
@@ -999,18 +1143,21 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
         </>
         )}
 
-        {/* SECTION D: Ceklis Mandiri Persyaratan Loket */}
+        {/* SECTION D: Ceklis Mandiri Persyaratan Loket (3-zone card) */}
         {showSyarat && (
-        <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
-          <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2">
-            <h3 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider text-[#183a63]">
-              <FileCheck2 className="h-4 w-4" />
+        <div
+          id="section-d-ceklis"
+          className="overflow-hidden rounded-lg border border-slate-200 bg-white hc-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 hc-surface">
+            <h3 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider text-[var(--action-primary)]">
+              <FileCheck2 className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>D. Ceklis Mandiri Persyaratan Loket ({resolved.requirements.length})</span>
             </h3>
-            <span className="text-[11px] text-slate-500">Tersinkron ke Ceklis Loket</span>
+            <span className="text-xs text-slate-600 hc-muted">Tersinkron ke Ceklis Loket</span>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 p-4">
             {resolved.requirements.map((req, idx) => {
               const key = `${srv.id}_req_${idx}`;
               const checked = Boolean(state.manualChecks[key]);
@@ -1040,17 +1187,17 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
             })}
           </div>
 
-          {/* Automatic companion documents summary inside Section D */}
-          <div className="mt-3 rounded-md border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-950 hc-alert">
-            <div className="flex items-center gap-1.5 font-semibold">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
+          {/* Footer Zone: Automatic companion documents summary */}
+          <div className="border-t border-[var(--state-healthy-border)] bg-[var(--state-healthy-bg)] px-4 py-3 text-xs text-emerald-950 hc-alert">
+            <div className="flex items-center gap-1.5 font-semibold text-[var(--state-healthy)]">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Dokumen Otomatis yang Dicetak Sistem:</span>
             </div>
             <p className="mt-0.5 text-xs leading-relaxed">
               Surat Permohonan Resmi + Ceklis Loket +{' '}
               {companions
                 .map((k) => COMPANION_CATALOG[k]?.title || k)
-                .join(' · ')}
+                .join(', ')}
             </p>
           </div>
         </div>
@@ -1075,7 +1222,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
               <button
                 type="button"
                 onClick={onNextStep}
-                className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-md bg-[#183a63] px-5 text-sm font-bold text-white transition-colors hover:bg-[#122c4d] hc-active"
+                className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-md bg-[var(--action-primary)] px-5 text-sm font-bold text-white transition-colors hover:bg-[var(--action-primary-hover)] hc-active"
               >
                 <span>{nextStepLabel}</span>
                 <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />

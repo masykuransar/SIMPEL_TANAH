@@ -38,16 +38,16 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             aria-current={isActive ? 'step' : undefined}
             className={`flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 text-xs font-semibold transition-colors ${
               isActive
-                ? 'bg-[#183a63] text-white hc-active'
+                ? 'bg-[var(--action-primary)] text-white hc-active'
                 : 'text-slate-700 hover:bg-slate-50'
             }`}
           >
             <span
               className={`font-mono-num flex h-5 w-5 items-center justify-center rounded text-[11px] font-bold ${
                 isActive
-                  ? 'bg-[#f3d17c] text-[#183a63]'
+                  ? 'bg-[#f3d17c] text-[var(--action-primary)]'
                   : isDone
-                  ? 'bg-emerald-700 text-white'
+                  ? 'bg-[var(--state-healthy)] text-white'
                   : 'border border-slate-300 bg-slate-100 text-slate-800'
               }`}
             >

@@ -147,7 +147,7 @@ export const Header: React.FC<HeaderProps> = ({
         >
           <span
             aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-[#183a63] text-xs font-extrabold tracking-tight text-[#f3d17c]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-[var(--action-primary)] text-xs font-extrabold tracking-tight text-[#f3d17c]"
           >
             BPN
           </span>
@@ -186,16 +186,16 @@ export const Header: React.FC<HeaderProps> = ({
                   aria-current={isActive ? 'step' : undefined}
                   className={`inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-md px-3 text-sm font-semibold transition-colors ${
                     isActive
-                      ? 'bg-[#183a63] text-white hc-active'
+                      ? 'bg-[var(--action-primary)] text-white hc-active'
                       : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
                   <span
                     className={`font-mono-num flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs font-bold ${
                       isActive
-                        ? 'bg-[#f3d17c] text-[#183a63]'
+                        ? 'bg-[#f3d17c] text-[var(--action-primary)]'
                         : isDone
-                        ? 'bg-emerald-700 text-white'
+                        ? 'bg-[var(--state-healthy)] text-white'
                         : 'border border-slate-300 bg-slate-100 text-slate-800'
                     }`}
                   >
@@ -226,7 +226,7 @@ export const Header: React.FC<HeaderProps> = ({
               aria-haspopup="menu"
               className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 text-sm font-semibold transition-colors ${
                 isToolActive || openMenu === 'tools'
-                  ? 'border-[#183a63] bg-[#183a63] text-white hc-active'
+                  ? 'border-[var(--action-primary)] bg-[var(--action-primary)] text-white hc-active'
                   : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card'
               }`}
             >
@@ -237,8 +237,12 @@ export const Header: React.FC<HeaderProps> = ({
             {openMenu === 'tools' && (
               <div
                 role="menu"
-                className="absolute right-0 z-50 mt-2 w-72 rounded-md border border-slate-200 bg-white py-1.5 shadow-lg hc-card"
+                className="absolute right-0 z-50 mt-2 w-72 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg hc-card"
               >
+                <div className="border-b border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-slate-600 hc-muted">
+                  Alat Bantu Loket
+                </div>
+                <div className="py-1.5">
                 {TOOL_ITEMS.map((tool) => {
                   const Icon = tool.icon;
                   const active = activeTab === tool.id;
@@ -250,13 +254,13 @@ export const Header: React.FC<HeaderProps> = ({
                       onClick={() => handleSelectTool(tool.id)}
                       className={`flex min-h-[44px] w-full items-start gap-2.5 px-3.5 py-2.5 text-left text-sm transition-colors ${
                         active
-                          ? 'bg-[#183a63] text-white hc-active'
+                          ? 'bg-[var(--action-primary)] text-white hc-active'
                           : 'text-slate-800 hover:bg-slate-50'
                       }`}
                     >
                       <Icon
                         className={`mt-0.5 h-4 w-4 shrink-0 ${
-                          active ? 'text-[#f3d17c]' : 'text-[#183a63]'
+                          active ? 'text-[#f3d17c]' : 'text-[var(--action-primary)]'
                         }`}
                         aria-hidden="true"
                       />
@@ -284,6 +288,7 @@ export const Header: React.FC<HeaderProps> = ({
                     </button>
                   );
                 })}
+                </div>
               </div>
             )}
           </div>
@@ -386,9 +391,9 @@ export const Header: React.FC<HeaderProps> = ({
               aria-haspopup="menu"
               className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 text-sm font-semibold transition-colors ${
                 resetArmed
-                  ? 'border-red-600 bg-red-600 text-white'
+                  ? 'border-[var(--action-destructive)] bg-[var(--action-destructive)] text-white'
                   : openMenu === 'staff'
-                  ? 'border-[#183a63] bg-slate-100 text-[#183a63] hc-active'
+                  ? 'border-[var(--action-primary)] bg-slate-100 text-[var(--action-primary)] hc-active'
                   : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 hc-card'
               }`}
             >
@@ -399,9 +404,9 @@ export const Header: React.FC<HeaderProps> = ({
             {openMenu === 'staff' && (
               <div
                 role="menu"
-                className="absolute right-0 z-50 mt-2 w-72 rounded-md border border-slate-200 bg-white py-1.5 shadow-lg hc-card"
+                className="absolute right-0 z-50 mt-2 w-72 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg hc-card"
               >
-                <div className="border-b border-slate-100 px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-slate-600 hc-muted">
+                <div className="border-b border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-slate-600 hc-muted">
                   Contoh Data (Isi Dummy)
                 </div>
                 <button
@@ -472,17 +477,14 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   role="menuitem"
-                  onClick={() => onResetClick()}
-                  className={`flex min-h-[44px] w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm font-semibold transition-colors ${
-                    resetArmed
-                      ? 'bg-red-600 text-white'
-                      : 'text-red-700 hover:bg-red-50'
-                  }`}
+                  onClick={() => {
+                    setOpenMenu(null);
+                    onResetClick();
+                  }}
+                  className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm font-semibold text-[var(--action-destructive)] transition-colors hover:bg-[var(--state-critical-bg)]"
                 >
                   <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    {resetArmed ? 'Klik Lagi untuk Hapus Semua' : 'Hapus Data Kios'}
-                  </span>
+                  <span>Hapus Data Kios...</span>
                 </button>
               </div>
             )}
@@ -648,17 +650,14 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onResetClick()}
-                  className={`flex min-h-[44px] items-center gap-2 rounded-md border px-3 text-left text-sm font-semibold sm:col-span-2 ${
-                    resetArmed
-                      ? 'border-red-600 bg-red-600 text-white'
-                      : 'border-red-200 bg-red-50 text-red-700 hc-card'
-                  }`}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onResetClick();
+                  }}
+                  className="flex min-h-[44px] items-center gap-2 rounded-md border border-[var(--state-critical-border)] bg-[var(--state-critical-bg)] px-3 text-left text-sm font-semibold text-[var(--action-destructive)] sm:col-span-2 hc-card"
                 >
                   <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    {resetArmed ? 'Klik Lagi untuk Hapus Semua' : 'Hapus Data Kios'}
-                  </span>
+                  <span>Hapus Data Kios...</span>
                 </button>
               </div>
             </div>

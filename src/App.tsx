@@ -33,7 +33,7 @@ import { DocumentPreviewPane } from './components/DocumentPreviewPane';
 import { CalculatorTab } from './components/CalculatorTab';
 import { CatalogTab } from './components/CatalogTab';
 import { SketchMapTab } from './components/SketchMapTab';
-import { GlossaryModal, WizardModal } from './components/Modals';
+import { GlossaryModal, ResetConfirmModal, WizardModal } from './components/Modals';
 import { MobileBottomNav } from './components/MobileBottomNav';
 
 const STEP_LABELS: Record<FlowStep, string> = {
@@ -68,9 +68,8 @@ export default function App() {
 
   const [wizardOpen, setWizardOpen] = useState(false);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
-  const [resetArmed, setResetArmed] = useState(false);
+  const [resetModalOpen, setResetModalOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const resetTimerRef = useRef<number | null>(null);
   const toastSeqRef = useRef(1);
 
   const notify = useCallback(
@@ -433,19 +432,13 @@ export default function App() {
     notify('Isian formulir & ceklis dikosongkan (layanan aktif tetap dipertahankan).', 'info');
   }, [notify]);
 
-  // 2-Click Kiosk Reset
+  // Explicit destructive confirmation dialog for Kiosk Reset
   const handleResetClick = useCallback(() => {
-    if (!resetArmed) {
-      setResetArmed(true);
-      notify('Klik "Hapus Data Kios" sekali lagi dalam 6 detik untuk mengonfirmasi.', 'warning');
-      if (resetTimerRef.current) window.clearTimeout(resetTimerRef.current);
-      resetTimerRef.current = window.setTimeout(() => {
-        setResetArmed(false);
-      }, 6000);
-      return;
-    }
-    if (resetTimerRef.current) window.clearTimeout(resetTimerRef.current);
-    setResetArmed(false);
+    setResetModalOpen(true);
+  }, []);
+
+  const handleConfirmReset = useCallback(() => {
+    setResetModalOpen(false);
     const fresh = createDefaultState();
     setState(fresh);
     savePersistedState(fresh);
@@ -453,7 +446,7 @@ export default function App() {
     setCurrentStep(1);
     setMobilePickingService(false);
     notify('Seluruh data pemohon & peta di kios telah dibersihkan.', 'success');
-  }, [resetArmed, notify]);
+  }, [notify]);
 
   return (
     <div className="min-h-screen bg-[#f4f5f7] text-slate-900 hc-surface">
@@ -470,7 +463,7 @@ export default function App() {
         onFontScaleChange={setFontScale}
         highContrast={highContrast}
         onToggleHighContrast={() => setHighContrast((v) => !v)}
-        resetArmed={resetArmed}
+        resetArmed={resetModalOpen}
         onResetClick={handleResetClick}
         sketchPointCount={state.sketch.points.length}
       />
@@ -517,6 +510,7 @@ export default function App() {
               <ServiceSummaryPanel
                 resolved={resolved}
                 companionCount={companions.length}
+                coreFilled={coreFilled}
                 onSelectScheme={handleSelectScheme}
                 onOpenWizard={() => setWizardOpen(true)}
                 onNextStep={() => setCurrentStep(2)}
@@ -568,6 +562,7 @@ export default function App() {
                 onUpdateSketch={handleUpdateSketch}
                 onImportJson={handleImportJson}
                 onJumpToMap={() => handleOpenMapForService(state.activeServiceId)}
+                onJumpToStep={(step) => handleSelectStep(step)}
                 onNotify={notify}
                 stepMode="side"
               />
@@ -592,6 +587,7 @@ export default function App() {
               onUpdateSketch={handleUpdateSketch}
               onImportJson={handleImportJson}
               onJumpToMap={() => handleOpenMapForService(state.activeServiceId)}
+              onJumpToStep={(step) => handleSelectStep(step)}
               onNotify={notify}
               stepMode="full"
               onBackStep={() => setCurrentStep(3)}
@@ -646,6 +642,13 @@ export default function App() {
         onSelectService={handleSelectService}
       />
       <GlossaryModal open={glossaryOpen} onClose={() => setGlossaryOpen(false)} />
+      <ResetConfirmModal
+        open={resetModalOpen}
+        applicantName={state.form.nama}
+        pointCount={state.sketch.points.length}
+        onCancel={() => setResetModalOpen(false)}
+        onConfirm={handleConfirmReset}
+      />
 
       {/* Non-intrusive Toast Stack */}
       {toasts.length > 0 && (
