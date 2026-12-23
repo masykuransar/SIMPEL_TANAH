@@ -19,13 +19,14 @@ Buka `http://localhost:3000`.
 - `npm run preview`: pratinjau hasil build produksi
 - `npm run clean`: hapus folder `dist/`
 
-## Konfigurasi Feedback (Jotform)
+## Konfigurasi Wall Feedback (UserJot)
 
-Menu **Feedback** di header sudah terhubung bawaan ke formulir Jotform (`https://form.jotform.com/263563967232061`). Jika ingin mengganti formulir untuk semua pengguna, salin `.env.example` menjadi `.env` lalu isi:
+Menu **Feedback** membuka halaman penuh **Wall Masukan Publik** yang sudah terhubung bawaan ke workspace UserJot (`https://masykur.userjot.com` · Project ID `cmy0gbd4x0kcs0kp7f5d0p8yf`) melalui SDK v3 (`uj.createEmbed`). Untuk mengganti workspace secara permanen bagi semua pengguna, salin `.env.example` menjadi `.env` lalu isi salah satu atau keduanya:
 
 ```bash
-VITE_JOTFORM_URL=https://form.jotform.com/FORM_ID_ANDA
+VITE_USERJOT_PROJECT_ID=PROJECT_ID_ANDA
+VITE_USERJOT_URL=https://namaprojek.userjot.com
 ```
 
-Anda juga bisa mengganti tautan atau Form ID Jotform sementara langsung lewat tombol **Atur Form** di dalam jendela **Feedback**.
+Anda juga dapat mengganti Project ID atau URL workspace sementara lewat tombol **Atur UserJot** di halaman **Wall Masukan Publik**.
 

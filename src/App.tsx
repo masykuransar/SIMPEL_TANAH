@@ -33,8 +33,8 @@ import { DocumentPreviewPane } from './components/DocumentPreviewPane';
 import { CalculatorTab } from './components/CalculatorTab';
 import { CatalogTab } from './components/CatalogTab';
 import { SketchMapTab } from './components/SketchMapTab';
+import { FeedbackWallTab } from './components/FeedbackWallTab';
 import { GlossaryModal, ResetConfirmModal, WizardModal } from './components/Modals';
-import { FeedbackModal } from './components/FeedbackModal';
 import { MobileBottomNav } from './components/MobileBottomNav';
 
 const STEP_LABELS: Record<FlowStep, string> = {
@@ -42,12 +42,6 @@ const STEP_LABELS: Record<FlowStep, string> = {
   2: 'Isi Data',
   3: 'Cek Syarat',
   4: 'Cetak',
-};
-
-const TOOL_LABELS: Record<Exclude<MainTabId, 'tab-form'>, string> = {
-  'tab-calc': 'Alat: Simulasi PNBP & TAK',
-  'tab-catalog': 'Alat: Katalog 73 Layanan',
-  'tab-sketch': 'Alat: Peta, Bagi Bidang & Bhumi',
 };
 
 export default function App() {
@@ -75,7 +69,6 @@ export default function App() {
 
   const [wizardOpen, setWizardOpen] = useState(false);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastSeqRef = useRef(1);
@@ -465,7 +458,6 @@ export default function App() {
         onSelectStep={handleSelectStep}
         onOpenTool={handleOpenTool}
         onOpenGlossary={() => setGlossaryOpen(true)}
-        onOpenFeedback={() => setFeedbackOpen(true)}
         onFillDummy={handleFillDummy}
         onClearFormOnly={handleClearFormOnly}
         fontScale={fontScale}
@@ -634,6 +626,11 @@ export default function App() {
             onNotify={notify}
           />
         )}
+
+        {/* PUBLIC FEEDBACK WALL (UserJot) */}
+        {activeTab === 'tab-feedback' && (
+          <FeedbackWallTab highContrast={highContrast} onNotify={notify} />
+        )}
       </main>
 
       {/* Mobile / Tablet Single 4-Step Bottom Navigation */}
@@ -651,18 +648,6 @@ export default function App() {
         onSelectService={handleSelectService}
       />
       <GlossaryModal open={glossaryOpen} onClose={() => setGlossaryOpen(false)} />
-      <FeedbackModal
-        open={feedbackOpen}
-        serviceId={resolved.service.id}
-        serviceName={resolved.service.name}
-        stepLabel={
-          activeTab === 'tab-form'
-            ? `Langkah ${currentStep}: ${STEP_LABELS[currentStep]}`
-            : TOOL_LABELS[activeTab]
-        }
-        onClose={() => setFeedbackOpen(false)}
-        onNotify={notify}
-      />
       <ResetConfirmModal
         open={resetModalOpen}
         applicantName={state.form.nama}

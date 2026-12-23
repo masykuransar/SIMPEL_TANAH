@@ -29,7 +29,6 @@ interface HeaderProps {
   onSelectStep: (step: FlowStep) => void;
   onOpenTool: (tab: MainTabId) => void;
   onOpenGlossary: () => void;
-  onOpenFeedback: () => void;
   onFillDummy: (variant: DummyPresetVariant) => void;
   onClearFormOnly: () => void;
   fontScale: FontScale;
@@ -48,8 +47,10 @@ const STEPS: Array<{ step: FlowStep; label: string; shortLabel: string }> = [
   { step: 4, label: 'Cetak', shortLabel: 'Cetak' },
 ];
 
+type ToolTabId = 'tab-calc' | 'tab-catalog' | 'tab-sketch';
+
 const TOOL_ITEMS: Array<{
-  id: Exclude<MainTabId, 'tab-form'>;
+  id: ToolTabId;
   label: string;
   desc: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -83,7 +84,6 @@ export const Header: React.FC<HeaderProps> = ({
   onSelectStep,
   onOpenTool,
   onOpenGlossary,
-  onOpenFeedback,
   onFillDummy,
   onClearFormOnly,
   fontScale,
@@ -130,7 +130,9 @@ export const Header: React.FC<HeaderProps> = ({
     setMobileMenuOpen(false);
   };
 
-  const isToolActive = activeTab !== 'tab-form';
+  const isToolActive =
+    activeTab === 'tab-calc' || activeTab === 'tab-catalog' || activeTab === 'tab-sketch';
+  const isFeedbackActive = activeTab === 'tab-feedback';
 
   return (
     <header
@@ -386,16 +388,24 @@ export const Header: React.FC<HeaderProps> = ({
             <span>Kamus</span>
           </button>
 
-          {/* Feedback (Jotform) */}
+          {/* Wall Feedback (UserJot) */}
           <button
             type="button"
-            onClick={() => {
-              onOpenFeedback();
-              setOpenMenu(null);
-            }}
-            className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-slate-300 bg-white px-2 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100 xl:gap-1.5 xl:px-3 hc-card"
+            onClick={() => handleSelectTool('tab-feedback')}
+            aria-current={isFeedbackActive ? 'page' : undefined}
+            title="Wall Masukan Publik (UserJot)"
+            className={`inline-flex min-h-[44px] items-center gap-1 rounded-md border px-2 text-sm font-semibold transition-colors xl:gap-1.5 xl:px-3 ${
+              isFeedbackActive
+                ? 'border-[var(--action-primary)] bg-[var(--action-primary)] text-white hc-active'
+                : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card'
+            }`}
           >
-            <MessageSquare className="hidden h-4 w-4 shrink-0 text-[var(--action-primary)] xl:block" aria-hidden="true" />
+            <MessageSquare
+              className={`hidden h-4 w-4 shrink-0 xl:block ${
+                isFeedbackActive ? 'text-[#f3d17c]' : 'text-[var(--action-primary)]'
+              }`}
+              aria-hidden="true"
+            />
             <span>Feedback</span>
           </button>
 
@@ -570,17 +580,20 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    onOpenFeedback();
-                    setMobileMenuOpen(false);
-                  }}
-                  className="flex min-h-[48px] items-center gap-2.5 rounded-md border border-slate-200 bg-slate-50 px-3 text-left text-sm font-semibold text-slate-800 sm:col-span-2 hc-card"
+                  onClick={() => handleSelectTool('tab-feedback')}
+                  className={`flex min-h-[48px] items-center gap-2.5 rounded-md border px-3 text-left text-sm font-semibold sm:col-span-2 ${
+                    isFeedbackActive
+                      ? 'border-[#183a63] bg-[#183a63] text-white hc-active'
+                      : 'border-slate-200 bg-slate-50 text-slate-800 hc-card'
+                  }`}
                 >
                   <MessageSquare
-                    className="h-4 w-4 shrink-0 text-[var(--action-primary)]"
+                    className={`h-4 w-4 shrink-0 ${
+                      isFeedbackActive ? 'text-[#f3d17c]' : 'text-[var(--action-primary)]'
+                    }`}
                     aria-hidden="true"
                   />
-                  <span>Feedback / Masukan (Jotform)</span>
+                  <span>Wall Feedback Publik (UserJot)</span>
                 </button>
               </div>
             </div>
