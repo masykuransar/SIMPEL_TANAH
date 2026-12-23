@@ -92,15 +92,20 @@ type MapClickTool = 'vertex' | 'pinpoint' | 'manual_cut' | 'georef_anchor' | 'bh
 type DivideTabMode = 'equal' | 'by_area' | 'manual';
 type MapSideTab = 'bhumi' | 'bidang' | 'bagi' | 'jiplak';
 
-const BASEMAP_TILES: Record<BasemapKey, { url: string; label: string; maxZoom: number; attr: string }> = {
+const BASEMAP_TILES: Record<
+  BasemapKey,
+  { url: string; label: string; maxZoom: number; attr: string; subdomains?: string[] }
+> = {
   google_hybrid: {
-    url: 'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
+    url: 'https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
+    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
     label: 'Google Hybrid',
     maxZoom: 20,
     attr: 'Google Maps Hybrid',
   },
   google_streets: {
-    url: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+    url: 'https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
     label: 'Google Jalan',
     maxZoom: 20,
     attr: 'Google Maps',
@@ -185,6 +190,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const activeBasemapRef = useRef<BasemapKey>(sketch.basemap || 'google_hybrid');
   const vectorLayerRef = useRef<L.LayerGroup | null>(null);
   const georefLayerRef = useRef<L.LayerGroup | null>(null);
   const clickToolRef = useRef<MapClickTool>(clickTool);
@@ -256,14 +262,18 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
       minZoom: 2,
       maxZoom: 21,
       zoomControl: true,
+      keyboard: false,
     });
 
-    const bm = BASEMAP_TILES[sketch.basemap] || BASEMAP_TILES.google_hybrid;
+    const bmKey: BasemapKey = BASEMAP_TILES[sketch.basemap] ? sketch.basemap : 'google_hybrid';
+    activeBasemapRef.current = bmKey;
+    const bm = BASEMAP_TILES[bmKey];
     const tl = L.tileLayer(bm.url, {
       minZoom: 2,
       maxNativeZoom: bm.maxZoom,
       maxZoom: 21,
       attribution: bm.attr,
+      ...(bm.subdomains ? { subdomains: bm.subdomains } : {}),
     }).addTo(map);
 
     const bhumiGroup = L.layerGroup().addTo(map);
@@ -319,12 +329,19 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
       map.fitBounds(bounds, { padding: [40, 40], maxZoom: 19 });
     }
 
+    const rafId = window.requestAnimationFrame(() => map.invalidateSize());
+    const t1 = window.setTimeout(() => map.invalidateSize(), 150);
+    const t2 = window.setTimeout(() => map.invalidateSize(), 450);
+
     const ro = new ResizeObserver(() => {
       map.invalidateSize();
     });
     ro.observe(mapContainerRef.current);
 
     return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
       ro.disconnect();
       map.remove();
       mapRef.current = null;
@@ -336,19 +353,33 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sketch.mode]);
 
-  // Update Basemap TileLayer when sketch.basemap changes
+  // Refit Leaflet viewport whenever the docked side panel toggles open/closed
   useEffect(() => {
     if (sketch.mode !== 'geo' || !mapRef.current) return;
+    const t = window.setTimeout(() => {
+      mapRef.current?.invalidateSize();
+    }, 80);
+    return () => window.clearTimeout(t);
+  }, [sideOpen, sketch.mode]);
+
+  // Update Basemap TileLayer only when sketch.basemap actually changes
+  useEffect(() => {
+    if (sketch.mode !== 'geo' || !mapRef.current) return;
+    const bmKey: BasemapKey = BASEMAP_TILES[sketch.basemap] ? sketch.basemap : 'google_hybrid';
+    if (activeBasemapRef.current === bmKey && tileLayerRef.current) return;
+    activeBasemapRef.current = bmKey;
     if (tileLayerRef.current) {
       mapRef.current.removeLayer(tileLayerRef.current);
     }
-    const bm = BASEMAP_TILES[sketch.basemap] || BASEMAP_TILES.google_hybrid;
+    const bm = BASEMAP_TILES[bmKey];
     tileLayerRef.current = L.tileLayer(bm.url, {
       minZoom: 2,
       maxNativeZoom: bm.maxZoom,
       maxZoom: 21,
       attribution: bm.attr,
+      ...(bm.subdomains ? { subdomains: bm.subdomains } : {}),
     }).addTo(mapRef.current);
+    tileLayerRef.current.bringToBack();
   }, [sketch.basemap, sketch.mode]);
 
   // Redraw Bhumi ATR/BPN Cached Overlay BELOW parcel vectors (non-interactive click-through)
@@ -1449,9 +1480,9 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
       </div>
 
       {/* Zero-Dual-Scroll Split GIS Workbench */}
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <div className="flex flex-col lg:min-h-0 lg:flex-1 lg:flex-row">
         {/* Left: Full-Height Interactive Map / Offline SVG Canvas */}
-        <div className="flex min-w-0 flex-1 flex-col bg-white lg:h-full hc-card">
+        <div className="flex min-w-0 flex-col bg-white lg:h-full lg:min-h-0 lg:flex-1 hc-card">
                   {/* Map Mode, Basemap & 3-Way Click Tool Toolbar */}
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 hc-surface">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -1620,9 +1651,9 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                     const file = e.dataTransfer.files?.[0];
                     if (file) bhumiRef.current?.loadFile(file, 'drop');
                   }}
-                  className="relative h-[56vh] min-h-[360px] w-full flex-1 bg-slate-200 lg:h-full lg:min-h-0"
+                  className="relative z-0 isolate h-[56vh] min-h-[360px] max-h-[560px] w-full shrink-0 overflow-hidden bg-slate-200 lg:h-auto lg:max-h-none lg:min-h-0 lg:flex-1"
                 >
-                  <div ref={mapContainerRef} className="h-full w-full" />
+                  <div ref={mapContainerRef} className="absolute inset-0 h-full w-full" />
                   {isDraggingBhumi && (
                     <div className="pointer-events-none absolute inset-3 z-[500] flex items-center justify-center rounded-lg border-2 border-dashed border-[#183a63] bg-white/85 px-4 text-center text-sm font-bold text-[#183a63]">
                       Lepas screenshot Bhumi di sini untuk memuat &amp; menyimpan ke cache peta
@@ -1753,7 +1784,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                   )}
                 </div>
               ) : (
-                <div className="relative flex h-[56vh] min-h-[360px] w-full flex-1 items-center justify-center bg-slate-50 p-3 lg:h-full lg:min-h-0">
+                <div className="relative flex h-[56vh] min-h-[360px] max-h-[560px] w-full shrink-0 items-center justify-center bg-slate-50 p-3 lg:h-auto lg:max-h-none lg:min-h-0 lg:flex-1">
                   <svg
                     ref={svgRef}
                     viewBox={`0 0 ${SVG_W} ${SVG_H}`}
