@@ -192,7 +192,7 @@ export function parseLatLonLine(
 
   // 3) Strip common leading labels like "P1:", "P1 ", "Titik 1 =", "Patok 2:", "1)", "1."
   let cleaned = raw
-    .replace(/^(?:titik|patok|point|pt|no\.?|p)\s*\d*\s*[:=.\-)\t\s]+/i, '')
+    .replace(/^(?:titik|patok|point|pt|no\.?|p)\s*\d*\s*(?:[:=.)\t\s]+|-(?=\s))/i, '')
     .replace(/^\d+\s*[.):]\s+/, '')
     .replace(/(?:lat(?:itude)?|lintang|lon(?:gitude)?|bujur|easting|northing|[xy])\s*[:=]\s*/gi, ' ')
     .replace(/[()[\]{}]/g, ' ')
