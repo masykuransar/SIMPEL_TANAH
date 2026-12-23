@@ -667,7 +667,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 inputMode="numeric"
                 value={f.nik}
                 onChange={(e) => onFormChange('nik', e.target.value)}
-                placeholder="7172xxxxxxxxxxxx"
+                placeholder="3273xxxxxxxxxxxx"
                 className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
               {nikStatus && (
@@ -898,7 +898,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 type="text"
                 value={f.letak}
                 onChange={(e) => onFormChange('letak', e.target.value)}
-                placeholder="Contoh: Jl. Wolter Monginsidi, Lingkungan II"
+                placeholder="Contoh: Jl. Merdeka No. 12, RT 001 / RW 002"
                 className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
@@ -934,7 +934,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 type="text"
                 value={f.noHak}
                 onChange={(e) => onFormChange('noHak', e.target.value)}
-                placeholder="Contoh: SHM No. 00123 / Girian"
+                placeholder="Contoh: SHM No. 00123 / Dago"
                 className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
@@ -1100,7 +1100,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 type="text"
                 value={f.saksi2}
                 onChange={(e) => onFormChange('saksi2', e.target.value)}
-                placeholder="Maria Lengkong / 46 Tahun / Ibu Rumah Tangga"
+                placeholder="Siti Aminah / 46 Tahun / Ibu Rumah Tangga"
                 className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>

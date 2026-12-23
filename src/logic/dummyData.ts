@@ -160,27 +160,27 @@ export function buildDummyDataForService(
   let dasarPerolehan = 'Jual Beli berdasarkan Akta PPAT';
   let noDokPendukung = `AJB No. 114/2026 tanggal 14 Februari 2026 (PPAT ${loc.kabKotaLabel})`;
   let penggunaan = 'Rumah Tinggal';
-  let perolehDari = 'Bapak Hendrik Waworuntu';
+  let perolehDari = 'Bapak Hendra Wijaya';
 
   if (serviceId === 's2') {
     dasarPerolehan = 'Pewarisan (Surat Keterangan Waris)';
-    noDokPendukung = 'SKW No. 474/28/Kel-PT/2026 tanggal 05 Maret 2026';
-    perolehDari = 'Alm. Petrus Runtuwene';
+    noDokPendukung = 'SKW No. 474/28/Kel-01/2026 tanggal 05 Maret 2026';
+    perolehDari = 'Alm. Slamet Raharjo';
   } else if (serviceId === 's3') {
     dasarPerolehan = 'Hibah Akta PPAT';
     noDokPendukung = 'Akta Hibah No. 42/2026 tanggal 18 Januari 2026';
   } else if (serviceId === 's7') {
-    dasarPerolehan = 'Pembelian Lelang KPKNL Manado';
+    dasarPerolehan = 'Pembelian Lelang KPKNL Setempat';
     noDokPendukung = 'Kutipan Risalah Lelang No. 215/71/2026';
   } else if (serviceId === 's12') {
     dasarPerolehan = 'Penguasaan Fisik Turun-Temurun > 20 Tahun (Bekas Milik Adat)';
-    noDokPendukung = 'SPPT PBB NOP 71.72.050.004.012-0088.0 & Surat Keterangan Lurah';
-    perolehDari = 'Keluarga Runtuwene (Turun-temurun sejak 1998)';
+    noDokPendukung = 'SPPT PBB NOP 32.73.050.004.012-0088.0 & Surat Keterangan Lurah';
+    perolehDari = 'Keluarga Raharjo (Turun-temurun sejak 1998)';
   } else if (isWakafService) {
     dasarPerolehan = 'Ikrar Wakaf';
-    noDokPendukung = 'AIW No. W2/018/KUA-Madidir/2026 tanggal 12 Februari 2026';
+    noDokPendukung = `AIW No. W2/018/KUA-${kec.replace(/\s+/g, '')}/2026 tanggal 12 Februari 2026`;
     penggunaan = 'Tempat Ibadah / Masjid & Fasilitas Sosial';
-    perolehDari = 'H. Abdurahman Paputungan (Wakif)';
+    perolehDari = 'H. Abdurahman Hidayat (Wakif)';
   } else if (serviceId === 's42') {
     dasarPerolehan = 'Penggantian Sertipikat Hilang (Sumpah & Pengumuman 30 Hari)';
     noDokPendukung = `STTLP Kepolisian Resor ${loc.shortCity} No. SKTLK/108/III/2026/SPKT`;
@@ -188,12 +188,12 @@ export function buildDummyDataForService(
     dasarPerolehan = 'Pembebanan / Roya Hak Tanggungan Elektronik (HT-el)';
     noDokPendukung = `APHT No. 88/2026 & Surat Keterangan Lunas Bank Cab. ${loc.shortCity}`;
   } else if (isHguPerorangan || isHguBh) {
-    dasarPerolehan = 'Pelepasan Hak & Pengusahaan Perkebunan Kelapa/Cengkeh';
-    noDokPendukung = 'NIB OSS 9120304458821 & PKKPR Nomor 2026/DPMPTSP-BTG/044';
-    penggunaan = 'Perkebunan Kelapa & Pertanian Produktif';
+    dasarPerolehan = 'Pelepasan Hak & Pengusahaan Perkebunan';
+    noDokPendukung = 'NIB OSS 9120304458821 & PKKPR Nomor 2026/DPMPTSP/044';
+    penggunaan = 'Perkebunan & Pertanian Produktif';
   } else if (isWnaService) {
     dasarPerolehan = 'Pembelian Rumah Tinggal Kategori Rumah Mewah (WNA)';
-    noDokPendukung = 'KITAS No. 2C21JA0982-V & Paspor Republik Singapura';
+    noDokPendukung = 'KITAS No. 2C21JA0982-V & Paspor Asing';
     penggunaan = 'Rumah Tinggal Hunian WNA';
   } else if (isMhaService) {
     dasarPerolehan = 'Pengakuan Tanah Ulayat Masyarakat Hukum Adat (Permen 14/2024)';
@@ -208,26 +208,26 @@ export function buildDummyDataForService(
   } else if (useBadanHukum) {
     dasarPerolehan = 'Perolehan Tanah Badan Hukum / Akta Pelepasan Hak';
     noDokPendukung = 'NIB OSS 8120112233445 & Akta Pendirian PT No. 12 Tahun 2021';
-    penggunaan = 'Kawasan Komersial / Gudang Logistik Pelabuhan';
+    penggunaan = 'Kawasan Komersial / Gudang Logistik';
   }
 
   const nama = isWnaService
     ? 'Daniel Tan Wei Ming'
     : isInstansiService
-    ? 'Drs. Frangky Lengkong, M.Si'
+    ? 'Drs. Arif Rahman, M.Si'
     : isWakafService
-    ? 'H. Syahrul Paputungan (Ketua Nazhir)'
+    ? 'H. Ahmad Fauzi (Ketua Nazhir)'
     : isMhaService
-    ? 'Tonaas Marthen Sondakh'
+    ? 'Bapak Surya Pratama'
     : useBadanHukum
-    ? 'Ir. Christian Polii'
-    : 'Yohanes Runtuwene';
+    ? 'Ir. Wahyu Nugroho'
+    : 'Budi Santoso';
 
   const form: FormDataState = {
     nama,
-    nik: isWnaService ? '7172051208840009' : '7172051406820003',
+    nik: isWnaService ? '3273011208840009' : '3273011406820003',
     umur: '44 Tahun',
-    agama: isWakafService ? 'Islam' : 'Kristen Protestan',
+    agama: isWakafService ? 'Islam' : 'Islam',
     pekerjaan: isInstansiService
       ? 'Aparatur Sipil Negara (ASN)'
       : useBadanHukum
@@ -235,37 +235,37 @@ export function buildDummyDataForService(
       : isHguPerorangan
       ? 'Petani / Pekebun'
       : 'Wiraswasta',
-    hp: '081244556789',
-    alamat: `Jl. Merdeka No. 48, Lingkungan II, Kel./Desa ${kel}, Kec. ${kec}, ${kabKota}, ${provinsi}`,
+    hp: '081200001234',
+    alamat: `Jl. Merdeka No. 48, RT 002 / RW 005, Kel./Desa ${kel}, Kec. ${kec}, ${kabKota}, ${provinsi}`,
     provinsi,
     kabKota,
     kec,
     kel,
-    letak: `Jl. Raya ${kel}, Lingkungan III, Blok B`,
+    letak: `Jl. Raya ${kel}, RT 003 / RW 004, Blok B`,
     noHak: ['s12', 's14', 's15', 's16', 's17', 's19', 's20', 's21', 's26', 's28', 's45', 's66'].includes(
       serviceId
     )
       ? ''
       : `SHM No. 00412 / ${kel}`,
     luas: luasStr,
-    nib: `18.02.04.01.00845`,
+    nib: '10.02.04.01.00845',
     dasarPerolehan,
     penggunaan,
     tahunKuasai: '2001',
     perolehDari,
-    batasU: 'Jalan Raya Lingkungan (Aspal ± 6 m)',
-    batasT: 'Tanah Milik Bpk. Paulus Lontoh',
-    batasS: 'Saluran Drainase / Tanah Ibu Rosita Mokoagow',
-    batasB: 'Tanah Milik Bpk. Stenly Kalalo',
-    saksi1: 'Paulus Lontoh / 53 Tahun / Wiraswasta (Tetangga Timur)',
-    saksi2: 'Rosita Mokoagow / 48 Tahun / Ibu Rumah Tangga (Tetangga Selatan)',
+    batasU: 'Jalan Lingkungan (Aspal ± 6 m)',
+    batasT: 'Tanah Milik Bpk. Agus Setiawan',
+    batasS: 'Saluran Drainase / Tanah Ibu Siti Aminah',
+    batasB: 'Tanah Milik Bpk. Dedi Kurniawan',
+    saksi1: 'Agus Setiawan / 53 Tahun / Wiraswasta (Tetangga Timur)',
+    saksi2: 'Siti Aminah / 48 Tahun / Ibu Rumah Tangga (Tetangga Selatan)',
     tanggal: today,
     namaBH: isInstansiService
       ? `${loc.pemdaName} (Dinas Perumahan & Kawasan Permukiman)`
       : isMhaService
       ? `Masyarakat Hukum Adat ${loc.shortCity}`
       : useBadanHukum
-      ? 'PT Nusantara Samudra Logistik'
+      ? 'PT Nusantara Mandiri Properti'
       : '',
     jabatan: isInstansiService
       ? 'Kepala Dinas'
@@ -274,12 +274,12 @@ export function buildDummyDataForService(
       : useBadanHukum
       ? 'Direktur Utama'
       : '',
-    npwp: useBadanHukum || isInstansiService ? '02.415.882.1-823.000' : '41.228.910.4-823.000',
+    npwp: useBadanHukum || isInstansiService ? '02.415.882.1-401.000' : '41.228.910.4-401.000',
     pihakLain: ['s38', 's39', 's40', 's41'].includes(serviceId)
-      ? 'PT Bank Pembangunan Daerah (Bank Daerah)'
+      ? 'PT Bank Nusantara (Persero) Tbk'
       : isWakafService
       ? `Nazhir Masjid Al-Ikhlas ${kel}`
-      : 'Robby Lumintang, S.H. (Penerima Kuasa)',
+      : 'Rina Kusuma, S.H. (Penerima Kuasa)',
     noDokPendukung,
     jenisHak,
   };
