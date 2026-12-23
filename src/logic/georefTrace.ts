@@ -212,7 +212,7 @@ export function buildGeorefPreviewGeoJson(
           kelurahan: meta.kel || '',
           kecamatan: meta.kec || '',
           pemohon: meta.nama || '',
-          sumber: 'SIMPEL PERTANAHAN Kantor Pertanahan Kota Bitung',
+          sumber: 'Sahabat Tanah - Asisten Pertanahan Indonesia',
         },
         geometry: {
           type: 'Polygon',

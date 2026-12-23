@@ -15,6 +15,8 @@ export interface FormDataState {
   pekerjaan: string;
   hp: string;
   alamat: string;
+  provinsi: string;
+  kabKota: string;
   kec: string;
   kel: string;
   letak: string;

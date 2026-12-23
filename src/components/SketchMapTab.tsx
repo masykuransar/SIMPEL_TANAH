@@ -46,6 +46,7 @@ import {
   isPointInLembeh,
   KANTAH_BITUNG_COORDS,
 } from '../data/bitungWilayah';
+import { resolveLocationLabels } from '../logic/locationHelper';
 import { getServiceById, MAP_SERVICE_PROFILES } from '../data/services';
 import {
   buildCoordTableTsv,
@@ -196,16 +197,21 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
   const safeRefEdgeIdx =
     sketch.points.length >= 2 ? Math.min(refEdgeIdx, sketch.points.length - 1) : 0;
 
-  // Lembeh check
+  const loc = useMemo(() => resolveLocationLabels(state.form), [state.form]);
+  const isBitungSelected = /bitung/i.test(state.form.kabKota || '');
+
+  // Coastal / small island check (generic across Indonesia)
   const inLembeh = useMemo(() => {
-    if (sketch.mode === 'geo' && stats.centroid) {
-      return isPointInLembeh(stats.centroid.lat, stats.centroid.lon);
+    if (isBitungSelected) {
+      if (sketch.mode === 'geo' && stats.centroid) {
+        return isPointInLembeh(stats.centroid.lat, stats.centroid.lon);
+      }
+      if (sketch.pinpoint) {
+        return isPointInLembeh(sketch.pinpoint.lat, sketch.pinpoint.lon);
+      }
     }
-    if (sketch.pinpoint) {
-      return isPointInLembeh(sketch.pinpoint.lat, sketch.pinpoint.lon);
-    }
-    return /lembeh/i.test(state.form.kec || '');
-  }, [sketch.mode, sketch.pinpoint, stats.centroid, state.form.kec]);
+    return /pulau|kepulauan|lembeh/i.test(`${state.form.kabKota || ''} ${state.form.kec || ''}`);
+  }, [isBitungSelected, sketch.mode, sketch.pinpoint, stats.centroid, state.form.kabKota, state.form.kec]);
 
   // 10m pinpoint radius check
   const pinValidation = useMemo(() => {
@@ -239,13 +245,14 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
   useEffect(() => {
     if (sketch.mode !== 'geo' || !mapContainerRef.current) return;
 
-    const kecTuple = state.form.kec ? BITUNG_KEC_CENTERS[state.form.kec] : null;
-    const initLat = kecTuple ? kecTuple[0] : KANTAH_BITUNG_COORDS.lat;
-    const initLon = kecTuple ? kecTuple[1] : KANTAH_BITUNG_COORDS.lon;
+    const kecTuple = isBitungSelected && state.form.kec ? BITUNG_KEC_CENTERS[state.form.kec] : null;
+    const initLat = kecTuple ? kecTuple[0] : loc.center[0];
+    const initLon = kecTuple ? kecTuple[1] : loc.center[1];
+    const initZoom = kecTuple ? 16 : loc.zoom;
 
     const map = L.map(mapContainerRef.current, {
       center: [initLat, initLon],
-      zoom: 16,
+      zoom: initZoom,
       minZoom: 2,
       maxZoom: 21,
       zoomControl: true,
@@ -441,10 +448,10 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
     if (sketch.mode === 'geo' && stats.centroid) {
       return { lat: stats.centroid.lat, lng: stats.centroid.lon };
     }
-    const kecTuple = state.form.kec ? BITUNG_KEC_CENTERS[state.form.kec] : null;
+    const kecTuple = isBitungSelected && state.form.kec ? BITUNG_KEC_CENTERS[state.form.kec] : null;
     if (kecTuple) return { lat: kecTuple[0], lng: kecTuple[1] };
-    return { lat: KANTAH_BITUNG_COORDS.lat, lng: KANTAH_BITUNG_COORDS.lon };
-  }, [sketch.pinpoint, sketch.mode, stats.centroid, state.form.kec]);
+    return { lat: loc.center[0], lng: loc.center[1] };
+  }, [sketch.pinpoint, sketch.mode, stats.centroid, isBitungSelected, state.form.kec, loc.center]);
 
   // Redraw polygon, reference edge highlight, sub-parcels, manual cut line, vertices, and pinpoint
   useEffect(() => {
@@ -725,13 +732,14 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
   }, [georefOverlay, sketch.mode]);
 
   const handleFocusKecamatan = () => {
-    const kecTuple = state.form.kec ? BITUNG_KEC_CENTERS[state.form.kec] : null;
-    const lat = kecTuple ? kecTuple[0] : KANTAH_BITUNG_COORDS.lat;
-    const lon = kecTuple ? kecTuple[1] : KANTAH_BITUNG_COORDS.lon;
+    const kecTuple = isBitungSelected && state.form.kec ? BITUNG_KEC_CENTERS[state.form.kec] : null;
+    const lat = kecTuple ? kecTuple[0] : isBitungSelected ? KANTAH_BITUNG_COORDS.lat : loc.center[0];
+    const lon = kecTuple ? kecTuple[1] : isBitungSelected ? KANTAH_BITUNG_COORDS.lon : loc.center[1];
+    const zoom = kecTuple || isBitungSelected ? 16 : loc.zoom;
     if (mapRef.current) {
-      mapRef.current.setView([lat, lon], 16);
+      mapRef.current.setView([lat, lon], zoom);
       onNotify(
-        `Peta difokuskan ke ${state.form.kec ? `Kec. ${state.form.kec}` : 'Kantor Pertanahan Kota Bitung'}.`,
+        `Peta difokuskan ke ${state.form.kec ? `Kec. ${state.form.kec}` : loc.displaySummary}.`,
         'info'
       );
     }
@@ -780,9 +788,10 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
   };
 
   const handleInsertSampleCoords = () => {
-    const kecTuple = state.form.kec ? BITUNG_KEC_CENTERS[state.form.kec] : [1.4452, 125.1886];
-    const lat = kecTuple[0];
-    const lon = kecTuple[1];
+    const kecTuple = isBitungSelected && state.form.kec ? BITUNG_KEC_CENTERS[state.form.kec] : null;
+    const mapCenter = mapRef.current?.getCenter();
+    const lat = kecTuple ? kecTuple[0] : mapCenter ? mapCenter.lat : loc.center[0];
+    const lon = kecTuple ? kecTuple[1] : mapCenter ? mapCenter.lng : loc.center[1];
     const sample = [
       `P1: ${(lat + 0.00012).toFixed(6)}, ${(lon - 0.00018).toFixed(6)}`,
       `P2: ${(lat + 0.00012).toFixed(6)}, ${(lon + 0.00018).toFixed(6)}`,
@@ -791,7 +800,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
     ].join('\n');
     setCoordInput(sample);
     setCoordCrs('auto');
-    onNotify('Contoh 4 koordinat Kota Bitung diisikan. Klik "Plot ke Peta" untuk menerapkan.', 'info');
+    onNotify('Contoh 4 koordinat diisikan di pusat peta saat ini. Klik "Plot ke Peta" untuk menerapkan.', 'info');
   };
 
   const handleParseCoords = () => {
@@ -906,15 +915,15 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
 
   // --- Georef & Image Trace Handlers ---
   const defaultGeorefAnchor = useMemo(() => {
-    const kecTuple = state.form.kec ? BITUNG_KEC_CENTERS[state.form.kec] : null;
+    const kecTuple = isBitungSelected && state.form.kec ? BITUNG_KEC_CENTERS[state.form.kec] : null;
     if (sketch.mode === 'geo' && stats.centroid) {
       return { lat: stats.centroid.lat, lon: stats.centroid.lon };
     }
     if (kecTuple) {
       return { lat: kecTuple[0], lon: kecTuple[1] };
     }
-    return { lat: 1.4452, lon: 125.1886 };
-  }, [state.form.kec, sketch.mode, stats.centroid]);
+    return { lat: loc.center[0], lon: loc.center[1] };
+  }, [isBitungSelected, state.form.kec, sketch.mode, stats.centroid, loc.center]);
 
   const handleToggleGeorefPickAnchor = () => {
     if (clickTool === 'georef_anchor') {
@@ -1117,13 +1126,13 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
     });
     triggerDownload(
       new Blob([json], { type: 'application/geo+json' }),
-      `Bidang_${state.activeServiceId}_${(state.form.kel || 'Bitung').replace(/\W+/g, '_')}.geojson`
+      `Bidang_${state.activeServiceId}_${(state.form.kel || loc.shortCity.replace(/\.+/g, '') || 'Indonesia').replace(/\W+/g, '_')}.geojson`
     );
     onNotify('File GeoJSON bidang berhasil diunduh.', 'success');
   };
 
   const handleCopyMapsLink = async () => {
-    const kecTuple = state.form.kec ? BITUNG_KEC_CENTERS[state.form.kec] : null;
+    const kecTuple = isBitungSelected && state.form.kec ? BITUNG_KEC_CENTERS[state.form.kec] : null;
     const target =
       (sketch.mode === 'geo' && stats.centroid) ||
       sketch.pinpoint ||
@@ -2463,7 +2472,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
             {inLembeh && (
               <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950 hc-alert">
                 <Compass className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>Wilayah Pulau Lembeh (Permen ATR/BPN 17/2016): cek batas pulau kecil &amp; moda laut TAK.</span>
+                <span>Wilayah Kepulauan / Pesisir (Permen ATR/BPN 17/2016): cek batas pulau kecil &amp; moda laut TAK.</span>
               </div>
             )}
 
@@ -2524,7 +2533,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                   className="inline-flex h-6 items-center gap-1 rounded border border-[#b5851d]/40 bg-amber-50 px-2 text-[10px] font-semibold text-[#855e0d] hover:bg-amber-100 hc-card"
                 >
                   <Sparkles className="h-3 w-3" />
-                  <span>Contoh Bitung</span>
+                  <span>Contoh Koordinat</span>
                 </button>
               </div>
 

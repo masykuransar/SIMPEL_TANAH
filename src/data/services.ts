@@ -131,9 +131,9 @@ export const PNBP_PERMEN25_RULES: Record<string, PnbpRule> = {
     maxM2: null,
   },
   tidak_mampu: {
-    label: 'Masyarakat Tidak Mampu (Penghasilan di bawah UMK Bitung)',
+    label: 'Masyarakat Tidak Mampu (Penghasilan di bawah UMK setempat)',
     mult: 0,
-    batas: 'Luar Jawa (Kota Bitung): Pertanian maks. 2 Ha | Perkebunan maks. 4 Ha | Rumah Tinggal maks. 600 m² (Pendaftaran Pertama Kali & Pemilikan Pertama).',
+    batas: 'Luar Jawa-Bali: Pertanian maks. 2 Ha | Perkebunan maks. 4 Ha | Rumah Tinggal maks. 600 m² (Jawa-Bali: Pertanian 1 Ha | Perkebunan 2 Ha | Rumah Tinggal 200 m²).',
     syarat: 'Surat Keterangan dari Ketua RT/RW setempat dan diketahui oleh Lurah/Kepala Desa.',
     maxM2: 600,
   },
@@ -201,7 +201,7 @@ export const PNBP_PERMEN25_RULES: Record<string, PnbpRule> = {
     maxM2: null,
   },
   kek_bitung: {
-    label: 'Badan Hukum Pengelola / Pengguna Kawasan Industri atau KEK (mis. KEK Bitung) (Tarif 50%: Pasal 6)',
+    label: 'Badan Hukum Pengelola / Pengguna Kawasan Industri atau KEK (Tarif 50%: Pasal 6)',
     mult: 0.5,
     batas: 'Berlaku untuk Pengukuran & Pemetaan Batas, Pemeriksaan Tanah Panitia A/Konstatasi, dan Pendaftaran Tanah Pertama Kali.',
     syarat: 'Surat keterangan dari pimpinan instansi yang bersangkutan atau pejabat yang ditunjuk (Pasal 7 ayat (1) huruf d) + salinan akta pendirian badan hukum dilegalisir.',
@@ -436,13 +436,13 @@ export const SERVICE_SCHEMES: Record<string, ServiceSchemeDef> = {
     items: [
       {
         id: 'mode_znt_nbt',
-        label: 'Permintaan Informasi Nilai Tanah (Peta ZNT Kota Bitung — Permen ATR/BPN 3/2026)',
+        label: 'Permintaan Informasi Nilai Tanah (Peta ZNT / NBT, Permen ATR/BPN 3/2026)',
         sla: '1–3 Hari Kerja',
         extraDocs: [
           'Surat permohonan informasi ZNT disertai sketsa/koordinat lokasi bidang tanah',
-          'Identitas pemohon (WNI/WNA/Badan Hukum) dan bukti pembayaran PNBP (Rp50.000/bidang atau Rp1.000/Ha min. 50 Ha — atau Rp0 bagi Instansi Pemerintah penyusun RTR sesuai Permen 25/2016)',
+          'Identitas pemohon (WNI/WNA/Badan Hukum) dan bukti pembayaran PNBP (Rp50.000/bidang atau Rp1.000/Ha min. 50 Ha, atau Rp0 bagi Instansi Pemerintah penyusun RTR sesuai Permen 25/2016)',
         ],
-        note: 'Permen ATR/BPN 3/2026 Pasal 12(2) & 55(2) jo. Juknis ZNT 2026: Masa guna Peta Nilai Tanah 5 tahun; bila tersedia Peta ZNT dan Peta NBT sekaligus di lokasi sama, layanan menggunakan Peta NBT skala lebih besar. Karena Peta NBT baru di 7 daerah percontohan, Kota Bitung menggunakan Peta ZNT (atribut NILAIZN tanpa pembulatan).',
+        note: 'Permen ATR/BPN 3/2026 Pasal 12(2) & 55(2) jo. Juknis ZNT 2026: Masa guna Peta Nilai Tanah 5 tahun; bila tersedia Peta ZNT dan Peta NBT sekaligus di lokasi sama, layanan menggunakan Peta NBT skala lebih besar.',
         autoCompanions: ['keaslian'],
       },
       {
@@ -649,11 +649,11 @@ export const SERVICE_SCHEMES: Record<string, ServiceSchemeDef> = {
         id: 'ulayat_hpl',
         label: 'Pendaftaran Hak Pengelolaan (HPL) Atas Tanah Ulayat (Lampiran I & Lampiran III)',
         extraDocs: [
-          'Surat Permohonan HPL Atas Tanah Ulayat (Lampiran III.A) ditujukan kepada Menteri ATR/Kepala BPN di Jakarta melalui Kepala Kantor Pertanahan Kota Bitung',
+          'Surat Permohonan HPL Atas Tanah Ulayat (Lampiran III.A) ditujukan kepada Menteri ATR/Kepala BPN di Jakarta melalui Kepala Kantor Pertanahan setempat',
           'Dokumen Perencanaan Peruntukan, Penggunaan, dan Pemanfaatan Tanah (DP3T) Tanah Ulayat MHA sesuai format Lampiran III.B Permen 14/2024',
           'Surat Pernyataan Pemasangan Tanda Batas dan Persetujuan Pemilik yang Berbatasan versi MHA (Lampiran I Permen 14/2024)',
         ],
-        note: 'Sesuai Lampiran III.A Permen ATR/BPN 14/2024, permohonan HPL Atas Tanah Ulayat ditujukan kepada Menteri ATR/Kepala BPN di Jakarta melalui Kepala Kantor Pertanahan Kota Bitung. Seluruh fotokopi kelengkapan wajib dilegalisir pejabat berwenang.',
+        note: 'Sesuai Lampiran III.A Permen ATR/BPN 14/2024, permohonan HPL Atas Tanah Ulayat ditujukan kepada Menteri ATR/Kepala BPN di Jakarta melalui Kepala Kantor Pertanahan setempat. Seluruh fotokopi kelengkapan wajib dilegalisir pejabat berwenang.',
         autoCompanions: ['tandabatas_mha_14'],
       },
       {
@@ -675,7 +675,7 @@ export const SERVICE_SCHEMES: Record<string, ServiceSchemeDef> = {
   s68: {
     title: 'Pilih Kategori Pihak Tertentu PNBP (Permen ATR/BPN 25/2016)',
     items: [
-      { id: 'tidak_mampu', label: 'Rp 0: Masyarakat Tidak Mampu (Penghasilan < UMK Bitung)', extraDocs: ['Surat Keterangan dari Ketua RT/RW setempat dan diketahui oleh Lurah/Kepala Desa'], note: 'Batas Luas Luar Jawa (Bitung): Pertanian maks. 2 Ha | Perkebunan maks. 4 Ha | Rumah Tinggal maks. 600 m² (Pemilikan Pertama).' },
+      { id: 'tidak_mampu', label: 'Rp 0: Masyarakat Tidak Mampu (Penghasilan < UMK setempat)', extraDocs: ['Surat Keterangan dari Ketua RT/RW setempat dan diketahui oleh Lurah/Kepala Desa'], note: 'Batas Luas Luar Jawa-Bali: Pertanian maks. 2 Ha | Perkebunan maks. 4 Ha | Rumah Tinggal maks. 600 m² (Jawa-Bali: Pertanian 1 Ha | Perkebunan 2 Ha | Rumah Tinggal 200 m²).' },
       { id: 'perumahan_sederhana', label: 'Rp 0: Peserta Program Pemerintah Bidang Perumahan Sederhana', extraDocs: ['Keterangan/keputusan kepesertaan Program Pemerintah Bidang Perumahan Sederhana dari Kementerian yang membidangi Perumahan'], note: 'Tidak dibatasi luasan; termasuk Rp0 untuk APHT/Pendaftaran HT s.d. nilai Rp250.000.000 (Pasal 3 ayat (3)).' },
       { id: 'sosial_keagamaan', label: 'Rp 0: Badan Hukum Keagamaan & Sosial (Maks. 500 m²)', extraDocs: ['Fotokopi Anggaran Dasar (tunjukkan asli) DAN Surat Keterangan dari instansi penyelenggara urusan agama/sosial'], note: 'Batas luas paling luas 500 m² termasuk penunjangnya.' },
       { id: 'veteran_pensiunan', label: 'Rp 0: Veteran, Pensiunan PNS, Purnawirawan TNI/POLRI & Janda/Duda', extraDocs: ['Fotokopi SK Penetapan/Pengangkatan (tunjukkan asli) DAN/ATAU Fotokopi Akta Perkawinan/Surat Nikah'], note: 'Perkotaan maks. 600 m² | Pedesaan maks. 2.000 m² (Pemilikan Pertama Kali).' },
@@ -685,7 +685,7 @@ export const SERVICE_SCHEMES: Record<string, ServiceSchemeDef> = {
       { id: 'instansi_pasal8', label: 'Rp 0: Instansi Pemerintah: Pemeliharaan Data, Informasi, & P3MB/Prk.5 (Pasal 8)', extraDocs: ['Surat Keterangan dari pimpinan instansi yang bersangkutan atau pejabat yang ditunjuk'], note: 'Berlaku untuk Pemeliharaan Data, Informasi Pertanahan, & Penetapan Objek P3MB/Prk.5 Tahun 1965.' },
       { id: 'pns_tni_polri', label: 'Tarif 50%: PNS, Prajurit TNI, Anggota POLRI & Suami/Istri (Pasal 6)', extraDocs: ['Fotokopi keputusan penetapan/pengangkatan dengan menunjukkan aslinya; dan/atau fotokopi akta perkawinan atau surat nikah (Pasal 7 ayat (1) huruf a Permen 25/2016)'], note: 'Tarif 50% berlaku untuk Pengukuran, Pemeriksaan Tanah Panitia A/Konstatasi, dan Pendaftaran Pertama Kali.' },
       { id: 'bumn_bumd', label: 'Tarif 50%: BUMN / BUMD / Badan Penugasan Khusus Pemerintah (Pasal 6)', extraDocs: ['Surat keterangan dari pimpinan instansi yang bersangkutan atau pejabat yang ditunjuk (Pasal 7 ayat (1) huruf b/c Permen 25/2016)', 'Salinan akta pendirian badan hukum yang dilegalisir (Lampiran C.2)'], note: 'Tarif 50% untuk Pengukuran, Pemeriksaan Tanah, dan Pendaftaran Pertama Kali (Pasal 6 & Pasal 7 Permen 25/2016).' },
-      { id: 'kek_bitung', label: 'Tarif 50%: Pengelola / Pengguna Kawasan Industri atau KEK (mis. KEK Bitung) (Pasal 6)', extraDocs: ['Surat keterangan dari pimpinan instansi yang bersangkutan atau pejabat yang ditunjuk (Pasal 7 ayat (1) huruf d Permen 25/2016)', 'Salinan akta pendirian badan hukum yang dilegalisir (Lampiran C.2)'], note: 'Tarif 50% untuk Pengukuran, Pemeriksaan Tanah, dan Pendaftaran Pertama Kali (Pasal 6 & Pasal 7 Permen 25/2016).' },
+      { id: 'kek_bitung', label: 'Tarif 50%: Pengelola / Pengguna Kawasan Industri atau KEK (Pasal 6)', extraDocs: ['Surat keterangan dari pimpinan instansi yang bersangkutan atau pejabat yang ditunjuk (Pasal 7 ayat (1) huruf d Permen 25/2016)', 'Salinan akta pendirian badan hukum yang dilegalisir (Lampiran C.2)'], note: 'Tarif 50% untuk Pengukuran, Pemeriksaan Tanah, dan Pendaftaran Pertama Kali (Pasal 6 & Pasal 7 Permen 25/2016).' },
     ],
   },
 };

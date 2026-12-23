@@ -102,7 +102,7 @@ export const COMPANION_CATALOG: Record<string, CompanionMeta> = {
   },
   keaslian: {
     title: 'Surat Pernyataan Keaslian Dokumen & Pertanggungjawaban Mutlak',
-    reg: 'Standar Pelayanan Pertanahan Kantah Kota Bitung',
+    reg: 'Standar Pelayanan Pertanahan Kantah ATR/BPN',
   },
   blokir13: {
     title: 'Formulir Permohonan & Pernyataan Pencatatan Blokir (Klausul Hapus 30 Hari)',

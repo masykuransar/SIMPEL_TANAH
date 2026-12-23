@@ -149,14 +149,14 @@ export const Header: React.FC<HeaderProps> = ({
             aria-hidden="true"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-[var(--action-primary)] text-xs font-extrabold tracking-tight text-[#f3d17c]"
           >
-            BPN
+            ST
           </span>
           <span className="min-w-0 leading-tight">
             <span className="block truncate text-sm font-bold tracking-tight text-slate-900 sm:text-base">
-              SIMPEL PERTANAHAN
+              Sahabat Tanah
             </span>
             <span className="hidden truncate text-xs font-medium text-slate-600 sm:block hc-muted">
-              Kantor Pertanahan Kota Bitung
+              Layanan Pertanahan Indonesia
             </span>
           </span>
         </button>
@@ -454,7 +454,7 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   <Waves className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
                   <span>
-                    <strong className="block text-slate-900">Dummy Pulau Lembeh</strong>
+                    <strong className="block text-slate-900">Dummy Kepulauan / Pesisir</strong>
                     <span className="text-xs text-slate-600 hc-muted">
                       Uji deteksi pulau kecil dan moda laut TAK.
                     </span>
@@ -635,7 +635,7 @@ export const Header: React.FC<HeaderProps> = ({
                   className="flex min-h-[44px] items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-left text-sm font-medium text-slate-800 hc-card"
                 >
                   <Waves className="h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
-                  <span>Dummy Pulau Lembeh</span>
+                  <span>Dummy Kepulauan / Pesisir</span>
                 </button>
                 <button
                   type="button"

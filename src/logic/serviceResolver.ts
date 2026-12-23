@@ -14,9 +14,11 @@ import {
   SERVICE_SCHEMES,
   TAK_FIELD_SERVICES,
 } from '../data/services';
+import { localizeInstitutionalText, resolveLocationLabels } from './locationHelper';
 
-export const STORAGE_KEY = 'simpel_pertanahan_bitung_v30_react';
+export const STORAGE_KEY = 'sahabat_tanah_v1';
 const LEGACY_STORAGE_KEYS = [
+  'simpel_pertanahan_bitung_v30_react',
   'simpel_pertanahan_bitung_v29_carbon_merged',
   'simpel_pertanahan_bitung_v28_carbon_merged',
 ];
@@ -31,6 +33,8 @@ export function createDefaultForm(): FormDataState {
     pekerjaan: '',
     hp: '',
     alamat: '',
+    provinsi: '',
+    kabKota: '',
     kec: '',
     kel: '',
     letak: '',
@@ -236,10 +240,11 @@ export function getActiveScheme(
 export function resolveServiceConfig(
   serviceId: string,
   dyn: Record<string, boolean>,
-  form: Pick<FormDataState, 'luas' | 'penggunaan'>,
+  form: Pick<FormDataState, 'luas' | 'penggunaan'> & Partial<Pick<FormDataState, 'provinsi' | 'kabKota' | 'kec' | 'kel'>>,
   schemeSelection: Record<string, string>
 ): ResolvedServiceConfig {
   const srv = getServiceById(serviceId);
+  const loc = resolveLocationLabels(form);
   const toggles: ResolvedToggle[] = [];
   const extraReqs: string[] = [];
   const alerts: AlertItem[] = [];
@@ -1474,16 +1479,26 @@ export function resolveServiceConfig(
 
   addToggle('pakaiKuasa', 'Diurus melalui Penerima Kuasa (Otomatis buat Surat Kuasa)');
 
+  const locText = (s: string) => localizeInstitutionalText(s, loc);
+
   return {
     service: srv,
     sla: effectiveSla,
-    tujuanSurat,
-    tujuanSuratHtml,
+    tujuanSurat: locText(tujuanSurat),
+    tujuanSuratHtml: locText(tujuanSuratHtml),
     outputBadge,
     scheme,
-    toggles,
-    alerts,
-    requirements: srv.baseReqs.concat(extraReqs),
+    toggles: toggles.map((t) => ({
+      ...t,
+      label: locText(t.label),
+      note: locText(t.note),
+    })),
+    alerts: alerts.map((a) => ({
+      ...a,
+      title: locText(a.title),
+      text: locText(a.text),
+    })),
+    requirements: srv.baseReqs.concat(extraReqs).map(locText),
   };
 }
 

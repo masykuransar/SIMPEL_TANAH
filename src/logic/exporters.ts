@@ -614,7 +614,7 @@ export async function exportWordPackage(state: AppState): Promise<string> {
 <head>
   <meta charset="utf-8" />
   <meta name="ProgId" content="Word.Document" />
-  <meta name="Generator" content="SIMPEL PERTANAHAN Kota Bitung" />
+  <meta name="Generator" content="Sahabat Tanah Indonesia" />
   <title>${srv.name}</title>
   <!--[if gte mso 9]><xml>
     <w:WordDocument>
@@ -644,7 +644,7 @@ export async function exportWordPackage(state: AppState): Promise<string> {
  */
 export function printPackage(state: AppState): boolean {
   const pageSizeCss = state.paperSize === 'f4' ? '215mm 330mm' : '210mm 297mm';
-  const html = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"/><title>Cetak Berkas - SIMPEL PERTANAHAN</title><style>${PRINT_STYLES.replace(
+  const html = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"/><title>Cetak Berkas - Sahabat Tanah</title><style>${PRINT_STYLES.replace(
     '215mm 330mm',
     pageSizeCss
   )}</style></head><body>${buildFullPackageHTML(state, {
@@ -750,12 +750,13 @@ export function buildWhatsAppSummary(state: AppState): { text: string; url: stri
   const f = state.form;
   const core = [f.nama, f.nik, f.alamat, f.kec, f.kel, f.luas];
   const filled = core.filter((v) => String(v || '').trim().length > 0).length;
+  const wilayahParts = [f.kel, f.kec, f.kabKota, f.provinsi].filter((v) => String(v || '').trim().length > 0);
   const lines = [
-    '*RINGKASAN BERKAS - SIMPEL PERTANAHAN BITUNG*',
+    '*RINGKASAN BERKAS - SAHABAT TANAH*',
     `Layanan: ${svc.name} (${svc.id})`,
     svc.sla ? `Estimasi SLA: ${svc.sla}` : '',
     `Pemohon: ${f.nama || '-'}`,
-    `Wilayah: ${f.kel ? `${f.kel}, ` : ''}${f.kec || 'Kota Bitung'}`,
+    `Wilayah: ${wilayahParts.join(', ') || '-'}`,
     `Luas (Formulir): ${f.luas || '-'}`,
     `Kelengkapan Data Inti: ${filled}/6`,
   ];
@@ -781,5 +782,5 @@ export function buildWhatsAppSummary(state: AppState): { text: string; url: stri
 
 export function exportJsonBackup(state: AppState): void {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-  triggerDownload(blob, `SimpelPertanahan_Bitung_${state.activeServiceId}.json`);
+  triggerDownload(blob, `SahabatTanah_${state.activeServiceId}.json`);
 }

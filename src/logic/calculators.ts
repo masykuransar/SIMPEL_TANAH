@@ -238,7 +238,7 @@ export function calculateTakAndPpat(input: TakCalcInput): TakCalcOutput {
     statusLevel = 'warning';
     statusTitle = `Di Atas Plafon — Medan Laut/Khusus (+${formatRp(diminta - totalPlafon)})`;
     statusText =
-      'Karena lokasi Pulau Lembeh / medan khusus, selisih wajib didukung kuitansi riil (sewa perahu/moda laut), geotagging, dan Daftar Pengeluaran Riil (PMK 113/2012 jo. PMK 119/2023).';
+      'Karena lokasi kepulauan / medan khusus, selisih wajib didukung kuitansi riil (sewa perahu/moda laut), geotagging, dan Daftar Pengeluaran Riil (PMK 113/2012 jo. PMK 119/2023).';
   } else if (diminta > totalPlafon) {
     statusLevel = 'danger';
     statusTitle = `Waspada — Melebihi Plafon SBM (+${formatRp(diminta - totalPlafon)})`;

@@ -440,7 +440,7 @@ export const GeorefTracePanel: React.FC<GeorefTracePanelProps> = ({
     });
     triggerDownload(
       new Blob([json], { type: 'application/geo+json' }),
-      `SketsaIndikatif_Georef_${formContext.serviceId}_${(formContext.kel || 'Bitung').replace(
+      `SketsaIndikatif_Georef_${formContext.serviceId}_${(formContext.kel || 'Indonesia').replace(
         /\W+/g,
         '_'
       )}.geojson`

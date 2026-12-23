@@ -1,5 +1,7 @@
 import type { AppState, FormDataState, SketchPoint, SketchState } from '../types';
 import { BITUNG_KEC_CENTERS, BITUNG_WILAYAH } from '../data/bitungWilayah';
+import { findProvince } from '../data/indonesiaWilayah';
+import { resolveLocationLabels } from './locationHelper';
 import { getServiceById, SERVICE_SCHEMES } from '../data/services';
 import { createDefaultSketch, resolveCompanionDocs, resolveServiceConfig } from './serviceResolver';
 
@@ -66,33 +68,48 @@ export function buildDummyDataForService(
     variant === 'badan_hukum' || (variant === 'otomatis' && isBadanHukumService);
   const useLembeh = variant === 'lembeh';
 
-  // Pick Kecamatan & Kelurahan in Kota Bitung
-  let kec = 'Maesa';
-  let kel = 'Bitung Tengah';
-  if (useLembeh) {
-    kec = 'Lembeh Selatan';
-    kel = 'Papusungan';
-  } else if (isHguPerorangan || isHguBh || isMhaService) {
-    kec = 'Ranowulu';
-    kel = 'Danowudu';
-  } else if (useBadanHukum) {
-    kec = 'Matuari';
-    kel = 'Sagerat';
-  } else if (isPemekaran || serviceId === 's45') {
-    kec = 'Girian';
-    kel = 'Girian Indah';
-  } else if (isWakafService) {
-    kec = 'Madidir';
-    kel = 'Madidir Ure';
-  } else if (isPeralihan) {
-    kec = 'Aertembaga';
-    kel = 'Pateten Satu';
-  }
+  // Pick representative Indonesian location (honors user's current selection if set)
+  const useUserLocation = Boolean(currentState.form.provinsi || currentState.form.kabKota);
+  const isUserBitung = /bitung/i.test(currentState.form.kabKota || '');
+  let provinsi = useUserLocation ? currentState.form.provinsi : 'Jawa Barat';
+  let kabKota = useUserLocation ? currentState.form.kabKota : 'Kota Bandung';
+  let kec = 'Coblong';
+  let kel = 'Dago';
 
-  // Ensure kelurahan exists in BITUNG_WILAYAH
-  if (!(BITUNG_WILAYAH[kec] || []).includes(kel)) {
+  if (useLembeh) {
+    if (isUserBitung) {
+      kec = 'Lembeh Selatan';
+      kel = 'Papusungan';
+    } else {
+      provinsi = 'DKI Jakarta';
+      kabKota = 'Kabupaten Adm. Kepulauan Seribu';
+      kec = 'Kepulauan Seribu Selatan';
+      kel = 'Pulau Tidung';
+    }
+  } else if (isUserBitung) {
+    kec = isHguPerorangan || isHguBh || isMhaService ? 'Ranowulu' : useBadanHukum ? 'Matuari' : isPemekaran || serviceId === 's45' ? 'Girian' : isWakafService ? 'Madidir' : isPeralihan ? 'Aertembaga' : 'Maesa';
     kel = (BITUNG_WILAYAH[kec] || ['Bitung Tengah'])[0];
+  } else if (useUserLocation) {
+    kec = currentState.form.kec || 'Kecamatan Contoh';
+    kel = currentState.form.kel || 'Kelurahan Contoh';
+  } else if (isHguPerorangan || isHguBh || isMhaService) {
+    provinsi = 'Kalimantan Tengah';
+    kabKota = 'Kabupaten Kotawaringin Timur';
+    kec = 'Mentaya Hulu';
+    kel = 'Kuala Kuayan';
+  } else if (useBadanHukum) {
+    provinsi = 'Jawa Timur';
+    kabKota = 'Kota Surabaya';
+    kec = 'Rungkut';
+    kel = 'Kali Rungkut';
+  } else if (isWakafService) {
+    provinsi = 'DI Yogyakarta';
+    kabKota = 'Kabupaten Sleman';
+    kec = 'Depok';
+    kel = 'Caturtunggal';
   }
+  const loc = resolveLocationLabels({ provinsi, kabKota, kec, kel });
+  const provEntry = findProvince(provinsi);
 
   // Determine target area tailored to each regulation cap
   let areaM2 = 420;
@@ -141,7 +158,7 @@ export function buildDummyDataForService(
 
   // Determine Dasar Perolehan & Dokumen Pendukung
   let dasarPerolehan = 'Jual Beli berdasarkan Akta PPAT';
-  let noDokPendukung = 'AJB No. 114/2026 tanggal 14 Februari 2026 (PPAT Kota Bitung)';
+  let noDokPendukung = `AJB No. 114/2026 tanggal 14 Februari 2026 (PPAT ${loc.kabKotaLabel})`;
   let penggunaan = 'Rumah Tinggal';
   let perolehDari = 'Bapak Hendrik Waworuntu';
 
@@ -166,10 +183,10 @@ export function buildDummyDataForService(
     perolehDari = 'H. Abdurahman Paputungan (Wakif)';
   } else if (serviceId === 's42') {
     dasarPerolehan = 'Penggantian Sertipikat Hilang (Sumpah & Pengumuman 30 Hari)';
-    noDokPendukung = 'STTLP Polres Bitung No. SKTLK/108/III/2026/SPKT';
+    noDokPendukung = `STTLP Kepolisian Resor ${loc.shortCity} No. SKTLK/108/III/2026/SPKT`;
   } else if (['s38', 's39', 's40', 's41'].includes(serviceId)) {
     dasarPerolehan = 'Pembebanan / Roya Hak Tanggungan Elektronik (HT-el)';
-    noDokPendukung = 'APHT No. 88/2026 & Surat Keterangan Lunas Bank SulutGo Cab. Bitung';
+    noDokPendukung = `APHT No. 88/2026 & Surat Keterangan Lunas Bank Cab. ${loc.shortCity}`;
   } else if (isHguPerorangan || isHguBh) {
     dasarPerolehan = 'Pelepasan Hak & Pengusahaan Perkebunan Kelapa/Cengkeh';
     noDokPendukung = 'NIB OSS 9120304458821 & PKKPR Nomor 2026/DPMPTSP-BTG/044';
@@ -180,14 +197,14 @@ export function buildDummyDataForService(
     penggunaan = 'Rumah Tinggal Hunian WNA';
   } else if (isMhaService) {
     dasarPerolehan = 'Pengakuan Tanah Ulayat Masyarakat Hukum Adat (Permen 14/2024)';
-    noDokPendukung = 'Perda/SK Pengakuan MHA Kota Bitung No. 188.45/212/2025';
+    noDokPendukung = `Perda/SK Pengakuan MHA ${loc.kabKotaLabel} No. 188.45/212/2025`;
     penggunaan = 'Wilayah Kelola Adat & Kebun Komunal MHA';
   } else if (serviceId === 's54' || serviceId === 's55' || serviceId === 's56') {
     dasarPerolehan = 'Pencatatan Blokir / Sita / Perkara';
-    noDokPendukung = 'Surat Gugatan Register PN Bitung No. 24/Pdt.G/2026/PN Bit';
+    noDokPendukung = `Surat Gugatan Register Pengadilan Negeri ${loc.shortCity} No. 24/Pdt.G/2026`;
   } else if (serviceId === 's68') {
     dasarPerolehan = 'Permohonan Keringanan / Tarif Rp0 PNBP (Permen 25/2016)';
-    noDokPendukung = 'SKTM Lurah Bitung Tengah No. 401/19/III/2026 (Terdaftar DTKS)';
+    noDokPendukung = `SKTM Lurah/Kades ${kel} No. 401/19/III/2026 (Terdaftar DTKS)`;
   } else if (useBadanHukum) {
     dasarPerolehan = 'Perolehan Tanah Badan Hukum / Akta Pelepasan Hak';
     noDokPendukung = 'NIB OSS 8120112233445 & Akta Pendirian PT No. 12 Tahun 2021';
@@ -219,7 +236,9 @@ export function buildDummyDataForService(
       ? 'Petani / Pekebun'
       : 'Wiraswasta',
     hp: '081244556789',
-    alamat: `Jl. Wolter Monginsidi No. 48, Lingkungan II, Kel. ${kel}, Kec. ${kec}, Kota Bitung, Sulawesi Utara`,
+    alamat: `Jl. Merdeka No. 48, Lingkungan II, Kel./Desa ${kel}, Kec. ${kec}, ${kabKota}, ${provinsi}`,
+    provinsi,
+    kabKota,
     kec,
     kel,
     letak: `Jl. Raya ${kel}, Lingkungan III, Blok B`,
@@ -242,24 +261,24 @@ export function buildDummyDataForService(
     saksi2: 'Rosita Mokoagow / 48 Tahun / Ibu Rumah Tangga (Tetangga Selatan)',
     tanggal: today,
     namaBH: isInstansiService
-      ? 'Pemerintah Kota Bitung (Dinas Perumahan & Kawasan Permukiman)'
+      ? `${loc.pemdaName} (Dinas Perumahan & Kawasan Permukiman)`
       : isMhaService
-      ? 'Masyarakat Hukum Adat Tangkoko Bitung'
+      ? `Masyarakat Hukum Adat ${loc.shortCity}`
       : useBadanHukum
-      ? 'PT Bitung Samudra Logistik'
+      ? 'PT Nusantara Samudra Logistik'
       : '',
     jabatan: isInstansiService
       ? 'Kepala Dinas'
       : isMhaService
-      ? 'Ketua Adat / Tonaas'
+      ? 'Ketua Adat'
       : useBadanHukum
       ? 'Direktur Utama'
       : '',
     npwp: useBadanHukum || isInstansiService ? '02.415.882.1-823.000' : '41.228.910.4-823.000',
     pihakLain: ['s38', 's39', 's40', 's41'].includes(serviceId)
-      ? 'PT Bank Pembangunan Daerah Sulawesi Utara Gorontalo (Bank SulutGo)'
+      ? 'PT Bank Pembangunan Daerah (Bank Daerah)'
       : isWakafService
-      ? 'Nazhir Masjid Al-Ikhlas Madidir Bitung'
+      ? `Nazhir Masjid Al-Ikhlas ${kel}`
       : 'Robby Lumintang, S.H. (Penerima Kuasa)',
     noDokPendukung,
     jenisHak,
@@ -288,8 +307,15 @@ export function buildDummyDataForService(
     if (idx < 3) nextManualChecks[`${serviceId}_req_${idx}`] = true;
   });
 
-  // Generate sample Kota Bitung polygon on map for this service
-  const centerTuple = BITUNG_KEC_CENTERS[kec] || [1.4452, 125.1886];
+  // Generate sample polygon on map for the chosen Indonesian region
+  const centerTuple: [number, number] =
+    isUserBitung && BITUNG_KEC_CENTERS[kec]
+      ? BITUNG_KEC_CENTERS[kec]
+      : useLembeh && !isUserBitung
+      ? [-5.8001, 106.5015]
+      : provEntry
+      ? provEntry.center
+      : [-6.9175, 107.6191];
   const samplePts = generateSampleParcelPolygon(centerTuple[0], centerTuple[1], areaM2);
   const sketch: SketchState = {
     ...createDefaultSketch(),

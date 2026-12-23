@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import type { AppState, FormDataState, ResolvedServiceConfig } from '../types';
 import { BITUNG_WILAYAH } from '../data/bitungWilayah';
+import { findProvince, INDONESIA_PROVINCES } from '../data/indonesiaWilayah';
+import { resolveLocationLabels } from '../logic/locationHelper';
 import { COMPANION_CATALOG } from '../data/companionCatalog';
 import {
   isMapEnabledService,
@@ -136,10 +138,14 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
       ? { ok: true, msg: 'Nomor WA/HP valid' }
       : { ok: false, msg: 'Format nomor belum lengkap (10–15 digit)' };
 
-  // Cascading Kelurahan list
+  // Dynamic location labels & autocomplete options (38 Provinsi Indonesia)
+  const loc = useMemo(() => resolveLocationLabels(f), [f]);
+  const selectedProv = useMemo(() => findProvince(f.provinsi), [f.provinsi]);
+  const kabKotaOptions = useMemo(() => selectedProv?.kabKota || [], [selectedProv]);
+  const isBitungSelected = /bitung/i.test(f.kabKota || '');
   const kelurahanList = useMemo(() => {
-    return f.kec ? BITUNG_WILAYAH[f.kec] || [] : [];
-  }, [f.kec]);
+    return isBitungSelected && f.kec ? BITUNG_WILAYAH[f.kec] || [] : [];
+  }, [isBitungSelected, f.kec]);
 
   // Live Luas vs Peta comparison
   const sketchStats = useMemo(() => computeSketchStats(state.sketch), [state.sketch]);
@@ -755,7 +761,9 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
             <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--action-primary)]">
               B. Data Bidang Tanah &amp; Objek
             </h3>
-            <span className="text-xs text-slate-600 hc-muted">8 Kecamatan, 69 Kelurahan Kota Bitung</span>
+            <span className="text-xs text-slate-600 hc-muted">
+              {loc.isSelected ? `${loc.displaySummary} (${loc.regionLabel})` : '38 Provinsi, Seluruh Indonesia'}
+            </span>
           </div>
           <div className="p-4">
 
@@ -800,46 +808,86 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-800">
-                Kecamatan (Kota Bitung) <span className="text-red-600">*</span>
+                Provinsi
               </label>
               <select
-                value={f.kec}
+                value={f.provinsi}
                 onChange={(e) => {
-                  const nextKec = e.target.value;
-                  onFormChange('kec', nextKec);
-                  if (f.kel && !(BITUNG_WILAYAH[nextKec] || []).includes(f.kel)) {
-                    onFormChange('kel', '');
+                  const nextProv = e.target.value;
+                  onFormChange('provinsi', nextProv);
+                  const entry = findProvince(nextProv);
+                  if (entry && f.kabKota && !entry.kabKota.includes(f.kabKota)) {
+                    onFormChange('kabKota', '');
                   }
                 }}
-                className="h-11 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-3 text-sm focus:border-[#183a63]"
+                className="h-11 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-3 text-sm focus:border-[var(--action-primary)]"
               >
-                <option value="">-- Pilih Kecamatan --</option>
-                {Object.keys(BITUNG_WILAYAH).map((kec) => (
-                  <option key={kec} value={kec}>
-                    {kec}
+                <option value="">-- Pilih Provinsi (38) --</option>
+                {INDONESIA_PROVINCES.map((p) => (
+                  <option key={p.name} value={p.name}>
+                    {p.name}
                   </option>
                 ))}
               </select>
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-800">
-                Kelurahan <span className="text-red-600">*</span>
+                Kabupaten / Kota
               </label>
-              <select
-                value={f.kel}
-                disabled={!f.kec}
-                onChange={(e) => onFormChange('kel', e.target.value)}
-                className="h-11 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-3 text-sm focus:border-[#183a63] disabled:bg-slate-100 disabled:text-slate-400"
-              >
-                <option value="">
-                  {f.kec ? '-- Pilih Kelurahan --' : '-- Pilih Kecamatan Dahulu --'}
-                </option>
-                {kelurahanList.map((kel) => (
-                  <option key={kel} value={kel}>
-                    {kel}
-                  </option>
+              <input
+                type="text"
+                list="sahabat-kabkota-list"
+                value={f.kabKota}
+                onChange={(e) => onFormChange('kabKota', e.target.value)}
+                placeholder={f.provinsi ? 'Pilih atau ketik Kab./Kota' : 'Contoh: Kota Bandung / Kab. Sleman'}
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[var(--action-primary)]"
+              />
+              <datalist id="sahabat-kabkota-list">
+                {kabKotaOptions.map((k) => (
+                  <option key={k} value={k} />
                 ))}
-              </select>
+              </datalist>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                Kecamatan <span className="text-red-600">*</span>
+              </label>
+              <input
+                type="text"
+                list={isBitungSelected ? 'sahabat-kec-list' : undefined}
+                value={f.kec}
+                onChange={(e) => onFormChange('kec', e.target.value)}
+                placeholder="Ketik nama Kecamatan"
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[var(--action-primary)]"
+              />
+              {isBitungSelected && (
+                <datalist id="sahabat-kec-list">
+                  {Object.keys(BITUNG_WILAYAH).map((kec) => (
+                    <option key={kec} value={kec} />
+                  ))}
+                </datalist>
+              )}
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                Kelurahan / Desa <span className="text-red-600">*</span>
+              </label>
+              <input
+                type="text"
+                list={kelurahanList.length > 0 ? 'sahabat-kel-list' : undefined}
+                value={f.kel}
+                onChange={(e) => onFormChange('kel', e.target.value)}
+                placeholder="Ketik nama Kelurahan / Desa"
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[var(--action-primary)]"
+              />
+              {kelurahanList.length > 0 && (
+                <datalist id="sahabat-kel-list">
+                  {kelurahanList.map((kel) => (
+                    <option key={kel} value={kel} />
+                  ))}
+                </datalist>
+              )}
             </div>
 
             <div className="sm:col-span-2">

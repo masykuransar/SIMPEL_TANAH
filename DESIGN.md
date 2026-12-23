@@ -1,6 +1,6 @@
-# DESIGN.md: SIMPEL PERTANAHAN (UX Movement Edition)
+# DESIGN.md: Sahabat Tanah (UX Movement Edition)
 
-Dokumen ini mengadaptasi panduan desain **UX Movement (Anthony Tseng)** yang diberikan pemilik produk untuk aplikasi layanan mandiri **SIMPEL PERTANAHAN | BERKASMU** (Kantor Pertanahan Kota Bitung).
+Dokumen ini mengadaptasi panduan desain **UX Movement (Anthony Tseng)** yang diberikan pemilik produk untuk aplikasi asisten layanan pertanahan nasional **Sahabat Tanah** (seluruh Indonesia).
 
 ## 1. Enam Prinsip Evaluasi
 1. **Attention:** arahkan mata langsung ke tugas paling mendesak lewat Action Card di area pertama, bukan banner pasif.

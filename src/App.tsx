@@ -411,12 +411,12 @@ export default function App() {
       const srv = getServiceById(state.activeServiceId);
       const label =
         variant === 'lembeh'
-          ? 'Dummy Wilayah Pulau Lembeh'
+          ? 'Dummy Wilayah Kepulauan / Pesisir'
           : variant === 'badan_hukum'
           ? 'Dummy Badan Hukum / PT'
           : `Dummy [${srv.id.toUpperCase()}]`;
       notify(
-        `${label} berhasil diisikan ke formulir, ceklis, dan poligon peta Kota Bitung.`,
+        `${label} berhasil diisikan ke formulir, ceklis, dan poligon peta.`,
         'success'
       );
     },

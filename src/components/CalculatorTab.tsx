@@ -18,6 +18,7 @@ import {
   isPointInLembeh,
   KANTAH_BITUNG_COORDS,
 } from '../data/bitungWilayah';
+import { resolveLocationLabels } from '../logic/locationHelper';
 import { PNBP_PASAL10_NOTE, PNBP_PERMEN25_RULES } from '../data/services';
 import {
   buildTakSummaryText,
@@ -75,7 +76,8 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
   const [hari, setHari] = useState<number>(1);
   const [malam, setMalam] = useState<number>(0);
   const [inapMode, setInapMode] = useState<TakCalcInput['inapMode']>('tidak');
-  const [hotelCap, setHotelCap] = useState<number>(978000);
+  const loc = useMemo(() => resolveLocationLabels(state.form), [state.form]);
+  const [hotelCap, setHotelCap] = useState<number>(loc.sbmHotelCap);
   const [rapatOrang, setRapatOrang] = useState<number>(0);
   const [diminta, setDiminta] = useState<number>(0);
   const [pakaiSimpul, setPakaiSimpul] = useState<boolean>(false);
@@ -183,6 +185,9 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
     let lat: number | null = null;
     let lon: number | null = null;
     let source = '';
+    const isBitung = /bitung/i.test(state.form.kabKota || '');
+    const originLat = isBitung ? KANTAH_BITUNG_COORDS.lat : loc.center[0];
+    const originLon = isBitung ? KANTAH_BITUNG_COORDS.lon : loc.center[1];
 
     if (state.sketch.mode === 'geo' && state.sketch.points.length >= 1) {
       const stats = computeSketchStats(state.sketch);
@@ -195,7 +200,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
       lat = state.sketch.pinpoint.lat;
       lon = state.sketch.pinpoint.lon;
       source = 'Titik Pinpoint Tab Peta';
-    } else if (state.form.kec && BITUNG_KEC_CENTERS[state.form.kec]) {
+    } else if (isBitung && state.form.kec && BITUNG_KEC_CENTERS[state.form.kec]) {
       const [cLat, cLon] = BITUNG_KEC_CENTERS[state.form.kec];
       lat = cLat;
       lon = cLon;
@@ -204,41 +209,41 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
 
     if (lat === null || lon === null) {
       onNotify(
-        'Pilih Kecamatan di formulir atau tandai lokasi bidang di Tab Peta terlebih dahulu.',
+        'Tandai lokasi bidang di Tab Peta terlebih dahulu untuk mengukur jarak dari titik acuan kantor.',
         'warning'
       );
       return;
     }
 
-    const meters = haversineM(KANTAH_BITUNG_COORDS.lat, KANTAH_BITUNG_COORDS.lon, lat, lon);
+    const meters = haversineM(originLat, originLon, lat, lon);
     const km = meters / 1000;
-    const lembeh =
-      isPointInLembeh(lat, lon) || /lembeh/i.test(state.form.kec || '');
+    const isIsland =
+      (isBitung && isPointInLembeh(lat, lon)) || /pulau|kepulauan|lembeh/i.test(`${state.form.kabKota || ''} ${state.form.kec || ''}`);
 
-    if (lembeh) {
+    if (isIsland) {
       setTakMode('medan_khusus');
       onNotify(
-        `Terdeteksi lokasi Pulau Lembeh (${km.toFixed(1)} km). Mode otomatis diarahkan ke Medan Khusus / Laut.`,
+        `Terdeteksi wilayah kepulauan / medan khusus (${km.toFixed(1)} km). Mode diarahkan ke Medan Khusus / Laut.`,
         'warning'
       );
     } else if (km > 12) {
       setTakMode('dalam_kota_gt8');
       onNotify(
-        `Jarak garis lurus ${km.toFixed(1)} km dari Kantah Bitung. Mode disesuaikan ke Dalam Kota > 8 Jam.`,
+        `Jarak garis lurus ${km.toFixed(1)} km dari titik acuan ${loc.kantahShort}. Mode disesuaikan ke Dalam Kota > 8 Jam.`,
         'info'
       );
     } else {
       setTakMode('dalam_kota_le8');
       onNotify(
-        `Jarak garis lurus ${km.toFixed(1)} km dari Kantah Bitung. Mode Dalam Kota <= 8 Jam.`,
+        `Jarak garis lurus ${km.toFixed(1)} km dari titik acuan ${loc.kantahShort}. Mode Dalam Kota <= 8 Jam.`,
         'success'
       );
     }
 
-    const mapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${KANTAH_BITUNG_COORDS.lat},${KANTAH_BITUNG_COORDS.lon}&destination=${lat.toFixed(
+    const mapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${originLat},${originLon}&destination=${lat.toFixed(
       6
     )},${lon.toFixed(6)}`;
-    setDistanceNote({ km, lembeh, source, mapsUrl });
+    setDistanceNote({ km, lembeh: isIsland, source, mapsUrl });
   };
 
   const handleCopyTakSummary = async () => {
@@ -271,7 +276,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
               Simulasi PNBP, Pajak (BPHTB &amp; PPh), TAK &amp; Jasa PPAT
             </h1>
             <p className="mt-0.5 text-sm text-slate-600 hc-muted">
-              Acuan PP 128/2015, Permen ATR/BPN 25/2016, PMK 32/2025 (SBM TA 2026 Sulut), dan Permen ATR/BPN 33/2021.
+              Acuan PP 128/2015, Permen ATR/BPN 25/2016, PMK 32/2025 (SBM TA 2026 Indonesia), dan Permen ATR/BPN 33/2021.
             </p>
           </div>
           {formLuasM2 > 0 && (
@@ -332,7 +337,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
 
               <div>
                 <label className="mb-1.5 block text-sm font-semibold text-slate-800">
-                  HSBKu / HSBKpa Sulut (Rp)
+                  HSBKu / HSBKpa Setempat (Rp)
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <input
@@ -394,7 +399,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
 
               <div>
                 <label className="mb-1.5 block text-sm font-semibold text-slate-800">
-                  NPOPTKP Kota Bitung (Rp)
+                  NPOPTKP {loc.kabKota || 'Kab./Kota'} (Rp)
                 </label>
                 <input
                   type="number"
@@ -555,7 +560,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                 </div>
                 <p className="mt-1 text-xs text-slate-600 hc-muted">
                   {npop > 0
-                    ? 'Ditanggung pembeli. Setor ke Pemkot Bitung (NTPD).'
+                    ? `Ditanggung pembeli. Setor ke ${loc.pemdaName} (NTPD).`
                     : 'Isi nilai NPOP untuk menghitung.'}
                 </p>
               </div>
@@ -602,7 +607,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                 2. Uji Kewajaran TAK (Bukan PNBP, Pasal 21 PP 128/2015)
               </h2>
               <p className="mt-0.5 text-xs text-slate-600 hc-muted">
-                Acuan SBM TA 2026 Provinsi Sulawesi Utara (PMK 32/2025) untuk transparansi biaya lapangan.
+                Acuan SBM TA 2026 {loc.provinsi ? `Provinsi ${loc.provinsi}` : 'Nasional'} (PMK 32/2025). Nilai hotel &amp; HSBKu dapat disesuaikan.
               </p>
             </div>
             <button
@@ -611,7 +616,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[var(--action-primary)] bg-white px-3.5 text-sm font-semibold text-[var(--action-primary)] hover:bg-slate-100 hc-card"
             >
               <Navigation className="h-4 w-4" aria-hidden="true" />
-              <span>Cek Jarak dari Kantah Bitung</span>
+              <span>Cek Jarak ke {loc.kantahShort}</span>
             </button>
           </div>
 
@@ -623,7 +628,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                   <span>
                     Sumber: <strong>{distanceNote.source}</strong>. Jarak garis lurus:{' '}
                     <strong className="font-mono-num">{distanceNote.km.toFixed(2)} km</strong>
-                    {distanceNote.lembeh ? ' (Terdeteksi Wilayah Pulau Lembeh, Moda Laut)' : ''}
+                    {distanceNote.lembeh ? ' (Terdeteksi Wilayah Kepulauan / Medan Laut)' : ''}
                   </span>
                 </div>
                 <a
@@ -652,8 +657,8 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                   >
                     <option value="dalam_kota_le8">Dalam Kota s.d. 8 Jam (Transpor Rp170rb/OH)</option>
                     <option value="dalam_kota_gt8">Dalam Kota &gt; 8 Jam (UH Rp150rb + Transpor)</option>
-                    <option value="luar_kota_mdo_btg">Luar Kota / Tim Kanwil Manado - Bitung</option>
-                    <option value="medan_khusus">Medan Khusus / Pulau Lembeh (Moda Laut)</option>
+                    <option value="luar_kota_mdo_btg">Luar Kota / Perjalanan Dinas Kanwil</option>
+                    <option value="medan_khusus">Medan Khusus / Kepulauan / Moda Laut</option>
                   </select>
                 </div>
 
@@ -668,7 +673,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                   >
                     <option value="sbm">Acuan Transpor SBM (Rp170.000/OH)</option>
                     <option value="disediakan">Kendaraan Disediakan Pemohon (Rp0)</option>
-                    <option value="sewa_r4">Sewa Kendaraan Roda 4 Sulut (Rp1.195.000/hari)</option>
+                    <option value="sewa_r4">Sewa Kendaraan Roda 4 (Rp1.195.000/hari, editable acuan)</option>
                   </select>
                 </div>
 
@@ -710,7 +715,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
 
                 <div>
                   <label className="mb-1.5 block text-sm font-semibold text-slate-800">
-                    Penginapan &amp; Plafon Hotel Sulut
+                    Penginapan &amp; Plafon Hotel {loc.provinsi || 'Provinsi'}
                   </label>
                   <div className="grid grid-cols-2 gap-2">
                     <select

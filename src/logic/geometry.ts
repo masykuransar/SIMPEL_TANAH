@@ -38,7 +38,7 @@ export function escapeHtml(str: string): string {
 
 /**
  * Inverse Transverse Mercator projection (WGS84 ellipsoid) to convert
- * Indonesian BPN TM-3° Zone 51.2 (Sulawesi Utara/Bitung: CM 124.5°E, FE 200000, FN 1500000, k0 0.9999)
+ * Indonesian BPN TM-3° Zone 51.2 (example: CM 124.5°E, FE 200000, FN 1500000, k0 0.9999)
  * or UTM Zone 51N (CM 123°E, FE 500000, FN 0, k0 0.9996) into WGS84 Lat/Lon.
  */
 export function projectedToWgs84(
@@ -255,11 +255,11 @@ export function parseLatLonLine(
     return projectedToWgs84(v1, v2, 'utm_51n');
   }
 
-  // Auto-detect Bitung TM-3° Zone 51.2 (X ~ 100k–400k, Y ~ 1,500k–1,800k)
+  // Auto-detect TM-3° Zone 51.2 (X ~ 100k–400k, Y ~ 1,500k–1,800k)
   if (crs === 'auto' && v1 > 50000 && v1 < 450000 && v2 > 1400000 && v2 < 1900000) {
     return projectedToWgs84(v1, v2, 'tm3_512');
   }
-  // Auto-detect Bitung UTM Zone 51N (X ~ 650k–850k, Y ~ 100k–250k)
+  // Auto-detect UTM Zone 51N (X ~ 650k–850k, Y ~ 100k–250k)
   if (crs === 'auto' && v1 > 500000 && v1 < 900000 && v2 > 50000 && v2 < 350000) {
     return projectedToWgs84(v1, v2, 'utm_51n');
   }

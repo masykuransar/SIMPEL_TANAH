@@ -2,6 +2,7 @@ import type { AppState } from '../types';
 import { COMPANION_CATALOG } from '../data/companionCatalog';
 import { getServiceById, PNBP_PERMEN25_RULES } from '../data/services';
 import { getActiveScheme, resolveCompanionDocs, resolveServiceConfig } from '../logic/serviceResolver';
+import { localizeInstitutionalText, resolveLocationLabels } from '../logic/locationHelper';
 import { buildPrintableSketchSvg, computeSketchStats, escapeHtml } from '../logic/geometry';
 
 const esc = escapeHtml;
@@ -66,7 +67,11 @@ function buildTemplateData(state: AppState): TemplateData {
     state.activeServiceId === 's13b' && Boolean(activeSchemeObj && activeSchemeObj.id === 'wakaf_tukar_ganti');
 
   const s = (v: string | undefined) => (v ? esc(String(v).trim()) : '');
+  const loc = resolveLocationLabels(f);
   return {
+    provinsi: esc(loc.provinsiLabel),
+    kabKota: esc(loc.kabKotaLabel),
+    kedudukanHpl: s(f.kabKota) || 'Kab./Kota ........................',
     nama: s(f.nama),
     nik: s(f.nik),
     umur: s(f.umur),
@@ -1678,6 +1683,7 @@ const PATCH_RENDER_MAP: Record<string, (d: TemplateData) => string> = {
 
 export function renderSuratPermohonanHTML(state: AppState): string {
   const f = state.form;
+  const loc = resolveLocationLabels(f);
   const cfg = resolveServiceConfig(state.activeServiceId, state.dynState, f, state.schemeSelection);
   const srv = cfg.service;
   const companions = resolveCompanionDocs(state.activeServiceId, state.dynState, state.schemeSelection);
@@ -1696,9 +1702,9 @@ export function renderSuratPermohonanHTML(state: AppState): string {
     'Kepada Yth.<br/><strong>Kepala Kantor Pertanahan Kota Bitung</strong><br/>di –<br/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<strong>Bitung</strong>';
   const schemeLabel = cfg.scheme ? `<br/><span style="font-size:9.5pt;">Skema: <em>${esc(cfg.scheme.label)}</em></span>` : '';
 
-  return `
+  return localizeInstitutionalText(`
     <div class="paper-sheet size-${state.paperSize}">
-      <div style="text-align:right; margin-bottom:10pt;">Bitung, ${esc(tgl)}</div>
+      <div style="text-align:right; margin-bottom:10pt;">${esc(loc.shortCity)}, ${esc(tgl)}</div>
       <table style="margin-bottom:10pt;">
         <tr>
           <td style="width:54%;">
@@ -1725,7 +1731,7 @@ export function renderSuratPermohonanHTML(state: AppState): string {
       </p>
       <table style="margin-left:12pt; width:96%;">
         <tr><td style="width:140pt;">Jalan / Lingkungan</td><td style="width:10pt;">:</td><td>${valOrDots(f.letak)}</td></tr>
-        <tr><td>Kelurahan / Kecamatan</td><td>:</td><td>Kelurahan ${valOrDots(f.kel)} · Kecamatan ${valOrDots(f.kec)} · Kota Bitung</td></tr>
+        <tr><td>Kelurahan / Kecamatan</td><td>:</td><td>Kelurahan/Desa ${valOrDots(f.kel)} · Kecamatan ${valOrDots(f.kec)} · ${esc(loc.kabKotaLabel)}${loc.provinsi ? `, ${esc(loc.provinsi)}` : ''}</td></tr>
         ${getPermohonanCoordRowHTML(state)}
         <tr><td>No. Hak / Alas Hak</td><td>:</td><td>${f.jenisHak ? esc(f.jenisHak) + ' ' : ''}${valOrDots(f.noHak)} (NIB: ${valOrDots(f.nib, '-')})</td></tr>
         <tr><td>Luas Tanah</td><td>:</td><td>± ${valOrDots(f.luas)}</td></tr>
@@ -1746,11 +1752,12 @@ export function renderSuratPermohonanHTML(state: AppState): string {
         </tr>
       </table>
     </div>
-  `;
+  `, loc, esc);
 }
 
 export function renderCeklisLoketHTML(state: AppState): string {
   const f = state.form;
+  const loc = resolveLocationLabels(f);
   const cfg = resolveServiceConfig(state.activeServiceId, state.dynState, f, state.schemeSelection);
   const companions = resolveCompanionDocs(state.activeServiceId, state.dynState, state.schemeSelection);
   let rows = '';
@@ -1770,15 +1777,15 @@ export function renderCeklisLoketHTML(state: AppState): string {
     rows += `<tr style="background:#f2fff5;"><td style="text-align:center;">${no++}</td><td><strong>${esc(meta.title)}</strong><br/><span style="font-size:8.5pt;">${esc(meta.reg)}</span></td><td style="text-align:center;"><strong>☑ OTOMATIS</strong></td><td>Dibuat Sistem</td></tr>`;
   });
 
-  return `
+  return localizeInstitutionalText(`
     <div class="paper-sheet size-${state.paperSize}">
       <div class="doc-title">LEMBAR CEKLIS KELENGKAPAN BERKAS LOKET</div>
-      <div class="doc-subtitle">Kantor Pertanahan Kota Bitung · SIMPEL PERTANAHAN</div>
+      <div class="doc-subtitle">${esc(loc.kantahName)} · Sahabat Tanah</div>
       <table style="margin-bottom:8pt;">
         <tr><td style="width:130pt;">Jenis Layanan</td><td>: <strong>${esc(cfg.service.name)}</strong> (${esc(cfg.service.id.toUpperCase())})</td></tr>
         ${cfg.scheme ? `<tr><td>Skema / Jalur</td><td>: ${esc(cfg.scheme.label)}</td></tr>` : ''}
         <tr><td>Nama Pemohon</td><td>: ${valOrDots(f.nama)}</td></tr>
-        <tr><td>Letak Bidang</td><td>: Kel. ${valOrDots(f.kel)}, Kec. ${valOrDots(f.kec)}, Kota Bitung</td></tr>
+        <tr><td>Letak Bidang</td><td>: Kel./Desa ${valOrDots(f.kel)}, Kec. ${valOrDots(f.kec)}, ${esc(loc.kabKotaLabel)}${loc.provinsi ? `, ${esc(loc.provinsi)}` : ''}</td></tr>
         <tr><td>Standar Waktu (SLA)</td><td>: ${esc(cfg.sla)} · Dasar: ${esc(cfg.service.dasar)}</td></tr>
       </table>
       <table class="doc-border-table">
@@ -1795,11 +1802,11 @@ export function renderCeklisLoketHTML(state: AppState): string {
       <table style="margin-top:20pt;">
         <tr>
           <td style="width:50%; text-align:center;">Pemohon / Pembawa Berkas,<br/><br/><br/><br/>( ${valOrDots(f.nama, '..........................')} )</td>
-          <td style="width:50%; text-align:center;">Bitung, ${esc(formatIndoDate(f.tanggal))}<br/>Petugas Loket Penerimaan,<br/><br/><br/>( ........................................ )</td>
+          <td style="width:50%; text-align:center;">${esc(loc.shortCity)}, ${esc(formatIndoDate(f.tanggal))}<br/>Petugas Loket Penerimaan,<br/><br/><br/>( ........................................ )</td>
         </tr>
       </table>
     </div>
-  `;
+  `, loc, esc);
 }
 
 export interface RenderDocOptions {
@@ -1809,6 +1816,15 @@ export interface RenderDocOptions {
 }
 
 export function renderCompanionDocHTML(
+  state: AppState,
+  key: string,
+  opts?: RenderDocOptions
+): string {
+  const loc = resolveLocationLabels(state.form);
+  return localizeInstitutionalText(renderCompanionDocHTMLRaw(state, key, opts), loc, esc);
+}
+
+function renderCompanionDocHTMLRaw(
   state: AppState,
   key: string,
   opts?: RenderDocOptions
