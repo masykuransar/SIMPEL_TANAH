@@ -2090,13 +2090,13 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                     setDivideMode('equal');
                     if (clickTool === 'manual_cut') setClickTool('vertex');
                   }}
-                  className={`h-8 rounded text-xs font-semibold transition-colors ${
+                  className={`min-h-[34px] rounded px-1.5 text-[11px] font-semibold leading-tight transition-colors ${
                     divideMode === 'equal'
                       ? 'bg-[#183a63] text-white hc-active'
                       : 'text-slate-600 hover:bg-white'
                   }`}
                 >
-                  Bagi Rata (Equal)
+                  Bagi Rata
                 </button>
                 <button
                   type="button"
@@ -2104,13 +2104,13 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                     setDivideMode('by_area');
                     if (clickTool === 'manual_cut') setClickTool('vertex');
                   }}
-                  className={`h-8 rounded text-xs font-semibold transition-colors ${
+                  className={`min-h-[34px] rounded px-1.5 text-[11px] font-semibold leading-tight transition-colors ${
                     divideMode === 'by_area'
                       ? 'bg-[#183a63] text-white hc-active'
                       : 'text-slate-600 hover:bg-white'
                   }`}
                 >
-                  Pecah Sesuai Luas
+                  Sesuai Luas
                 </button>
                 <button
                   type="button"
@@ -2118,13 +2118,13 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                     setDivideMode('manual');
                     setClickTool('manual_cut');
                   }}
-                  className={`h-8 rounded text-xs font-semibold transition-colors ${
+                  className={`min-h-[34px] rounded px-1.5 text-[11px] font-semibold leading-tight transition-colors ${
                     divideMode === 'manual'
                       ? 'bg-rose-600 text-white'
                       : 'text-slate-600 hover:bg-white'
                   }`}
                 >
-                  Gambar Manual di Peta
+                  Potong Manual
                 </button>
               </div>
 
