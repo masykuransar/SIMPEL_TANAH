@@ -35,6 +35,8 @@ export interface UserJotSdk {
     onReady?: () => void;
     onError?: (err: { code?: string; message?: string }) => void;
   }) => UserJotEmbedController;
+  setTheme?: (theme: 'auto' | 'light' | 'dark') => void;
+  setLocale?: (locale: string) => Promise<void> | void;
   destroy?: (options?: { clearConversationData?: boolean }) => void;
 }
 
@@ -207,9 +209,13 @@ export function loadUserJotSdk(): Promise<UserJotSdk> {
 
 /**
  * Ensures the UserJot SDK is loaded and initialized for the given projectId
- * with the floating corner widget disabled (so inline embeds work cleanly without overlapping mobile nav).
+ * with Indonesian locale, light/dark theme sync, and hidden floating launcher
+ * (so inline embeds work cleanly without overlapping mobile navigation).
  */
-export async function ensureUserJotInitialized(projectId: string): Promise<UserJotSdk> {
+export async function ensureUserJotInitialized(
+  projectId: string,
+  theme: 'light' | 'dark' = 'light'
+): Promise<UserJotSdk> {
   const sdk = await loadUserJotSdk();
 
   if (initializedProjectId && initializedProjectId !== projectId) {
@@ -223,13 +229,24 @@ export async function ensureUserJotInitialized(projectId: string): Promise<UserJ
 
   if (initializedProjectId !== projectId) {
     const state = await sdk.init(projectId, {
-      widget: false,
+      locale: 'id',
+      widget: {
+        launcher: false,
+        whispers: false,
+        theme,
+      },
       pageContext: 'origin',
     });
     if (state?.status === 'error') {
       throw new Error('Inisialisasi UserJot gagal. Periksa kembali Project ID Anda.');
     }
     initializedProjectId = projectId;
+  } else {
+    try {
+      sdk.setTheme?.(theme);
+    } catch {
+      // Ignore theme sync errors
+    }
   }
 
   return sdk;

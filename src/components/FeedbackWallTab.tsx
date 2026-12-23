@@ -5,11 +5,9 @@ import {
   ExternalLink,
   Eye,
   Loader2,
-  Map,
   MessageSquare,
   RotateCcw,
   Settings2,
-  Sparkles,
 } from 'lucide-react';
 import {
   buildUserJotSectionUrl,
@@ -22,23 +20,12 @@ import {
   saveLocalUserJotConfig,
   type UserJotConfig,
   type UserJotEmbedController,
-  type UserJotSectionPath,
 } from '../logic/userjot';
 
 interface FeedbackWallTabProps {
   highContrast: boolean;
   onNotify?: (msg: string, type?: 'info' | 'success' | 'warning' | 'danger') => void;
 }
-
-const SECTION_TABS: Array<{
-  path: UserJotSectionPath;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { path: '/', label: 'Papan Masukan', icon: MessageSquare },
-  { path: '/roadmap', label: 'Roadmap', icon: Map },
-  { path: '/updates', label: 'Pembaruan', icon: Sparkles },
-];
 
 const DEMO_USERJOT_URL = 'https://feedback.userjot.com';
 
@@ -70,16 +57,10 @@ export const FeedbackWallTab: React.FC<FeedbackWallTabProps> = ({
 
   const hasDefault = Boolean(defaultConfig.projectId || defaultConfig.portalUrl);
   const hasConfig = Boolean(activeConfig.projectId || activeConfig.portalUrl);
-  const source: 'local' | 'env' | 'default' | 'none' =
+  const isLocalOverride = Boolean(
     localConfig && (localConfig.projectId || localConfig.portalUrl)
-      ? 'local'
-      : envConfig.projectId || envConfig.portalUrl
-      ? 'env'
-      : DEFAULT_USERJOT_PROJECT_ID
-      ? 'default'
-      : 'none';
+  );
 
-  const [activeSection, setActiveSection] = useState<UserJotSectionPath>('/');
   const [editingConfig, setEditingConfig] = useState(false);
   const [inputValue, setInputValue] = useState(
     () => activeConfig.projectId || activeConfig.portalUrl || ''
@@ -94,11 +75,12 @@ export const FeedbackWallTab: React.FC<FeedbackWallTabProps> = ({
 
   const showSetupPanel = !hasConfig || editingConfig;
   const useSdkEmbed = Boolean(activeConfig.projectId);
+  const embedTheme: 'light' | 'dark' = highContrast ? 'dark' : 'light';
 
   const activePortalUrl = useMemo(() => {
     if (!activeConfig.portalUrl) return null;
-    return buildUserJotSectionUrl(activeConfig.portalUrl, activeSection);
-  }, [activeConfig.portalUrl, activeSection]);
+    return buildUserJotSectionUrl(activeConfig.portalUrl, '/');
+  }, [activeConfig.portalUrl]);
 
   // Mount official UserJot v3 inline embed when projectId is present
   useEffect(() => {
@@ -112,14 +94,14 @@ export const FeedbackWallTab: React.FC<FeedbackWallTabProps> = ({
 
     const mount = async () => {
       try {
-        const sdk = await ensureUserJotInitialized(activeConfig.projectId!);
+        const sdk = await ensureUserJotInitialized(activeConfig.projectId!, embedTheme);
         if (cancelled || !embedContainerRef.current) return;
 
         embedContainerRef.current.innerHTML = '';
         const controller = sdk.createEmbed({
           container: embedContainerRef.current,
-          path: activeSection,
-          theme: highContrast ? 'dark' : 'light',
+          path: '/',
+          theme: embedTheme,
           onReady: () => {
             if (!cancelled) setLoading(false);
           },
@@ -157,18 +139,7 @@ export const FeedbackWallTab: React.FC<FeedbackWallTabProps> = ({
       }
       embedControllerRef.current = null;
     };
-  }, [activeConfig.projectId, showSetupPanel, highContrast]);
-
-  // Navigate existing SDK embed when switching between Papan Masukan / Roadmap / Pembaruan
-  useEffect(() => {
-    if (useSdkEmbed && embedControllerRef.current) {
-      try {
-        embedControllerRef.current.navigate(activeSection);
-      } catch {
-        // Ignore navigation error if embed is still mounting
-      }
-    }
-  }, [activeSection, useSdkEmbed]);
+  }, [activeConfig.projectId, showSetupPanel, embedTheme]);
 
   // Reset iframe loading state when portal URL changes
   useEffect(() => {
@@ -191,7 +162,6 @@ export const FeedbackWallTab: React.FC<FeedbackWallTabProps> = ({
     setLocalConfig(parsed);
     setFormError('');
     setEditingConfig(false);
-    setActiveSection('/');
     onNotify?.('Konfigurasi Wall UserJot berhasil disimpan untuk browser ini.', 'success');
   };
 
@@ -202,7 +172,6 @@ export const FeedbackWallTab: React.FC<FeedbackWallTabProps> = ({
     setInputValue(DEMO_USERJOT_URL);
     setFormError('');
     setEditingConfig(false);
-    setActiveSection('/');
     onNotify?.('Menampilkan pratinjau demo board publik UserJot.', 'info');
   };
 
@@ -222,7 +191,7 @@ export const FeedbackWallTab: React.FC<FeedbackWallTabProps> = ({
 
   return (
     <section
-      aria-label="Wall Masukan Publik (UserJot)"
+      aria-label="Wall Masukan Publik"
       className="mx-auto max-w-[1440px] px-3 pt-4 pb-24 sm:px-4 lg:pb-8"
     >
       {/* Top 3-Zone Card Container */}
@@ -238,43 +207,13 @@ export const FeedbackWallTab: React.FC<FeedbackWallTabProps> = ({
                 Wall Masukan Publik
               </h1>
               <p className="text-xs leading-relaxed text-slate-600 hc-muted">
-                Tulis saran atau kendala secara terbuka, lihat masukan pengguna lain, dan beri
-                dukungan (upvote).
+                Tulis saran fitur atau kendala umum, lalu dukung (vote) usulan pengguna lain.
+                Hindari mencantumkan NIK atau data pribadi berkas.
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {hasConfig && !showSetupPanel && (
-              <div
-                role="tablist"
-                aria-label="Bagian UserJot"
-                className="flex flex-wrap items-center gap-1 rounded-md border border-slate-200 bg-white p-1 hc-surface"
-              >
-                {SECTION_TABS.map((tab) => {
-                  const Icon = tab.icon;
-                  const active = activeSection === tab.path;
-                  return (
-                    <button
-                      key={tab.path}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setActiveSection(tab.path)}
-                      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded px-2.5 text-xs font-semibold transition-colors sm:text-sm ${
-                        active
-                          ? 'bg-[var(--action-primary)] text-white hc-active'
-                          : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-                      }`}
-                    >
-                      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>{tab.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
             {activePortalUrl && !showSetupPanel && (
               <a
                 href={activePortalUrl}
@@ -526,19 +465,13 @@ export const FeedbackWallTab: React.FC<FeedbackWallTabProps> = ({
         {/* Footer Zone */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600 sm:px-5 hc-surface hc-muted">
           <span>
-            {source === 'env'
-              ? `Terhubung ke UserJot (.env${activeConfig.projectId ? ' · SDK Embed' : ' · Portal Embed'})`
-              : source === 'local'
-              ? `Terhubung ke UserJot (${
-                  activeConfig.portalUrl === DEMO_USERJOT_URL
-                    ? 'Contoh Demo UserJot'
-                    : 'Pengaturan browser ini'
-                })`
-              : source === 'default'
-              ? 'Terhubung ke UserJot (bawaan Sahabat Tanah · SDK Embed)'
-              : 'Belum terhubung ke workspace UserJot'}
+            Semua masukan dan usulan bersifat publik agar bisa saling didukung (vote).
           </span>
-          <span>Powered by UserJot · Semua masukan bersifat publik di board</span>
+          {isLocalOverride && (
+            <span className="font-mono-num text-[11px] text-slate-500 hc-muted">
+              Pratinjau lokal aktif
+            </span>
+          )}
         </div>
       </div>
     </section>
