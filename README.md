@@ -28,5 +28,3 @@ VITE_USERJOT_PROJECT_ID=PROJECT_ID_ANDA
 VITE_USERJOT_URL=https://namaprojek.userjot.com
 ```
 
-Anda juga dapat mengganti Project ID atau URL workspace sementara lewat tombol **Atur UserJot** di halaman **Wall Masukan Publik**.
-
