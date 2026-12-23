@@ -10,6 +10,7 @@ import {
   FolderSearch,
   MapPin,
   Menu,
+  MessageSquare,
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
@@ -28,6 +29,7 @@ interface HeaderProps {
   onSelectStep: (step: FlowStep) => void;
   onOpenTool: (tab: MainTabId) => void;
   onOpenGlossary: () => void;
+  onOpenFeedback: () => void;
   onFillDummy: (variant: DummyPresetVariant) => void;
   onClearFormOnly: () => void;
   fontScale: FontScale;
@@ -39,11 +41,11 @@ interface HeaderProps {
   sketchPointCount: number;
 }
 
-const STEPS: Array<{ step: FlowStep; label: string }> = [
-  { step: 1, label: 'Pilih Layanan' },
-  { step: 2, label: 'Isi Data' },
-  { step: 3, label: 'Cek Syarat' },
-  { step: 4, label: 'Cetak' },
+const STEPS: Array<{ step: FlowStep; label: string; shortLabel: string }> = [
+  { step: 1, label: 'Pilih Layanan', shortLabel: 'Layanan' },
+  { step: 2, label: 'Isi Data', shortLabel: 'Data' },
+  { step: 3, label: 'Cek Syarat', shortLabel: 'Syarat' },
+  { step: 4, label: 'Cetak', shortLabel: 'Cetak' },
 ];
 
 const TOOL_ITEMS: Array<{
@@ -81,6 +83,7 @@ export const Header: React.FC<HeaderProps> = ({
   onSelectStep,
   onOpenTool,
   onOpenGlossary,
+  onOpenFeedback,
   onFillDummy,
   onClearFormOnly,
   fontScale,
@@ -134,7 +137,7 @@ export const Header: React.FC<HeaderProps> = ({
       ref={headerRef}
       className="no-print sticky top-0 z-40 border-b border-slate-200 bg-white hc-surface"
     >
-      <div className="mx-auto flex h-16 max-w-[1680px] items-center justify-between gap-3 px-4">
+      <div className="mx-auto flex h-16 max-w-[1680px] items-center justify-between gap-2 px-3 xl:gap-3 xl:px-4">
         {/* Left: Brand */}
         <button
           type="button"
@@ -142,7 +145,7 @@ export const Header: React.FC<HeaderProps> = ({
             onSelectStep(1);
             setMobileMenuOpen(false);
           }}
-          className="flex min-h-[44px] min-w-0 items-center gap-2.5 rounded-md text-left"
+          className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-md text-left xl:gap-2.5"
           title="Kembali ke Langkah 1: Pilih Layanan"
         >
           <span
@@ -155,7 +158,7 @@ export const Header: React.FC<HeaderProps> = ({
             <span className="block truncate text-sm font-bold tracking-tight text-slate-900 sm:text-base">
               Sahabat Tanah
             </span>
-            <span className="hidden truncate text-xs font-medium text-slate-600 sm:block hc-muted">
+            <span className="hidden truncate text-xs font-medium text-slate-600 sm:block lg:hidden xl:block hc-muted">
               Layanan Pertanahan Indonesia
             </span>
           </span>
@@ -164,7 +167,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Center: 4-Step Numeric Stepper (Desktop) */}
         <nav
           aria-label="Langkah Pengajuan"
-          className="hidden items-center gap-1 lg:flex"
+          className="hidden items-center gap-0.5 xl:gap-1 lg:flex"
         >
           {STEPS.map((item, idx) => {
             const isActive = activeTab === 'tab-form' && currentStep === item.step;
@@ -174,7 +177,7 @@ export const Header: React.FC<HeaderProps> = ({
                 {idx > 0 && (
                   <span
                     aria-hidden="true"
-                    className="h-px w-3 bg-slate-300"
+                    className="hidden h-px w-3 bg-slate-300 xl:block"
                   />
                 )}
                 <button
@@ -184,7 +187,7 @@ export const Header: React.FC<HeaderProps> = ({
                     setOpenMenu(null);
                   }}
                   aria-current={isActive ? 'step' : undefined}
-                  className={`inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-md px-3 text-sm font-semibold transition-colors ${
+                  className={`inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-sm font-semibold transition-colors xl:gap-2 xl:px-3 ${
                     isActive
                       ? 'bg-[var(--action-primary)] text-white hc-active'
                       : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
@@ -205,7 +208,8 @@ export const Header: React.FC<HeaderProps> = ({
                       item.step
                     )}
                   </span>
-                  <span>{item.label}</span>
+                  <span className="xl:hidden">{item.shortLabel}</span>
+                  <span className="hidden xl:inline">{item.label}</span>
                   {isDone && (
                     <span className="sr-only"> (data inti lengkap)</span>
                   )}
@@ -216,7 +220,7 @@ export const Header: React.FC<HeaderProps> = ({
         </nav>
 
         {/* Right: Desktop Menus */}
-        <div className="hidden shrink-0 items-center gap-1.5 lg:flex">
+        <div className="hidden shrink-0 items-center gap-1 xl:gap-1.5 lg:flex">
           {/* Alat Dropdown */}
           <div className="relative">
             <button
@@ -224,13 +228,13 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => toggleMenu('tools')}
               aria-expanded={openMenu === 'tools'}
               aria-haspopup="menu"
-              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 text-sm font-semibold transition-colors ${
+              className={`inline-flex min-h-[44px] items-center gap-1 rounded-md border px-2 text-sm font-semibold transition-colors xl:gap-1.5 xl:px-3 ${
                 isToolActive || openMenu === 'tools'
                   ? 'border-[var(--action-primary)] bg-[var(--action-primary)] text-white hc-active'
                   : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card'
               }`}
             >
-              <Wrench className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <Wrench className="hidden h-4 w-4 shrink-0 xl:block" aria-hidden="true" />
               <span>Alat</span>
               <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
@@ -300,13 +304,13 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => toggleMenu('display')}
               aria-expanded={openMenu === 'display'}
               aria-haspopup="menu"
-              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 text-sm font-semibold transition-colors ${
+              className={`inline-flex min-h-[44px] items-center gap-1 rounded-md border px-2 text-sm font-semibold transition-colors xl:gap-1.5 xl:px-3 ${
                 openMenu === 'display'
                   ? 'border-[#183a63] bg-slate-100 text-[#183a63] hc-active'
                   : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card'
               }`}
             >
-              <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <SlidersHorizontal className="hidden h-4 w-4 shrink-0 xl:block" aria-hidden="true" />
               <span>Tampilan</span>
               <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
@@ -376,10 +380,23 @@ export const Header: React.FC<HeaderProps> = ({
               onOpenGlossary();
               setOpenMenu(null);
             }}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100 hc-card"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-slate-300 bg-white px-2 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100 xl:gap-1.5 xl:px-3 hc-card"
           >
-            <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <BookOpen className="hidden h-4 w-4 shrink-0 xl:block" aria-hidden="true" />
             <span>Kamus</span>
+          </button>
+
+          {/* Feedback (Jotform) */}
+          <button
+            type="button"
+            onClick={() => {
+              onOpenFeedback();
+              setOpenMenu(null);
+            }}
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-slate-300 bg-white px-2 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100 xl:gap-1.5 xl:px-3 hc-card"
+          >
+            <MessageSquare className="hidden h-4 w-4 shrink-0 text-[var(--action-primary)] xl:block" aria-hidden="true" />
+            <span>Feedback</span>
           </button>
 
           {/* Petugas Dropdown */}
@@ -389,7 +406,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => toggleMenu('staff')}
               aria-expanded={openMenu === 'staff'}
               aria-haspopup="menu"
-              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 text-sm font-semibold transition-colors ${
+              className={`inline-flex min-h-[44px] items-center gap-1 rounded-md border px-2 text-sm font-semibold transition-colors xl:gap-1.5 xl:px-3 ${
                 resetArmed
                   ? 'border-[var(--action-destructive)] bg-[var(--action-destructive)] text-white'
                   : openMenu === 'staff'
@@ -397,7 +414,7 @@ export const Header: React.FC<HeaderProps> = ({
                   : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 hc-card'
               }`}
             >
-              <UserCog className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <UserCog className="hidden h-4 w-4 shrink-0 xl:block" aria-hidden="true" />
               <span>Petugas</span>
               <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
@@ -550,6 +567,20 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Kamus Istilah (12)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenFeedback();
+                    setMobileMenuOpen(false);
+                  }}
+                  className="flex min-h-[48px] items-center gap-2.5 rounded-md border border-slate-200 bg-slate-50 px-3 text-left text-sm font-semibold text-slate-800 sm:col-span-2 hc-card"
+                >
+                  <MessageSquare
+                    className="h-4 w-4 shrink-0 text-[var(--action-primary)]"
+                    aria-hidden="true"
+                  />
+                  <span>Feedback / Masukan (Jotform)</span>
                 </button>
               </div>
             </div>

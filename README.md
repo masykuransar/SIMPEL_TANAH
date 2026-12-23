@@ -18,3 +18,14 @@ Buka `http://localhost:3000`.
 - `npm run build`: build produksi ke `dist/`
 - `npm run preview`: pratinjau hasil build produksi
 - `npm run clean`: hapus folder `dist/`
+
+## Konfigurasi Feedback (Jotform)
+
+Menu **Feedback** di header sudah terhubung bawaan ke formulir Jotform (`https://form.jotform.com/263563967232061`). Jika ingin mengganti formulir untuk semua pengguna, salin `.env.example` menjadi `.env` lalu isi:
+
+```bash
+VITE_JOTFORM_URL=https://form.jotform.com/FORM_ID_ANDA
+```
+
+Anda juga bisa mengganti tautan atau Form ID Jotform sementara langsung lewat tombol **Atur Form** di dalam jendela **Feedback**.
+
