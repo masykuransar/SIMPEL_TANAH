@@ -35,6 +35,12 @@ export interface UserJotSdk {
     onReady?: () => void;
     onError?: (err: { code?: string; message?: string }) => void;
   }) => UserJotEmbedController;
+  open?: (target?: {
+    to?: 'home' | 'feedback' | 'roadmap' | 'updates' | 'messages' | 'notifications' | 'help';
+    compose?: boolean | { text?: string };
+    submissionId?: string;
+    updateId?: string;
+  }) => Promise<void> | void;
   setTheme?: (theme: 'auto' | 'light' | 'dark') => void;
   setLocale?: (locale: string) => Promise<void> | void;
   destroy?: (options?: { clearConversationData?: boolean }) => void;
@@ -250,4 +256,19 @@ export async function ensureUserJotInitialized(
   }
 
   return sdk;
+}
+
+/**
+ * Opens the UserJot private Conversations (chat) screen programmatically
+ * while keeping the default floating launcher hidden.
+ */
+export async function openUserJotChat(
+  projectId: string,
+  theme: 'light' | 'dark' = 'light'
+): Promise<void> {
+  const sdk = await ensureUserJotInitialized(projectId, theme);
+  if (typeof sdk.open !== 'function') {
+    throw new Error('Fungsi chat UserJot (uj.open) belum tersedia.');
+  }
+  await sdk.open({ to: 'messages' });
 }

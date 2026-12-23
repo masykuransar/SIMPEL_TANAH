@@ -6,6 +6,7 @@ import {
   Eye,
   Loader2,
   MessageSquare,
+  MessagesSquare,
   RotateCcw,
   Settings2,
 } from 'lucide-react';
@@ -16,6 +17,7 @@ import {
   ensureUserJotInitialized,
   getEnvUserJotConfig,
   loadLocalUserJotConfig,
+  openUserJotChat,
   parseUserJotInput,
   saveLocalUserJotConfig,
   type UserJotConfig,
@@ -69,6 +71,7 @@ export const FeedbackWallTab: React.FC<FeedbackWallTabProps> = ({
 
   // Embed runtime state
   const [loading, setLoading] = useState(false);
+  const [openingChat, setOpeningChat] = useState(false);
   const [embedError, setEmbedError] = useState('');
   const embedContainerRef = useRef<HTMLDivElement>(null);
   const embedControllerRef = useRef<UserJotEmbedController | null>(null);
@@ -149,6 +152,23 @@ export const FeedbackWallTab: React.FC<FeedbackWallTabProps> = ({
     }
   }, [showSetupPanel, useSdkEmbed, activePortalUrl]);
 
+  const handleOpenPrivateChat = async () => {
+    if (!activeConfig.projectId || openingChat) return;
+    setOpeningChat(true);
+    try {
+      await openUserJotChat(activeConfig.projectId, embedTheme);
+    } catch (err) {
+      onNotify?.(
+        err instanceof Error
+          ? err.message
+          : 'Gagal membuka Chat Privat. Pastikan fitur Conversations aktif di dashboard UserJot.',
+        'warning'
+      );
+    } finally {
+      setOpeningChat(false);
+    }
+  };
+
   const handleSaveConfig = (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = parseUserJotInput(inputValue);
@@ -207,13 +227,29 @@ export const FeedbackWallTab: React.FC<FeedbackWallTabProps> = ({
                 Wall Masukan Publik
               </h1>
               <p className="text-xs leading-relaxed text-slate-600 hc-muted">
-                Tulis saran fitur atau kendala umum, lalu dukung (vote) usulan pengguna lain.
-                Hindari mencantumkan NIK atau data pribadi berkas.
+                Tulis saran fitur atau beri dukungan (vote) di papan publik, atau gunakan{' '}
+                <strong>Chat Privat</strong> untuk kendala berkas spesifik.
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {useSdkEmbed && !showSetupPanel && (
+              <button
+                type="button"
+                onClick={() => void handleOpenPrivateChat()}
+                disabled={openingChat}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[var(--action-primary)] px-3.5 text-sm font-bold text-white transition-colors hover:bg-[var(--action-primary-hover)] disabled:opacity-70 hc-active"
+              >
+                {openingChat ? (
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+                ) : (
+                  <MessagesSquare className="h-4 w-4 shrink-0 text-[#f3d17c]" aria-hidden="true" />
+                )}
+                <span>Chat Privat</span>
+              </button>
+            )}
+
             {activePortalUrl && !showSetupPanel && (
               <a
                 href={activePortalUrl}
@@ -465,7 +501,8 @@ export const FeedbackWallTab: React.FC<FeedbackWallTabProps> = ({
         {/* Footer Zone */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600 sm:px-5 hc-surface hc-muted">
           <span>
-            Semua masukan dan usulan bersifat publik agar bisa saling didukung (vote).
+            Masukan di papan bersifat publik agar bisa saling didukung (vote). Untuk kendala dengan
+            data pribadi, gunakan Chat Privat.
           </span>
           {isLocalOverride && (
             <span className="font-mono-num text-[11px] text-slate-500 hc-muted">
