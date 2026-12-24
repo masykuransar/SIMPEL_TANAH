@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, ChevronLeft, Info, AlertTriangle, X } from 'lucide-react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, ChevronLeft, Info, AlertTriangle, Loader2, X } from 'lucide-react';
 import type {
   AppState,
   FlowStep,
@@ -36,6 +36,60 @@ import { SketchMapTab } from './components/SketchMapTab';
 import { FeedbackWallTab } from './components/FeedbackWallTab';
 import { GlossaryModal, ResetConfirmModal, WizardModal } from './components/Modals';
 import { MobileBottomNav } from './components/MobileBottomNav';
+
+const Parcel3DTab = React.lazy(() => import('./components/Parcel3DTab'));
+
+interface LazyBoundaryProps {
+  onFallbackMap: () => void;
+  children: React.ReactNode;
+}
+interface LazyBoundaryState {
+  hasError: boolean;
+}
+
+class LazyTabErrorBoundary extends React.Component<LazyBoundaryProps, LazyBoundaryState> {
+  state: LazyBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): LazyBoundaryState {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex h-[calc(100vh-112px)] items-center justify-center bg-[#0f172a] p-6 text-center text-white">
+          <div className="max-w-md space-y-3 rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-xl">
+            <div className="text-base font-bold">Gagal Memuat Modul 3D</div>
+            <p className="text-xs leading-relaxed text-slate-300">
+              Terjadi gangguan jaringan saat mengunduh mesin Visualisasi 3D. Silakan coba muat
+              ulang atau kembali ke Peta 2D.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="min-h-[44px] rounded-md bg-amber-400 px-4 text-sm font-bold text-slate-950 hover:bg-amber-300"
+              >
+                Muat Ulang Halaman
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  this.setState({ hasError: false });
+                  this.props.onFallbackMap();
+                }}
+                className="min-h-[44px] rounded-md border border-slate-600 bg-slate-800 px-4 text-sm font-semibold text-white hover:bg-slate-700"
+              >
+                Buka Peta 2D
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 const STEP_LABELS: Record<FlowStep, string> = {
   1: 'Pilih Layanan',
@@ -623,8 +677,32 @@ export default function App() {
             onUpdateSketch={handleUpdateSketch}
             onApplyToFormAndPreview={handleApplyMapToForm}
             onSyncFormArea={handleSyncFormAreaFromSketch}
+            onOpen3D={() => handleOpenTool('tab-3d')}
             onNotify={notify}
           />
+        )}
+
+        {/* TOOL: 3D Parcel & Surrounding Environment Viewer (Three.js, lazy-loaded) */}
+        {activeTab === 'tab-3d' && (
+          <LazyTabErrorBoundary onFallbackMap={() => handleOpenTool('tab-sketch')}>
+            <Suspense
+              fallback={
+                <div className="flex h-[calc(100vh-112px)] items-center justify-center bg-[#0f172a] text-sm font-semibold text-slate-200">
+                  <Loader2
+                    className="mr-2 h-5 w-5 animate-spin text-amber-400"
+                    aria-hidden="true"
+                  />
+                  <span>Menyiapkan Visualisasi 3D Bidang...</span>
+                </div>
+              }
+            >
+              <Parcel3DTab
+                state={state}
+                onOpen2DMap={() => handleOpenTool('tab-sketch')}
+                onNotify={notify}
+              />
+            </Suspense>
+          </LazyTabErrorBoundary>
         )}
 
         {/* PUBLIC FEEDBACK WALL (UserJot) */}

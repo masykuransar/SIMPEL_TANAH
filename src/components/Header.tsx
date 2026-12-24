@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
+  Box,
   Building2,
   Calculator,
   Check,
@@ -47,7 +48,7 @@ const STEPS: Array<{ step: FlowStep; label: string; shortLabel: string }> = [
   { step: 4, label: 'Cetak', shortLabel: 'Cetak' },
 ];
 
-type ToolTabId = 'tab-calc' | 'tab-catalog' | 'tab-sketch';
+type ToolTabId = 'tab-calc' | 'tab-catalog' | 'tab-sketch' | 'tab-3d';
 
 const TOOL_ITEMS: Array<{
   id: ToolTabId;
@@ -72,6 +73,12 @@ const TOOL_ITEMS: Array<{
     label: 'Peta, Bagi Bidang & Bhumi',
     desc: 'Gambar sketsa, bagi bidang, dan overlay Bhumi.',
     icon: MapPin,
+  },
+  {
+    id: 'tab-3d',
+    label: 'Visualisasi 3D Bidang',
+    desc: 'Render 3D lokasi bidang, patok, dan bangunan sekitar.',
+    icon: Box,
   },
 ];
 
@@ -131,7 +138,10 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   const isToolActive =
-    activeTab === 'tab-calc' || activeTab === 'tab-catalog' || activeTab === 'tab-sketch';
+    activeTab === 'tab-calc' ||
+    activeTab === 'tab-catalog' ||
+    activeTab === 'tab-sketch' ||
+    activeTab === 'tab-3d';
   const isFeedbackActive = activeTab === 'tab-feedback';
 
   return (

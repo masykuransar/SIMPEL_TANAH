@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet';
 import {
   AlertTriangle,
+  Box,
   Camera,
   CheckCircle2,
   Compass,
@@ -85,6 +86,7 @@ interface SketchMapTabProps {
     rasterDataUrl: string;
   }) => void;
   onSyncFormArea?: (areaM2: number) => void;
+  onOpen3D?: () => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'warning' | 'danger') => void;
 }
 
@@ -129,6 +131,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
   onUpdateSketch,
   onApplyToFormAndPreview,
   onSyncFormArea,
+  onOpen3D,
   onNotify,
 }) => {
   const sketch = state.sketch;
@@ -1423,6 +1426,18 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
               <Camera className="h-3.5 w-3.5" />
               <span>Jiplak Gambar/Kamera</span>
             </button>
+
+            {onOpen3D && (
+              <button
+                type="button"
+                onClick={onOpen3D}
+                title="Render hasil ploting bidang ini menjadi tampilan 3D interaktif"
+                className="inline-flex h-8 items-center gap-1 rounded-md border border-amber-400 bg-amber-50 px-2.5 text-xs font-bold text-amber-950 hover:bg-amber-100 hc-card"
+              >
+                <Box className="h-3.5 w-3.5 text-[#9a6f14]" aria-hidden="true" />
+                <span>Lihat 3D</span>
+              </button>
+            )}
 
             {/* Status Badges kept close to primary actions on wide screens */}
             <div className="flex flex-wrap items-center gap-1.5 border-l border-slate-200 pl-2">
