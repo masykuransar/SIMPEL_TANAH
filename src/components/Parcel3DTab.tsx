@@ -1574,7 +1574,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
     sceneApiRef.current?.setShadows(showShadows);
   }, [showShadows]);
 
-  // Fetch real Open-Meteo 9x9 elevation grid for 3D terrain & contours (geo mode)
+  // Fetch high-detail elevation grid (AWS Terrain Tiles Terrarium 25×25, fallback Open-Meteo 9×9)
   useEffect(() => {
     if (!parcelData || !parcelData.isGeo) {
       setTerrainGrid(null);
@@ -2058,11 +2058,19 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                       </div>
                     </div>
                     {terrainLoading && (
-                      <div className="text-[10px] text-sky-300">Memuat elevasi DEM...</div>
+                      <div className="text-[10px] text-sky-300">Memuat elevasi AWS Terrarium...</div>
                     )}
                     {terrainGrid && (
-                      <div className="font-mono-num text-[10px] text-slate-300">
-                        ΔTinggi area: {terrainGrid.reliefM.toFixed(1)} m
+                      <div className="space-y-0.5 text-[10px] text-slate-300">
+                        <div className="font-mono-num">
+                          ΔTinggi area: {terrainGrid.reliefM.toFixed(1)} m
+                        </div>
+                        <div className="text-[9px] text-slate-400">
+                          Sumber:{' '}
+                          {terrainGrid.source === 'aws_terrarium'
+                            ? `AWS Terrarium (${terrainGrid.gridN}×${terrainGrid.gridN})`
+                            : `Open-Meteo DEM (${terrainGrid.gridN}×${terrainGrid.gridN})`}
+                        </div>
                       </div>
                     )}
                   </div>

@@ -939,10 +939,16 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
                   ))}
                 </div>
               )}
+              <div className="text-[10px] text-slate-500 hc-muted">
+                Sumber:{' '}
+                {elevSummary.source === 'aws_terrarium'
+                  ? 'AWS Terrain Tiles (Terrarium)'
+                  : 'Open-Meteo DEM'}
+              </div>
             </div>
           ) : (
             <p className="mt-1 text-[11px] text-slate-500 hc-muted">
-              Ukur ketinggian (mdpl), beda tinggi antar patok, dan persen lereng langsung dari DEM satelit.
+              Ukur ketinggian (mdpl), beda tinggi antar patok, dan persen lereng dari AWS Terrain Tiles (Terrarium DEM).
             </p>
           )}
         </div>
