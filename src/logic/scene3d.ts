@@ -393,9 +393,73 @@ export function extractParcel3DData(state: AppState, useDemoIfEmpty = false): Pa
 }
 
 // =========================================================================
-// GROUND BASEMAP TILE STITCHER (CORS-safe CanvasTexture for Three.js)
+// GROUND BASEMAP TILE STITCHER (HD CORS-safe CanvasTexture for Three.js)
 // =========================================================================
-export type GroundBasemapMode = 'esri_sat' | 'osm' | 'schematic';
+export type GroundBasemapMode =
+  | 'google_hybrid'
+  | 'google_sat'
+  | 'google_street'
+  | 'google_terrain'
+  | 'esri_sat'
+  | 'osm'
+  | 'schematic';
+
+export interface GroundBasemapOption {
+  id: GroundBasemapMode;
+  label: string;
+  shortLabel: string;
+  hd?: boolean;
+  description: string;
+}
+
+export const GROUND_BASEMAP_OPTIONS: GroundBasemapOption[] = [
+  {
+    id: 'google_hybrid',
+    label: 'Google Hybrid HD',
+    shortLabel: 'Google Hybrid',
+    hd: true,
+    description: 'Citra satelit HD Google + nama jalan & bangunan',
+  },
+  {
+    id: 'google_sat',
+    label: 'Google Satelit HD',
+    shortLabel: 'Google Satelit',
+    hd: true,
+    description: 'Citra satelit udara HD Google murni tanpa label',
+  },
+  {
+    id: 'google_street',
+    label: 'Google Peta HD',
+    shortLabel: 'Google Peta',
+    hd: true,
+    description: 'Peta jalan & fasilitas umum Google HD',
+  },
+  {
+    id: 'google_terrain',
+    label: 'Google Medan HD',
+    shortLabel: 'Google Medan',
+    hd: true,
+    description: 'Peta kontur & topografi medan Google HD',
+  },
+  {
+    id: 'esri_sat',
+    label: 'Esri Satelit',
+    shortLabel: 'Esri Satelit',
+    description: 'Citra satelit ArcGIS World Imagery',
+  },
+  {
+    id: 'osm',
+    label: 'OpenStreetMap',
+    shortLabel: 'OSM',
+    description: 'Peta jalan standar OpenStreetMap',
+  },
+  {
+    id: 'schematic',
+    label: 'Polos (Skematik)',
+    shortLabel: 'Polos',
+    description: 'Permukaan polos tanpa citra peta',
+  },
+];
 
 function lon2tileX(lon: number, zoom: number): number {
   return Math.floor(((lon + 180) / 360) * Math.pow(2, zoom));
@@ -417,11 +481,36 @@ function tile2lat(y: number, zoom: number): number {
   return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
 }
 
-function getTileUrl(mode: Exclude<GroundBasemapMode, 'schematic'>, z: number, x: number, y: number): string {
-  if (mode === 'esri_sat') {
-    return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+function isGoogleBasemap(mode: GroundBasemapMode): boolean {
+  return (
+    mode === 'google_hybrid' ||
+    mode === 'google_sat' ||
+    mode === 'google_street' ||
+    mode === 'google_terrain'
+  );
+}
+
+function getTileUrl(
+  mode: Exclude<GroundBasemapMode, 'schematic'>,
+  z: number,
+  x: number,
+  y: number
+): string {
+  const sub = Math.abs(x + y) % 4;
+  switch (mode) {
+    case 'google_hybrid':
+      return `https://mt${sub}.google.com/vt/lyrs=y&hl=id&x=${x}&y=${y}&z=${z}&scale=2`;
+    case 'google_sat':
+      return `https://mt${sub}.google.com/vt/lyrs=s&hl=id&x=${x}&y=${y}&z=${z}&scale=2`;
+    case 'google_street':
+      return `https://mt${sub}.google.com/vt/lyrs=m&hl=id&x=${x}&y=${y}&z=${z}&scale=2`;
+    case 'google_terrain':
+      return `https://mt${sub}.google.com/vt/lyrs=p&hl=id&x=${x}&y=${y}&z=${z}&scale=2`;
+    case 'esri_sat':
+      return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+    case 'osm':
+      return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
   }
-  return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
 }
 
 function loadCorsImage(url: string, signal?: AbortSignal): Promise<HTMLImageElement | null> {
@@ -432,6 +521,7 @@ function loadCorsImage(url: string, signal?: AbortSignal): Promise<HTMLImageElem
     }
     const img = new Image();
     img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
     const onAbort = () => {
       img.src = '';
       resolve(null);
@@ -450,48 +540,45 @@ function loadCorsImage(url: string, signal?: AbortSignal): Promise<HTMLImageElem
   });
 }
 
-/**
- * Stitches CORS-safe satellite or OSM map tiles onto an HTMLCanvasElement aligned precisely
- * to the Three.js tangent-plane ground square of size `groundSizeM × groundSizeM`.
- */
-export async function buildGroundTextureCanvas(
-  originLat: number,
-  originLon: number,
-  groundSizeM: number,
-  mode: Exclude<GroundBasemapMode, 'schematic'>,
-  signal?: AbortSignal
-): Promise<HTMLCanvasElement | null> {
-  const mPerDegLat = 110574;
-  const mPerDegLon = 111320 * Math.cos((originLat * Math.PI) / 180);
-  const halfM = groundSizeM / 2;
+// Small LRU cache of stitched basemap canvases so switching basemaps is instant
+const groundCanvasCache = new Map<string, HTMLCanvasElement>();
 
-  const westLon = originLon - halfM / mPerDegLon;
-  const eastLon = originLon + halfM / mPerDegLon;
-  const northLat = originLat + halfM / mPerDegLat;
-  const southLat = originLat - halfM / mPerDegLat;
-
-  // Choose zoom so tile grid stays crisp (~4x4 to 7x7 tiles = fast & sharp)
-  let zoom = groundSizeM <= 550 ? 18 : groundSizeM <= 900 ? 17 : 16;
-  while (zoom > 14) {
-    const countX = lon2tileX(eastLon, zoom) - lon2tileX(westLon, zoom) + 1;
-    const countY = lat2tileY(southLat, zoom) - lat2tileY(northLat, zoom) + 1;
-    if (countX * countY <= 49) break;
-    zoom--;
+function cacheGroundCanvas(key: string, canvas: HTMLCanvasElement): void {
+  if (groundCanvasCache.has(key)) {
+    groundCanvasCache.delete(key);
   }
+  groundCanvasCache.set(key, canvas);
+  if (groundCanvasCache.size > 8) {
+    const oldestKey = groundCanvasCache.keys().next().value;
+    if (oldestKey) groundCanvasCache.delete(oldestKey);
+  }
+}
 
+async function stitchTilesAtZoom(
+  mode: Exclude<GroundBasemapMode, 'schematic'>,
+  zoom: number,
+  westLon: number,
+  eastLon: number,
+  northLat: number,
+  southLat: number,
+  canvasSize: number,
+  signal?: AbortSignal
+): Promise<{ canvas: HTMLCanvasElement | null; successCount: number }> {
   const minTx = lon2tileX(westLon, zoom);
   const maxTx = lon2tileX(eastLon, zoom);
   const minTy = lat2tileY(northLat, zoom);
   const maxTy = lat2tileY(southLat, zoom);
 
-  const canvasSize = 1024;
   const canvas = document.createElement('canvas');
   canvas.width = canvasSize;
   canvas.height = canvasSize;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
+  if (!ctx) return { canvas: null, successCount: 0 };
 
-  ctx.fillStyle = mode === 'esri_sat' ? '#2c3d2d' : '#e5e7eb';
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  const isDarkBasemap = mode === 'google_hybrid' || mode === 'google_sat' || mode === 'esri_sat';
+  ctx.fillStyle = isDarkBasemap ? '#233126' : '#e5e7eb';
   ctx.fillRect(0, 0, canvasSize, canvasSize);
 
   const tasks: Array<{ tx: number; ty: number; promise: Promise<HTMLImageElement | null> }> = [];
@@ -508,7 +595,7 @@ export async function buildGroundTextureCanvas(
   const loaded = await Promise.all(
     tasks.map(async (t) => ({ tx: t.tx, ty: t.ty, img: await t.promise }))
   );
-  if (signal?.aborted) return null;
+  if (signal?.aborted) return { canvas: null, successCount: 0 };
 
   let successCount = 0;
   const lonSpan = eastLon - westLon;
@@ -527,11 +614,91 @@ export async function buildGroundTextureCanvas(
     const dw = ((tEast - tWest) / lonSpan) * canvasSize;
     const dh = ((tNorth - tSouth) / latSpan) * canvasSize;
 
-    // Slight +0.6px bleed eliminates hairline seams between tiles
-    ctx.drawImage(item.img, dx, dy, dw + 0.6, dh + 0.6);
+    // Slight +0.8px bleed eliminates hairline seams between tiles at 2048px HD
+    ctx.drawImage(item.img, dx, dy, dw + 0.8, dh + 0.8);
   }
 
-  return successCount > 0 ? canvas : null;
+  return { canvas: successCount > 0 ? canvas : null, successCount };
+}
+
+/**
+ * Stitches HD CORS-safe Google Maps (@2x 512px), Esri, or OSM map tiles onto a 2048px
+ * HTMLCanvasElement aligned precisely to the Three.js tangent-plane ground square.
+ */
+export async function buildGroundTextureCanvas(
+  originLat: number,
+  originLon: number,
+  groundSizeM: number,
+  mode: Exclude<GroundBasemapMode, 'schematic'>,
+  signal?: AbortSignal,
+  maxTextureSize = 2048
+): Promise<HTMLCanvasElement | null> {
+  const canvasSize = maxTextureSize >= 2048 ? 2048 : 1024;
+  const cacheKey = `${mode}|${originLat.toFixed(5)}|${originLon.toFixed(5)}|${Math.round(
+    groundSizeM
+  )}|${canvasSize}`;
+  const cached = groundCanvasCache.get(cacheKey);
+  if (cached) return cached;
+
+  const mPerDegLat = 110574;
+  const mPerDegLon = 111320 * Math.cos((originLat * Math.PI) / 180);
+  const halfM = groundSizeM / 2;
+
+  const westLon = originLon - halfM / mPerDegLon;
+  const eastLon = originLon + halfM / mPerDegLon;
+  const northLat = originLat + halfM / mPerDegLat;
+  const southLat = originLat - halfM / mPerDegLat;
+
+  // Choose HD zoom level: Google scale=2 tiles are 512×512px so 5x5–7x7 tiles exceed 2048px natively
+  const maxTiles = isGoogleBasemap(mode) ? 49 : 64;
+  let zoom = isGoogleBasemap(mode)
+    ? groundSizeM <= 460
+      ? 19
+      : groundSizeM <= 820
+      ? 18
+      : 17
+    : groundSizeM <= 550
+    ? 18
+    : groundSizeM <= 900
+    ? 17
+    : 16;
+
+  while (zoom > 14) {
+    const countX = lon2tileX(eastLon, zoom) - lon2tileX(westLon, zoom) + 1;
+    const countY = lat2tileY(southLat, zoom) - lat2tileY(northLat, zoom) + 1;
+    if (countX * countY <= maxTiles) break;
+    zoom--;
+  }
+
+  let result = await stitchTilesAtZoom(
+    mode,
+    zoom,
+    westLon,
+    eastLon,
+    northLat,
+    southLat,
+    canvasSize,
+    signal
+  );
+
+  // Automatic fallback to zoom - 1 if high zoom imagery is unavailable in remote areas
+  if (!signal?.aborted && !result.canvas && zoom > 15) {
+    result = await stitchTilesAtZoom(
+      mode,
+      zoom - 1,
+      westLon,
+      eastLon,
+      northLat,
+      southLat,
+      canvasSize,
+      signal
+    );
+  }
+
+  if (result.canvas && !signal?.aborted) {
+    cacheGroundCanvas(cacheKey, result.canvas);
+  }
+  return result.canvas;
 }
 
 // =========================================================================

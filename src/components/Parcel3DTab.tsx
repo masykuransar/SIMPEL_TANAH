@@ -3,9 +3,11 @@ import * as THREE from 'three';
 import {
   Box,
   Camera,
+  Check,
   ChevronDown,
   ChevronRight,
   Compass,
+  Globe,
   Layers,
   Loader2,
   MapPin,
@@ -21,6 +23,7 @@ import {
   buildGroundTextureCanvas,
   extractParcel3DData,
   fetchOsmContext3D,
+  GROUND_BASEMAP_OPTIONS,
   type GroundBasemapMode,
   type LocalPointXZ,
   type OsmContext3D,
@@ -132,7 +135,8 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
 
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDayMode>('day');
   const [activePreset, setActivePreset] = useState<CameraPresetKey | null>('overview');
-  const [basemapMode, setBasemapMode] = useState<GroundBasemapMode>('esri_sat');
+  const [basemapMode, setBasemapMode] = useState<GroundBasemapMode>('google_hybrid');
+  const [basemapMenuOpen, setBasemapMenuOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 640 : true
   );
@@ -152,10 +156,17 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
   const [webglError, setWebglError] = useState('');
   const [selectedInfo, setSelectedInfo] = useState<SelectedInfo | null>(null);
 
+  const activeBasemapOption = useMemo(
+    () =>
+      GROUND_BASEMAP_OPTIONS.find((opt) => opt.id === basemapMode) ?? GROUND_BASEMAP_OPTIONS[0],
+    [basemapMode]
+  );
+
   // Refs for Three.js scene and imperative updates
   const viewportRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const labelsHostRef = useRef<HTMLDivElement>(null);
+  const basemapMenuRef = useRef<HTMLDivElement>(null);
 
   const readLatRef = useRef<HTMLSpanElement>(null);
   const readLonRef = useRef<HTMLSpanElement>(null);
@@ -169,6 +180,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
     setShadows: (enabled: boolean) => void;
     setGroundTexture: (canvas: HTMLCanvasElement | null, mode: GroundBasemapMode) => void;
     setOsmContext: (ctx: OsmContext3D) => void;
+    getMaxTextureSize: () => number;
     capturePng: () => string | null;
   } | null>(null);
 
@@ -296,6 +308,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
     const initH = Math.max(320, host.clientHeight);
     renderer.setSize(initW, initH);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = showShadows;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -869,9 +882,17 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
       if (canvas && mode !== 'schematic') {
         const tex = new THREE.CanvasTexture(canvas);
         tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.generateMipmaps = true;
+        tex.wrapS = THREE.ClampToEdgeWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.needsUpdate = true;
         groundMat.map = tex;
-        groundMat.color.setHex(0xffffff);
+        const isBrightMap =
+          mode === 'google_street' || mode === 'google_terrain' || mode === 'osm';
+        groundMat.color.setHex(isBrightMap ? 0xeef2f6 : 0xffffff);
       } else {
         groundMat.color.setHex(0x4f7f42);
       }
@@ -964,6 +985,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
       },
       setGroundTexture,
       setOsmContext,
+      getMaxTextureSize: () => renderer.capabilities.maxTextureSize || 2048,
       capturePng: () => {
         renderer.render(scene, camera);
         return renderer.domElement.toDataURL('image/png');
@@ -1044,7 +1066,19 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
     sceneApiRef.current?.setShadows(showShadows);
   }, [showShadows]);
 
-  // Load real satellite / OSM ground texture whenever parcelData or basemapMode changes
+  // Close quick basemap menu on outside click
+  useEffect(() => {
+    if (!basemapMenuOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (basemapMenuRef.current && !basemapMenuRef.current.contains(e.target as Node)) {
+        setBasemapMenuOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', onDown);
+    return () => window.removeEventListener('pointerdown', onDown);
+  }, [basemapMenuOpen]);
+
+  // Load HD Google / Esri / OSM ground texture whenever parcelData or basemapMode changes
   useEffect(() => {
     if (!parcelData) return;
     if (!parcelData.isGeo || basemapMode === 'schematic') {
@@ -1055,13 +1089,15 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
 
     const ctrl = new AbortController();
     setBasemapLoading(true);
+    const maxTex = sceneApiRef.current?.getMaxTextureSize() ?? 2048;
 
     void buildGroundTextureCanvas(
       parcelData.originLat,
       parcelData.originLon,
       parcelData.groundSizeM,
       basemapMode,
-      ctrl.signal
+      ctrl.signal,
+      maxTex
     ).then((canvas) => {
       if (ctrl.signal.aborted) return;
       sceneApiRef.current?.setGroundTexture(canvas, basemapMode);
@@ -1134,7 +1170,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
               </h1>
               <p className="mt-0.5 text-xs leading-relaxed text-slate-600 hc-muted">
                 Render otomatis hasil ploting bidang dari Peta 2D menjadi tampilan 3D interaktif
-                berskala 1:1 lengkap dengan citra satelit, patok batas, dan bangunan sekitar (OSM).
+                berskala 1:1 lengkap dengan basemap Google HD, patok batas, dan bangunan sekitar (OSM).
               </p>
             </div>
           </div>
@@ -1243,7 +1279,9 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                 <span className="inline-flex items-center gap-1 rounded-full bg-slate-800/90 px-2 py-0.5 text-sky-300">
                   <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
                   <span>
-                    {basemapLoading ? 'Memuat citra...' : 'Memuat bangunan 3D OSM...'}
+                    {basemapLoading
+                      ? `Memuat ${activeBasemapOption.label}...`
+                      : 'Memuat bangunan 3D OSM...'}
                   </span>
                 </span>
               )}
@@ -1318,34 +1356,50 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         </button>
 
         {panelOpen && (
-          <div className="pointer-events-auto flex w-56 flex-col gap-2 rounded-2xl border border-slate-400/25 bg-slate-900/82 p-3 text-xs text-slate-200 shadow-xl backdrop-blur-md">
+          <div className="pointer-events-auto flex w-60 flex-col gap-2 rounded-2xl border border-slate-400/25 bg-slate-900/85 p-3 text-xs text-slate-200 shadow-xl backdrop-blur-md">
             {parcelData.isGeo && (
               <div>
-                <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Permukaan Peta
+                <div className="mb-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <span>Basemap Peta 3D</span>
+                  {activeBasemapOption.hd && (
+                    <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">
+                      HD 2K
+                    </span>
+                  )}
                 </div>
-                <div className="grid grid-cols-3 gap-1">
-                  {(
-                    [
-                      { id: 'esri_sat', label: 'Satelit' },
-                      { id: 'osm', label: 'OSM' },
-                      { id: 'schematic', label: 'Polos' },
-                    ] as Array<{ id: GroundBasemapMode; label: string }>
-                  ).map((bm) => (
-                    <button
-                      key={bm.id}
-                      type="button"
-                      aria-pressed={basemapMode === bm.id}
-                      onClick={() => setBasemapMode(bm.id)}
-                      className={`min-h-[30px] rounded-lg text-[11px] font-semibold transition-colors ${
-                        basemapMode === bm.id
-                          ? 'bg-amber-400 text-slate-950'
-                          : 'bg-slate-800/80 text-slate-200 hover:bg-slate-700'
-                      }`}
-                    >
-                      {bm.label}
-                    </button>
-                  ))}
+                <div className="grid grid-cols-2 gap-1">
+                  {GROUND_BASEMAP_OPTIONS.map((bm) => {
+                    const active = basemapMode === bm.id;
+                    return (
+                      <button
+                        key={bm.id}
+                        type="button"
+                        aria-pressed={active}
+                        title={bm.description}
+                        onClick={() => setBasemapMode(bm.id)}
+                        className={`inline-flex min-h-[30px] items-center justify-between gap-1 rounded-lg px-2 text-left text-[11px] font-semibold transition-colors ${
+                          bm.id === 'schematic' ? 'col-span-2 justify-center' : ''
+                        } ${
+                          active
+                            ? 'bg-amber-400 text-slate-950'
+                            : 'bg-slate-800/80 text-slate-200 hover:bg-slate-700'
+                        }`}
+                      >
+                        <span className="truncate">{bm.shortLabel}</span>
+                        {bm.hd && (
+                          <span
+                            className={`shrink-0 rounded px-1 py-0.2 text-[9px] font-bold ${
+                              active
+                                ? 'bg-slate-950/20 text-slate-950'
+                                : 'bg-sky-500/20 text-sky-300'
+                            }`}
+                          >
+                            HD
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -1468,44 +1522,133 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         </div>
       )}
 
-      {/* Bottom HUD: Camera Presets + Snapshot + Live Coordinate Readout */}
+      {/* Bottom HUD: Camera Presets + Quick Basemap Switcher + Snapshot + Live Coordinate Readout */}
       <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-20 flex flex-col items-stretch justify-between gap-2 sm:flex-row sm:items-end">
-        {/* Camera Presets + PNG Capture */}
-        <div className="pointer-events-auto flex items-center gap-1 overflow-x-auto rounded-2xl border border-slate-400/25 bg-slate-900/78 p-1 shadow-xl backdrop-blur-md">
-          {(
-            [
-              { id: 'overview', label: 'Overview' },
-              { id: 'focus', label: 'Fokus Bidang' },
-              { id: 'topdown', label: 'Top-Down GIS' },
-              { id: 'lowangle', label: 'Sudut Rendah' },
-            ] as Array<{ id: CameraPresetKey; label: string }>
-          ).map((preset) => {
-            const active = activePreset === preset.id;
-            return (
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
+          {/* Quick Basemap Selector Popover (accessible even when Layer GIS drawer is closed) */}
+          {parcelData.isGeo && (
+            <div ref={basemapMenuRef} className="relative">
+              {basemapMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Pilih Basemap 3D"
+                  className="absolute bottom-[calc(100%+8px)] left-0 z-30 w-60 rounded-2xl border border-slate-400/25 bg-slate-900/95 p-1.5 text-xs text-slate-100 shadow-2xl"
+                >
+                  <div className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Pilih Basemap 3D
+                  </div>
+                  <div className="space-y-0.5">
+                    {GROUND_BASEMAP_OPTIONS.map((bm) => {
+                      const active = basemapMode === bm.id;
+                      return (
+                        <button
+                          key={bm.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={active}
+                          onClick={() => {
+                            setBasemapMode(bm.id);
+                            setBasemapMenuOpen(false);
+                          }}
+                          className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition-colors ${
+                            active
+                              ? 'bg-amber-400 text-slate-950 font-bold'
+                              : 'text-slate-200 hover:bg-slate-800'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate">{bm.shortLabel}</span>
+                              {bm.hd && (
+                                <span
+                                  className={`rounded px-1 text-[9px] font-bold ${
+                                    active
+                                      ? 'bg-slate-950/20 text-slate-950'
+                                      : 'bg-sky-500/20 text-sky-300'
+                                  }`}
+                                >
+                                  HD
+                                </span>
+                              )}
+                            </div>
+                            <div
+                              className={`truncate text-[10px] ${
+                                active ? 'text-slate-900/80 font-medium' : 'text-slate-400'
+                              }`}
+                            >
+                              {bm.description}
+                            </div>
+                          </div>
+                          {active && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <button
-                key={preset.id}
                 type="button"
-                onClick={() => handleSelectPreset(preset.id)}
-                className={`min-h-[34px] whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? 'bg-amber-400 text-slate-950'
-                    : 'text-slate-200 hover:bg-slate-700/60'
-                }`}
+                onClick={() => setBasemapMenuOpen((v) => !v)}
+                aria-expanded={basemapMenuOpen}
+                aria-haspopup="menu"
+                title="Ganti basemap peta 3D"
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border border-slate-400/25 bg-slate-900/82 px-3 text-xs font-semibold text-white shadow-xl backdrop-blur-md hover:bg-slate-800/90"
               >
-                {preset.label}
+                <Globe className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+                <span className="max-w-[120px] truncate">{activeBasemapOption.shortLabel}</span>
+                {activeBasemapOption.hd && (
+                  <span className="rounded bg-sky-500/25 px-1 py-0.5 text-[9px] font-bold text-sky-300">
+                    HD
+                  </span>
+                )}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 text-slate-300 transition-transform ${
+                    basemapMenuOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
               </button>
-            );
-          })}
-          <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-slate-600/80" />
-          <button
-            type="button"
-            onClick={handleDownloadPng}
-            title="Simpan tampilan 3D sebagai gambar PNG"
-            className="inline-flex min-h-[34px] items-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold text-emerald-300 hover:bg-slate-700/60"
-          >
-            <Camera className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>PNG</span>
-          </button>
+            </div>
+          )}
+
+          {/* Camera Presets + PNG Capture */}
+          <div className="flex items-center gap-1 overflow-x-auto rounded-2xl border border-slate-400/25 bg-slate-900/78 p-1 shadow-xl backdrop-blur-md">
+            {(
+              [
+                { id: 'overview', label: 'Overview' },
+                { id: 'focus', label: 'Fokus Bidang' },
+                { id: 'topdown', label: 'Top-Down GIS' },
+                { id: 'lowangle', label: 'Sudut Rendah' },
+              ] as Array<{ id: CameraPresetKey; label: string }>
+            ).map((preset) => {
+              const active = activePreset === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handleSelectPreset(preset.id)}
+                  className={`min-h-[34px] whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'text-slate-200 hover:bg-slate-700/60'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+            <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-slate-600/80" />
+            <button
+              type="button"
+              onClick={handleDownloadPng}
+              title="Simpan tampilan 3D sebagai gambar PNG"
+              className="inline-flex min-h-[34px] items-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold text-emerald-300 hover:bg-slate-700/60"
+            >
+              <Camera className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>PNG</span>
+            </button>
+          </div>
         </div>
 
         {/* Live Coordinate Inspector */}
