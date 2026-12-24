@@ -28,6 +28,13 @@ import {
   type LocalPointXZ,
   type OsmContext3D,
 } from '../logic/scene3d';
+import {
+  buildContourSegments3D,
+  fetchTerrainGrid3D,
+  sampleTerrainHeight,
+  type TerrainGrid3D,
+} from '../logic/elevation';
+import { computeSetbackPolygonMetric, polygonSignedArea } from '../logic/surveyTools';
 
 interface Parcel3DTabProps {
   state: AppState;
@@ -149,6 +156,19 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
   const [showBoundaryWalls, setShowBoundaryWalls] = useState(true);
   const [showShadows, setShowShadows] = useState(true);
 
+  // 3D Terrain & Topographic Contours
+  const [showTerrain3D, setShowTerrain3D] = useState(true);
+  const [showContours, setShowContours] = useState(true);
+  const [terrainExag, setTerrainExag] = useState<number>(1.5);
+  const [terrainGrid, setTerrainGrid] = useState<TerrainGrid3D | null>(null);
+  const [terrainLoading, setTerrainLoading] = useState(false);
+
+  // 3D GSB Setback & Building Massing Simulator
+  const [showSimBuilding, setShowSimBuilding] = useState(false);
+  const [simGsbM, setSimGsbM] = useState<number>(3);
+  const [simFloors, setSimFloors] = useState<number>(2);
+  const [simRoofStyle, setSimRoofStyle] = useState<'hip' | 'flat'>('hip');
+
   // Async loading status & WebGL fallback
   const [basemapLoading, setBasemapLoading] = useState(false);
   const [osmStatus, setOsmStatus] = useState<'idle' | 'loading' | 'ready' | 'empty'>('idle');
@@ -162,6 +182,17 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
     [basemapMode]
   );
 
+  const simGsbSummary = useMemo(() => {
+    if (!parcelData || parcelData.vertices.length < 3) return null;
+    const metricPts = parcelData.vertices.map((v) => ({ x: v.x, y: -v.z }));
+    const totalArea = Math.abs(polygonSignedArea(metricPts));
+    const setbacks = metricPts.map((_, idx) => (idx === 0 ? simGsbM : Math.min(simGsbM, 1.5)));
+    const inset = computeSetbackPolygonMetric(metricPts, setbacks);
+    const buildArea = inset.length >= 3 ? Math.abs(polygonSignedArea(inset)) : 0;
+    const kdb = totalArea > 0 ? Math.min(100, (buildArea / totalArea) * 100) : 0;
+    return { inset, buildArea, kdb };
+  }, [parcelData, simGsbM]);
+
   // Refs for Three.js scene and imperative updates
   const viewportRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
@@ -171,6 +202,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
   const readLatRef = useRef<HTMLSpanElement>(null);
   const readLonRef = useRef<HTMLSpanElement>(null);
   const readDistRef = useRef<HTMLSpanElement>(null);
+  const readElevRef = useRef<HTMLSpanElement>(null);
 
   const sceneApiRef = useRef<{
     applyTime: (mode: TimeOfDayMode) => void;
@@ -180,6 +212,13 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
     setShadows: (enabled: boolean) => void;
     setGroundTexture: (canvas: HTMLCanvasElement | null, mode: GroundBasemapMode) => void;
     setOsmContext: (ctx: OsmContext3D) => void;
+    applyTerrain: (grid: TerrainGrid3D | null, enabled: boolean, exag: number, contoursOn: boolean) => void;
+    applySimBuilding: (cfg: {
+      enabled: boolean;
+      gsbM: number;
+      floors: number;
+      roofStyle: 'hip' | 'flat';
+    }) => void;
     getMaxTextureSize: () => number;
     capturePng: () => string | null;
   } | null>(null);
@@ -350,23 +389,37 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
 
     // Scene Layer Groups
     const groundGroup = new THREE.Group();
+    const contourGroup = new THREE.Group();
     const parcelGroup = new THREE.Group();
     const boundaryWallsGroup = new THREE.Group();
+    const simBuildingGroup = new THREE.Group();
     const osmBuildingsGroup = new THREE.Group();
     const osmRoadsGroup = new THREE.Group();
     const gridGroup = new THREE.Group();
     scene.add(
       groundGroup,
+      contourGroup,
       osmRoadsGroup,
       osmBuildingsGroup,
       parcelGroup,
       boundaryWallsGroup,
+      simBuildingGroup,
       gridGroup
     );
 
     // Track materials that respond to Day / Sunset / Night
     const buildingMats: THREE.MeshStandardMaterial[] = [];
     const parcelGlowMats: THREE.MeshStandardMaterial[] = [];
+    const simWindowMats: THREE.MeshStandardMaterial[] = [];
+
+    // Active terrain state inside Three.js closure
+    let currentTerrainGrid: TerrainGrid3D | null = null;
+    let currentTerrainEnabled = false;
+    let currentTerrainExag = 1;
+    const terrainYAt = (x: number, z: number): number =>
+      currentTerrainEnabled && currentTerrainGrid
+        ? sampleTerrainHeight(currentTerrainGrid, x, z, currentTerrainExag)
+        : 0;
 
     // Outer ambient base ground beyond textured tile square
     const outerPlane = new THREE.Mesh(
@@ -378,16 +431,14 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
     outerPlane.receiveShadow = true;
     groundGroup.add(outerPlane);
 
-    // Main ground square (receives satellite/OSM texture or schematic color)
+    // Main ground square (48×48 subdivided mesh supporting real 3D terrain relief + HD 2K texture)
+    const groundGeo = new THREE.PlaneGeometry(parcelData.groundSizeM, parcelData.groundSizeM, 48, 48);
     const groundMat = new THREE.MeshStandardMaterial({
       color: 0x4f7f42,
       roughness: 0.92,
       metalness: 0.02,
     });
-    const groundMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(parcelData.groundSizeM, parcelData.groundSizeM),
-      groundMat
-    );
+    const groundMesh = new THREE.Mesh(groundGeo, groundMat);
     groundMesh.rotation.x = -Math.PI / 2;
     groundMesh.position.y = 0;
     groundMesh.receiveShadow = true;
@@ -683,6 +734,16 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
           if (readLonRef.current) readLonRef.current.textContent = `${pt.x.toFixed(1)} m`;
         }
         if (readDistRef.current) readDistRef.current.textContent = `${dist.toFixed(1)} m`;
+        if (readElevRef.current) {
+          if (currentTerrainGrid) {
+            const absElev =
+              currentTerrainGrid.originElevationM +
+              sampleTerrainHeight(currentTerrainGrid, pt.x, pt.z, 1);
+            readElevRef.current.textContent = `${absElev.toFixed(0)} mdpl`;
+          } else {
+            readElevRef.current.textContent = '-';
+          }
+        }
       }
     };
 
@@ -932,8 +993,12 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
           bevelEnabled: false,
         });
         const mesh = new THREE.Mesh(geo, [roofMat, bodyMat]);
+        const bx = b.points.reduce((a, p) => a + p.x, 0) / b.points.length;
+        const bz = b.points.reduce((a, p) => a + p.z, 0) / b.points.length;
+        mesh.userData.anchorX = bx;
+        mesh.userData.anchorZ = bz;
         mesh.rotation.x = -Math.PI / 2;
-        mesh.position.y = 0.04;
+        mesh.position.y = terrainYAt(bx, bz) + 0.04;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         osmBuildingsGroup.add(mesh);
@@ -948,8 +1013,255 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         opacity: 0.72,
       });
       ctx.roads.forEach((r) => {
-        osmRoadsGroup.add(createRoadRibbonMesh(r.points, r.widthM, 0.09, roadMat));
+        const rMid = r.points[Math.floor(r.points.length / 2)] || { x: 0, z: 0 };
+        const rg = createRoadRibbonMesh(r.points, r.widthM, terrainYAt(rMid.x, rMid.z) + 0.09, roadMat);
+        rg.userData.anchorX = rMid.x;
+        rg.userData.anchorZ = rMid.z;
+        osmRoadsGroup.add(rg);
       });
+    };
+
+    // Real 3D Terrain Mesh Deformation + Topographic Contour Lines
+    const applyTerrain = (
+      grid: TerrainGrid3D | null,
+      enabled: boolean,
+      exag: number,
+      contoursOn: boolean
+    ) => {
+      currentTerrainGrid = grid;
+      currentTerrainEnabled = enabled && Boolean(grid);
+      currentTerrainExag = exag;
+
+      const posAttr = groundGeo.attributes.position as THREE.BufferAttribute;
+      let minY = 0;
+      for (let i = 0; i < posAttr.count; i++) {
+        const wx = posAttr.getX(i);
+        const wz = -posAttr.getY(i);
+        const h = terrainYAt(wx, wz);
+        if (h < minY) minY = h;
+        posAttr.setZ(i, h);
+      }
+      posAttr.needsUpdate = true;
+      groundGeo.computeVertexNormals();
+      groundGeo.computeBoundingSphere();
+
+      outerPlane.position.y = minY - 0.6;
+      const centerTerrainY = terrainYAt(0, 0);
+      parcelGroup.position.y = centerTerrainY;
+      boundaryWallsGroup.position.y = centerTerrainY;
+      gridHelper.position.y = centerTerrainY + 0.08;
+      northCone.position.y = terrainYAt(0, -northDist) + 0.8;
+
+      // Seat OSM buildings & roads flush onto real terrain elevation
+      osmBuildingsGroup.children.forEach((child) => {
+        const ax = typeof child.userData.anchorX === 'number' ? child.userData.anchorX : 0;
+        const az = typeof child.userData.anchorZ === 'number' ? child.userData.anchorZ : 0;
+        child.position.y = terrainYAt(ax, az) + 0.04;
+      });
+      simBuildingGroup.position.y = centerTerrainY;
+
+      // Rebuild 3D Contour Lines draped across terrain
+      while (contourGroup.children.length > 0) {
+        const c = contourGroup.children.pop()!;
+        disposeObjectTree(c);
+      }
+      if (currentTerrainEnabled && grid && contoursOn) {
+        const segs = buildContourSegments3D(grid, exag);
+        const minorPts: number[] = [];
+        const majorPts: number[] = [];
+        for (const s of segs) {
+          const arr = s.isMajor ? majorPts : minorPts;
+          arr.push(s.x1, s.y1, s.z1, s.x2, s.y2, s.z2);
+        }
+        if (minorPts.length > 0) {
+          const gMinor = new THREE.BufferGeometry();
+          gMinor.setAttribute('position', new THREE.Float32BufferAttribute(minorPts, 3));
+          contourGroup.add(
+            new THREE.LineSegments(
+              gMinor,
+              new THREE.LineBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.45 })
+            )
+          );
+        }
+        if (majorPts.length > 0) {
+          const gMajor = new THREE.BufferGeometry();
+          gMajor.setAttribute('position', new THREE.Float32BufferAttribute(majorPts, 3));
+          contourGroup.add(
+            new THREE.LineSegments(
+              gMajor,
+              new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.85 })
+            )
+          );
+        }
+      }
+    };
+
+    // 3D GSB Setback Footprint + Composite Multi-Part Architectural Building Simulator
+    const applySimBuilding = (cfg: {
+      enabled: boolean;
+      gsbM: number;
+      floors: number;
+      roofStyle: 'hip' | 'flat';
+    }) => {
+      while (simBuildingGroup.children.length > 0) {
+        const c = simBuildingGroup.children.pop()!;
+        disposeObjectTree(c);
+      }
+      simWindowMats.length = 0;
+
+      if (!cfg.enabled || parcelData.vertices.length < 3) return;
+
+      const metricPts = parcelData.vertices.map((v) => ({ x: v.x, y: -v.z }));
+      const setbacks = metricPts.map((_, idx) =>
+        idx === 0 ? Math.max(0, cfg.gsbM) : Math.min(Math.max(0, cfg.gsbM), 1.5)
+      );
+      const inset = computeSetbackPolygonMetric(metricPts, setbacks);
+      if (inset.length < 3) return;
+
+      const insetXZ: LocalPointXZ[] = inset.map((p) => ({ x: p.x, z: -p.y }));
+      const gsbShape = buildShapeFromXZ(insetXZ);
+      if (gsbShape) {
+        // Translucent rose GSB setback zone + outline
+        const gsbMesh = new THREE.Mesh(
+          new THREE.ShapeGeometry(gsbShape),
+          new THREE.MeshStandardMaterial({
+            color: 0xf43f5e,
+            transparent: true,
+            opacity: 0.24,
+            roughness: 0.8,
+            side: THREE.DoubleSide,
+          })
+        );
+        gsbMesh.rotation.x = -Math.PI / 2;
+        gsbMesh.position.y = 0.21;
+        simBuildingGroup.add(gsbMesh);
+
+        const gsbEdgePts = insetXZ.map((p) => new THREE.Vector3(p.x, 0.26, p.z));
+        gsbEdgePts.push(gsbEdgePts[0].clone());
+        simBuildingGroup.add(
+          new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(gsbEdgePts),
+            new THREE.LineBasicMaterial({ color: 0xfb7185 })
+          )
+        );
+      }
+
+      // Compute oriented footprint inside GSB polygon for composite architectural building
+      let minX = Infinity,
+        maxX = -Infinity,
+        minZ = Infinity,
+        maxZ = -Infinity;
+      for (const p of insetXZ) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.z < minZ) minZ = p.z;
+        if (p.z > maxZ) maxZ = p.z;
+      }
+      const cx = insetXZ.reduce((a, p) => a + p.x, 0) / insetXZ.length;
+      const cz = insetXZ.reduce((a, p) => a + p.z, 0) / insetXZ.length;
+      const bW = Math.max(3.5, Math.min(28, (maxX - minX) * 0.68));
+      const bD = Math.max(3.5, Math.min(28, (maxZ - minZ) * 0.68));
+      const floorH = 3.2;
+      const totalH = Math.max(1, Math.min(4, cfg.floors)) * floorH;
+
+      const house = new THREE.Group();
+      const plinthMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.86, metalness: 0.05 });
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.58, metalness: 0.04 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.42, metalness: 0.12 });
+      const winMat = new THREE.MeshStandardMaterial({
+        color: 0x1e3a5f,
+        emissive: 0xf59e0b,
+        emissiveIntensity: timeOfDay === 'night' ? 0.85 : timeOfDay === 'sunset' ? 0.4 : 0.04,
+        roughness: 0.14,
+        metalness: 0.55,
+      });
+      simWindowMats.push(winMat);
+      buildingMats.push(winMat);
+
+      // 1. Concrete Foundation Plinth
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(bW + 0.5, 0.55, bD + 0.5), plinthMat);
+      plinth.position.y = 0.275;
+      plinth.castShadow = true;
+      plinth.receiveShadow = true;
+      house.add(plinth);
+
+      // 2. Floor-by-floor body + window ribbon + horizontal slab cornice
+      for (let f = 0; f < cfg.floors; f++) {
+        const baseY = 0.55 + f * floorH;
+        const body = new THREE.Mesh(new THREE.BoxGeometry(bW, floorH - 0.16, bD), wallMat);
+        body.position.y = baseY + (floorH - 0.16) / 2;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        house.add(body);
+
+        // Recessed glazed window band
+        const winBand = new THREE.Mesh(
+          new THREE.BoxGeometry(bW + 0.08, floorH * 0.42, bD * 0.72),
+          winMat
+        );
+        winBand.position.y = baseY + floorH * 0.52;
+        house.add(winBand);
+
+        const winBandCross = new THREE.Mesh(
+          new THREE.BoxGeometry(bW * 0.72, floorH * 0.42, bD + 0.08),
+          winMat
+        );
+        winBandCross.position.y = baseY + floorH * 0.52;
+        house.add(winBandCross);
+
+        // Floor slab trim band
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(bW + 0.36, 0.2, bD + 0.36), trimMat);
+        slab.position.y = baseY + floorH - 0.06;
+        slab.castShadow = true;
+        house.add(slab);
+      }
+
+      // 3. Roof Assembly (Tropical Hip/Limasan or Modern Flat Parapet)
+      const roofBaseY = 0.55 + totalH;
+      if (cfg.roofStyle === 'hip') {
+        const eaves = new THREE.Mesh(
+          new THREE.BoxGeometry(bW + 1.2, 0.18, bD + 1.2),
+          trimMat
+        );
+        eaves.position.y = roofBaseY + 0.09;
+        eaves.castShadow = true;
+        house.add(eaves);
+
+        const roofH = Math.max(1.8, Math.min(4.2, Math.min(bW, bD) * 0.28));
+        const roofGeo = new THREE.ConeGeometry(Math.hypot(bW + 1.1, bD + 1.1) * 0.5, roofH, 4);
+        const roofMat = new THREE.MeshStandardMaterial({
+          color: 0x9a3412,
+          roughness: 0.68,
+          metalness: 0.08,
+        });
+        const roof = new THREE.Mesh(roofGeo, roofMat);
+        roof.rotation.y = Math.PI / 4;
+        roof.scale.set((bW + 1.1) / (Math.hypot(bW + 1.1, bD + 1.1) * 0.707), 1, (bD + 1.1) / (Math.hypot(bW + 1.1, bD + 1.1) * 0.707));
+        roof.position.y = roofBaseY + 0.18 + roofH / 2;
+        roof.castShadow = true;
+        roof.receiveShadow = true;
+        house.add(roof);
+      } else {
+        // Modern flat roof parapet + dark membrane deck
+        const parapet = new THREE.Mesh(
+          new THREE.BoxGeometry(bW + 0.4, 0.75, bD + 0.4),
+          trimMat
+        );
+        parapet.position.y = roofBaseY + 0.375;
+        parapet.castShadow = true;
+        house.add(parapet);
+
+        const deck = new THREE.Mesh(
+          new THREE.BoxGeometry(bW - 0.4, 0.12, bD - 0.4),
+          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.88 })
+        );
+        deck.position.y = roofBaseY + 0.72;
+        house.add(deck);
+      }
+
+      house.position.set(cx, 0.16, cz);
+      simBuildingGroup.add(house);
+      simBuildingGroup.position.y = terrainYAt(0, 0);
     };
 
     sceneApiRef.current = {
@@ -985,6 +1297,8 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
       },
       setGroundTexture,
       setOsmContext,
+      applyTerrain,
+      applySimBuilding,
       getMaxTextureSize: () => renderer.capabilities.maxTextureSize || 2048,
       capturePng: () => {
         renderer.render(scene, camera);
@@ -1065,6 +1379,43 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
   useEffect(() => {
     sceneApiRef.current?.setShadows(showShadows);
   }, [showShadows]);
+
+  // Fetch real Open-Meteo 9x9 elevation grid for 3D terrain & contours (geo mode)
+  useEffect(() => {
+    if (!parcelData || !parcelData.isGeo) {
+      setTerrainGrid(null);
+      setTerrainLoading(false);
+      return;
+    }
+    const ctrl = new AbortController();
+    setTerrainLoading(true);
+    void fetchTerrainGrid3D(
+      parcelData.originLat,
+      parcelData.originLon,
+      parcelData.groundSizeM,
+      ctrl.signal
+    ).then((grid) => {
+      if (ctrl.signal.aborted) return;
+      setTerrainGrid(grid);
+      setTerrainLoading(false);
+    });
+    return () => ctrl.abort();
+  }, [parcelData]);
+
+  // Apply 3D terrain relief & contours whenever grid or settings change
+  useEffect(() => {
+    sceneApiRef.current?.applyTerrain(terrainGrid, showTerrain3D, terrainExag, showContours);
+  }, [terrainGrid, showTerrain3D, terrainExag, showContours]);
+
+  // Apply 3D GSB setback + simulated architectural building
+  useEffect(() => {
+    sceneApiRef.current?.applySimBuilding({
+      enabled: showSimBuilding,
+      gsbM: simGsbM,
+      floors: simFloors,
+      roofStyle: simRoofStyle,
+    });
+  }, [showSimBuilding, simGsbM, simFloors, simRoofStyle, parcelData]);
 
   // Close quick basemap menu on outside click
   useEffect(() => {
@@ -1459,6 +1810,143 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                 </label>
               </>
             )}
+            {parcelData.isGeo && (
+              <>
+                <label className="flex cursor-pointer items-center justify-between hover:text-white">
+                  <span>
+                    Kontur 3D
+                    {terrainGrid ? ` (${terrainGrid.originElevationM.toFixed(0)} mdpl)` : ''}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={showTerrain3D}
+                    onChange={(e) => setShowTerrain3D(e.target.checked)}
+                    className="h-3.5 w-3.5 cursor-pointer accent-amber-400"
+                  />
+                </label>
+                {showTerrain3D && (
+                  <div className="space-y-1.5 rounded-lg bg-slate-800/70 p-2">
+                    <label className="flex cursor-pointer items-center justify-between text-[11px] text-slate-300">
+                      <span>Garis Kontur</span>
+                      <input
+                        type="checkbox"
+                        checked={showContours}
+                        onChange={(e) => setShowContours(e.target.checked)}
+                        className="h-3 w-3 cursor-pointer accent-amber-400"
+                      />
+                    </label>
+                    <div className="flex items-center justify-between text-[10px] text-slate-400">
+                      <span>Skala Elevasi</span>
+                      <div className="flex gap-1">
+                        {[1, 1.5, 2.5].map((ex) => (
+                          <button
+                            key={ex}
+                            type="button"
+                            onClick={() => setTerrainExag(ex)}
+                            className={`rounded px-1.5 py-0.5 font-mono-num font-bold ${
+                              terrainExag === ex
+                                ? 'bg-amber-400 text-slate-950'
+                                : 'bg-slate-700 text-slate-200 hover:bg-slate-600'
+                            }`}
+                          >
+                            {ex}×
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {terrainLoading && (
+                      <div className="text-[10px] text-sky-300">Memuat elevasi DEM...</div>
+                    )}
+                    {terrainGrid && (
+                      <div className="font-mono-num text-[10px] text-slate-300">
+                        ΔTinggi area: {terrainGrid.reliefM.toFixed(1)} m
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* 3D GSB Setback & Building Massing Simulator */}
+            {parcelData.vertices.length >= 3 && (
+              <div className="border-t border-slate-700/70 pt-2">
+                <label className="flex cursor-pointer items-center justify-between font-semibold text-amber-200 hover:text-amber-100">
+                  <span>Simulasi Bangunan &amp; GSB</span>
+                  <input
+                    type="checkbox"
+                    checked={showSimBuilding}
+                    onChange={(e) => setShowSimBuilding(e.target.checked)}
+                    className="h-3.5 w-3.5 cursor-pointer accent-rose-400"
+                  />
+                </label>
+                {showSimBuilding && (
+                  <div className="mt-1.5 space-y-1.5 rounded-lg bg-slate-800/80 p-2 text-[11px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-300">GSB (m)</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={15}
+                        step={0.5}
+                        value={simGsbM}
+                        onChange={(e) => setSimGsbM(Math.max(0, Number(e.target.value) || 0))}
+                        className="h-6 w-14 rounded bg-slate-900 px-1.5 font-mono-num text-right text-white border border-slate-600"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-300">Lantai</span>
+                      <div className="flex gap-1">
+                        {[1, 2, 3, 4].map((fl) => (
+                          <button
+                            key={fl}
+                            type="button"
+                            onClick={() => setSimFloors(fl)}
+                            className={`h-6 w-6 rounded font-mono-num text-[11px] font-bold ${
+                              simFloors === fl
+                                ? 'bg-amber-400 text-slate-950'
+                                : 'bg-slate-700 text-slate-200 hover:bg-slate-600'
+                            }`}
+                          >
+                            {fl}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-300">Atap</span>
+                      <div className="flex gap-1">
+                        {(
+                          [
+                            { id: 'hip', label: 'Limasan' },
+                            { id: 'flat', label: 'Datar' },
+                          ] as const
+                        ).map((rf) => (
+                          <button
+                            key={rf.id}
+                            type="button"
+                            onClick={() => setSimRoofStyle(rf.id)}
+                            className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                              simRoofStyle === rf.id
+                                ? 'bg-amber-400 text-slate-950'
+                                : 'bg-slate-700 text-slate-200 hover:bg-slate-600'
+                            }`}
+                          >
+                            {rf.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {simGsbSummary && (
+                      <div className="border-t border-slate-700 pt-1 font-mono-num text-[10px] text-rose-300">
+                        Area Bangun: {formatAreaCompact(simGsbSummary.buildArea)} · KDB{' '}
+                        {simGsbSummary.kdb.toFixed(0)}%
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             <label className="flex cursor-pointer items-center justify-between hover:text-white">
               <span>Bayangan 3D</span>
               <input
@@ -1675,6 +2163,14 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
               0.0 m
             </span>
           </div>
+          {parcelData.isGeo && (
+            <div className="hidden md:block">
+              <span className="text-slate-400">Elev:</span>{' '}
+              <span ref={readElevRef} className="text-sky-300">
+                {terrainGrid ? `${terrainGrid.originElevationM.toFixed(0)} mdpl` : '-'}
+              </span>
+            </div>
+          )}
         </div>
       </div>
     </section>

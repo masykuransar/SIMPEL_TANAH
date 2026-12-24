@@ -1,4 +1,5 @@
 import type { BasemapKey, CoordinateCrs, SketchOptions, SketchPoint, SketchState } from '../types';
+import { parseKmlOrGpxText, tm3ToWgs84 } from './indonesiaCrs';
 
 export interface MetricPoint {
   mx: number;
@@ -251,6 +252,10 @@ export function parseLatLonLine(
   if (crs === 'tm3_512') {
     return projectedToWgs84(v1, v2, 'tm3_512');
   }
+  if (typeof crs === 'string' && crs.startsWith('tm3_')) {
+    const zoneId = crs.slice(4);
+    return tm3ToWgs84(v1, v2, zoneId);
+  }
   if (crs === 'utm_51n') {
     return projectedToWgs84(v1, v2, 'utm_51n');
   }
@@ -286,6 +291,14 @@ export function parseCoordinateTextBlock(
 ): { points: SketchPoint[]; isGeo: boolean; detectedNote?: string } {
   const trimmed = String(text || '').trim();
   if (!trimmed) return { points: [], isGeo: true };
+
+  // 0) Inline KML or GPX
+  if (trimmed.startsWith('<')) {
+    const kg = parseKmlOrGpxText(trimmed);
+    if (kg && kg.points.length) {
+      return { points: kg.points, isGeo: true, detectedNote: kg.detectedFormat };
+    }
+  }
 
   // 1) Inline GeoJSON
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
@@ -1841,6 +1854,12 @@ export function parseUploadedCoordText(
   crs: CoordinateCrs = 'auto'
 ): { points: SketchPoint[]; isGeo: boolean } {
   const trimmed = text.trim();
+  if (trimmed.startsWith('<')) {
+    const kg = parseKmlOrGpxText(trimmed);
+    if (kg && kg.points.length) {
+      return { points: kg.points, isGeo: true };
+    }
+  }
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
     try {
       const obj = JSON.parse(trimmed);

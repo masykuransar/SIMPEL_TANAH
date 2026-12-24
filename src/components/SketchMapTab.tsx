@@ -14,11 +14,13 @@ import {
   EyeOff,
   FileUp,
   Layers,
+  Loader2,
   MapPin,
   PanelRightClose,
   PanelRightOpen,
   RotateCcw,
   Scissors,
+  Search,
   Sparkles,
   Target,
   Trash2,
@@ -39,8 +41,10 @@ import type {
 } from '../types';
 import { GeorefTracePanel, type GeorefLiveOverlay } from './GeorefTracePanel';
 import { BhumiOverlayPanel, type BhumiOverlayHandle } from './BhumiOverlayPanel';
+import { SurveyProPanel, type SurveyProLiveOverlay } from './SurveyProPanel';
 import type { BhumiRenderState } from '../logic/bhumiOverlayCache';
 import { latToMercY, lngToMercX } from '../logic/bhumiOverlayCache';
+import { INDONESIA_TM3_ZONES } from '../logic/indonesiaCrs';
 import type { ProjectedGeorefPoint } from '../logic/georefTrace';
 import {
   BITUNG_KEC_CENTERS,
@@ -90,9 +94,15 @@ interface SketchMapTabProps {
   onNotify: (msg: string, type?: 'info' | 'success' | 'warning' | 'danger') => void;
 }
 
-type MapClickTool = 'vertex' | 'pinpoint' | 'manual_cut' | 'georef_anchor' | 'bhumi_scale_map';
+type MapClickTool =
+  | 'vertex'
+  | 'pinpoint'
+  | 'manual_cut'
+  | 'georef_anchor'
+  | 'bhumi_scale_map'
+  | 'bearing_anchor';
 type DivideTabMode = 'equal' | 'by_area' | 'manual';
-type MapSideTab = 'bhumi' | 'bidang' | 'bagi' | 'jiplak';
+type MapSideTab = 'bhumi' | 'bidang' | 'bagi' | 'jiplak' | 'survei';
 
 const BASEMAP_TILES: Record<
   BasemapKey,
@@ -180,6 +190,24 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
   const [bhumiRender, setBhumiRender] = useState<BhumiRenderState | null>(null);
   const [isDraggingBhumi, setIsDraggingBhumi] = useState(false);
 
+  // Survey Pro overlay state (GSB setback + Surat Ukur bearing/azimuth preview) & Address Search
+  const [surveyProOverlay, setSurveyProOverlay] = useState<SurveyProLiveOverlay>({
+    bearingPreviewPoints: [],
+    bearingAnchor: null,
+    gsbPoints: [],
+    gsbVisible: false,
+  });
+  const [bearingAnchorPick, setBearingAnchorPick] = useState<{
+    lat: number;
+    lon: number;
+    seq: number;
+  } | null>(null);
+  const [mapSearchQuery, setMapSearchQuery] = useState('');
+  const [mapSearchLoading, setMapSearchLoading] = useState(false);
+  const [mapSearchHits, setMapSearchHits] = useState<
+    Array<{ displayName: string; lat: number; lon: number }>
+  >([]);
+
   // Single-scroll workbench docked side drawer
   const [sideTab, setSideTab] = useState<MapSideTab>('bhumi');
   const [sideOpen, setSideOpen] = useState<boolean>(true);
@@ -196,6 +224,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
   const activeBasemapRef = useRef<BasemapKey>(sketch.basemap || 'google_hybrid');
   const vectorLayerRef = useRef<L.LayerGroup | null>(null);
   const georefLayerRef = useRef<L.LayerGroup | null>(null);
+  const surveyProLayerRef = useRef<L.LayerGroup | null>(null);
   const clickToolRef = useRef<MapClickTool>(clickTool);
   clickToolRef.current = clickTool;
 
@@ -282,6 +311,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
     const bhumiGroup = L.layerGroup().addTo(map);
     const vg = L.layerGroup().addTo(map);
     const gg = L.layerGroup().addTo(map);
+    const spg = L.layerGroup().addTo(map);
 
     map.on('click', (e: L.LeafletMouseEvent) => {
       const { lat, lng } = e.latlng;
@@ -289,6 +319,17 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
       if (tool === 'bhumi_scale_map') {
         bhumiRef.current?.applyScaleMapPoint(lat, lng);
         setClickTool('vertex');
+      } else if (tool === 'bearing_anchor') {
+        setBearingAnchorPick((prev) => ({
+          lat,
+          lon: lng,
+          seq: (prev?.seq || 0) + 1,
+        }));
+        setClickTool('vertex');
+        onNotify(
+          `Pusat rekonstruksi Surat Ukur dipindahkan (${lat.toFixed(6)}, ${lng.toFixed(6)}).`,
+          'success'
+        );
       } else if (tool === 'georef_anchor') {
         setGeorefExternalAnchor((prev) => ({
           lat,
@@ -325,6 +366,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
     bhumiLayerRef.current = bhumiGroup;
     vectorLayerRef.current = vg;
     georefLayerRef.current = gg;
+    surveyProLayerRef.current = spg;
 
     // Fit to existing points if already loaded (e.g. via Dummy)
     if (sketch.points.length >= 2) {
@@ -352,6 +394,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
       bhumiLayerRef.current = null;
       vectorLayerRef.current = null;
       georefLayerRef.current = null;
+      surveyProLayerRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sketch.mode]);
@@ -764,6 +807,163 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
       }));
     });
   }, [georefOverlay, sketch.mode]);
+
+  // Redraw Survey Pro Overlays (GSB Setback Polygon + Draggable Surat Ukur Bearing Preview)
+  useEffect(() => {
+    if (sketch.mode !== 'geo' || !mapRef.current || !surveyProLayerRef.current) return;
+    const spg = surveyProLayerRef.current;
+    spg.clearLayers();
+
+    // 1. GSB / Sempadan dashed rose inset polygon
+    if (surveyProOverlay.gsbVisible && surveyProOverlay.gsbPoints.length >= 3) {
+      const gsbLatLngs = surveyProOverlay.gsbPoints.map((p) => [p.y, p.x] as [number, number]);
+      L.polygon(gsbLatLngs, {
+        color: '#e11d48',
+        fillColor: '#f43f5e',
+        fillOpacity: 0.16,
+        weight: 2.2,
+        dashArray: '8 5',
+        interactive: false,
+      })
+        .bindTooltip('Area Efektif Bangunan (GSB)', { sticky: true })
+        .addTo(spg);
+    }
+
+    // 2. Surat Ukur Bearing/Azimuth live preview + draggable center pin
+    if (surveyProOverlay.bearingPreviewPoints.length >= 3 && surveyProOverlay.bearingAnchor) {
+      const bPts = surveyProOverlay.bearingPreviewPoints;
+      const previewPoly = L.polygon(
+        bPts.map((p) => [p.y, p.x] as [number, number]),
+        {
+          color: '#0284c7',
+          fillColor: '#38bdf8',
+          fillOpacity: 0.24,
+          weight: 2.5,
+          dashArray: '6 4',
+        }
+      ).addTo(spg);
+
+      const startLat = surveyProOverlay.bearingAnchor.lat;
+      const startLon = surveyProOverlay.bearingAnchor.lon;
+      const dragPin = L.marker([startLat, startLon], {
+        draggable: true,
+        icon: L.divIcon({
+          className: 'sk-edge-label',
+          html: `<div style="display:inline-flex;align-items:center;gap:4px;background:#0369a1;color:#fff;padding:3px 8px;border-radius:999px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);font-size:10px;font-weight:800;white-space:nowrap;cursor:move;">✥ GESER SURAT UKUR</div>`,
+          iconSize: undefined,
+        }),
+      }).addTo(spg);
+
+      dragPin.on('drag', () => {
+        const pos = dragPin.getLatLng();
+        const dLat = pos.lat - startLat;
+        const dLon = pos.lng - startLon;
+        previewPoly.setLatLngs(bPts.map((p) => [p.y + dLat, p.x + dLon] as [number, number]));
+      });
+
+      dragPin.on('dragend', () => {
+        const pos = dragPin.getLatLng();
+        setBearingAnchorPick((prev) => ({
+          lat: pos.lat,
+          lon: pos.lng,
+          seq: (prev?.seq || 0) + 1,
+        }));
+      });
+    }
+  }, [surveyProOverlay, sketch.mode]);
+
+  const handleSearchAddressOnMap = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const rawQ = mapSearchQuery.trim();
+    if (!rawQ) return;
+    setMapSearchLoading(true);
+    try {
+      const regionSuffix = [state.form.kabKota, state.form.provinsi].filter(Boolean).join(', ');
+      const fullQ = regionSuffix && !rawQ.toLowerCase().includes(state.form.kabKota.toLowerCase())
+        ? `${rawQ}, ${regionSuffix}, Indonesia`
+        : `${rawQ}, Indonesia`;
+      const qs = new URLSearchParams({
+        format: 'jsonv2',
+        countrycodes: 'id',
+        limit: '5',
+        q: fullQ,
+      });
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?${qs.toString()}`, {
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) throw new Error('search failed');
+      const data = (await res.json()) as Array<{ lat?: string; lon?: string; display_name?: string }>;
+      const parsed = (Array.isArray(data) ? data : [])
+        .filter((item) => item.lat && item.lon)
+        .map((item) => ({
+          displayName: item.display_name || rawQ,
+          lat: parseFloat(item.lat!),
+          lon: parseFloat(item.lon!),
+        }))
+        .filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lon));
+
+      setMapSearchHits(parsed);
+      if (parsed.length === 0) {
+        onNotify(`Lokasi "${rawQ}" tidak ditemukan. Coba nama desa/jalan/kecamatan lain.`, 'warning');
+      } else if (parsed.length === 1 && mapRef.current) {
+        mapRef.current.setView([parsed[0].lat, parsed[0].lon], 17);
+        setMapSearchHits([]);
+        onNotify(`Peta diarahkan ke: ${parsed[0].displayName}`, 'success');
+      }
+    } catch {
+      onNotify('Gagal mencari alamat di peta. Periksa koneksi internet Anda.', 'warning');
+    } finally {
+      setMapSearchLoading(false);
+    }
+  };
+
+  const handleApplyBearingPolygon = useCallback(
+    (points: SketchPoint[]) => {
+      onUpdateSketch((prev) => ({
+        ...prev,
+        mode: 'geo',
+        points,
+        subParcels: [],
+        rasterDataUrl: '',
+      }));
+      if (mapRef.current && points.length >= 3) {
+        const bounds = L.latLngBounds(points.map((p) => [p.y, p.x] as [number, number]));
+        mapRef.current.fitBounds(bounds, { padding: [45, 45], maxZoom: 19 });
+      }
+      onNotify(
+        `Bidang hasil rekonstruksi Surat Ukur (${points.length} patok) berhasil diterapkan ke peta.`,
+        'success'
+      );
+    },
+    [onUpdateSketch, onNotify]
+  );
+
+  const handleAddAveragedGpsPoint = useCallback(
+    (lat: number, lon: number, asPinpoint: boolean) => {
+      if (asPinpoint) {
+        onUpdateSketch((prev) => ({
+          ...prev,
+          mode: 'geo',
+          pinpoint: { lat, lon },
+        }));
+        bhumiRef.current?.notifyCenterChanged(lat, lon);
+        onNotify(`Pinpoint GPS akurasi tinggi ditetapkan (${lat.toFixed(6)}, ${lon.toFixed(6)}).`, 'success');
+      } else {
+        onUpdateSketch((prev) => ({
+          ...prev,
+          mode: 'geo',
+          points: [...prev.points, { x: lon, y: lat }],
+          subParcels: [],
+          rasterDataUrl: '',
+        }));
+        onNotify(`Patok GPS akurasi tinggi ditambahkan (${lat.toFixed(6)}, ${lon.toFixed(6)}).`, 'success');
+      }
+      if (mapRef.current) {
+        mapRef.current.setView([lat, lon], Math.max(mapRef.current.getZoom(), 18));
+      }
+    },
+    [onUpdateSketch, onNotify]
+  );
 
   const handleFocusKecamatan = () => {
     const kecTuple = isBitungSelected && state.form.kec ? BITUNG_KEC_CENTERS[state.form.kec] : null;
@@ -1618,6 +1818,56 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
+                  {sketch.mode === 'geo' && (
+                    <form
+                      onSubmit={(e) => void handleSearchAddressOnMap(e)}
+                      className="relative flex items-center"
+                    >
+                      <input
+                        type="text"
+                        value={mapSearchQuery}
+                        onChange={(e) => {
+                          setMapSearchQuery(e.target.value);
+                          if (!e.target.value.trim()) setMapSearchHits([]);
+                        }}
+                        placeholder="Cari desa / jalan / alamat..."
+                        aria-label="Cari alamat atau desa di peta"
+                        className="h-8 w-44 rounded-l border border-slate-300 bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-[#183a63] sm:w-52"
+                      />
+                      <button
+                        type="submit"
+                        disabled={mapSearchLoading}
+                        title="Cari lokasi di peta"
+                        className="inline-flex h-8 items-center justify-center rounded-r border border-l-0 border-slate-300 bg-[#183a63] px-2 text-white hover:bg-[#122c4d] disabled:opacity-60"
+                      >
+                        {mapSearchLoading ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                      </button>
+
+                      {mapSearchHits.length > 0 && (
+                        <div className="absolute top-[calc(100%+4px)] left-0 z-[600] w-72 max-w-[80vw] rounded-md border border-slate-300 bg-white p-1 shadow-xl">
+                          {mapSearchHits.map((hit, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => {
+                                mapRef.current?.setView([hit.lat, hit.lon], 17);
+                                setMapSearchHits([]);
+                                onNotify(`Peta diarahkan ke ${hit.displayName}`, 'info');
+                              }}
+                              className="flex w-full items-start gap-1.5 rounded px-2 py-1.5 text-left text-[11px] text-slate-700 hover:bg-slate-100"
+                            >
+                              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#183a63]" />
+                              <span className="line-clamp-2">{hit.displayName}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </form>
+                  )}
                   <button
                     type="button"
                     onClick={toggleAllMapLabels}
@@ -1748,6 +1998,11 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                   {clickTool === 'georef_anchor' && (
                     <div className="pointer-events-none absolute top-3 left-1/2 z-[400] -translate-x-1/2 rounded-md border border-violet-300 bg-violet-700/95 px-3 py-1.5 text-xs font-semibold text-white shadow">
                       Mode Letakkan Hasil Jiplakan: Klik titik lokasi lahan di peta satelit
+                    </div>
+                  )}
+                  {clickTool === 'bearing_anchor' && (
+                    <div className="pointer-events-none absolute top-3 left-1/2 z-[400] -translate-x-1/2 rounded-md border border-sky-300 bg-sky-700/95 px-3 py-1.5 text-xs font-semibold text-white shadow">
+                      Mode Pusat Surat Ukur: Klik lokasi lahan di peta untuk memindahkan poligon rekonstruksi
                     </div>
                   )}
                   {georefOverlay?.active && (
@@ -2013,7 +2268,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
           <div
             role="tablist"
             aria-label="Alat Peta"
-            className="grid shrink-0 grid-cols-4 border-b border-slate-200 bg-slate-50 hc-surface"
+            className="grid shrink-0 grid-cols-5 border-b border-slate-200 bg-slate-50 hc-surface"
           >
             {(
               [
@@ -2021,6 +2276,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                 { id: 'bidang', label: 'Bidang' },
                 { id: 'bagi', label: 'Bagi' },
                 { id: 'jiplak', label: 'Jiplak' },
+                { id: 'survei', label: 'Survei' },
               ] as Array<{ id: MapSideTab; label: string }>
             ).map((t) => {
               const active = sideTab === t.id;
@@ -2031,7 +2287,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setSideTab(t.id)}
-                  className={`min-h-[42px] border-b-2 text-xs font-bold transition-colors ${
+                  className={`min-h-[42px] border-b-2 px-1 text-[11px] font-bold transition-colors ${
                     active
                       ? 'border-[#183a63] bg-white text-[#183a63] hc-active'
                       : 'border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -2065,6 +2321,26 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                 }}
                 onRenderChange={setBhumiRender}
                 onFitBounds={handleFitBhumiBounds}
+                onNotify={onNotify}
+              />
+            </div>
+
+            {/* TAB 5: SURVEI PRO (TM-3° RI, DXF/KML/PDF A4, Surat Ukur Azimuth, GSB/KDB, Elevasi, GPS Averaging) */}
+            <div className={sideTab === 'survei' ? 'block' : 'hidden'}>
+              <SurveyProPanel
+                state={state}
+                mapCenter={{ lat: bhumiCenter.lat, lon: bhumiCenter.lng }}
+                externalAnchorPick={bearingAnchorPick}
+                isPickingBearingAnchor={clickTool === 'bearing_anchor'}
+                onStartPickBearingAnchor={() => {
+                  if (sketch.mode !== 'geo') {
+                    onUpdateSketch((prev) => ({ ...prev, mode: 'geo' }));
+                  }
+                  setClickTool((prev) => (prev === 'bearing_anchor' ? 'vertex' : 'bearing_anchor'));
+                }}
+                onOverlayChange={setSurveyProOverlay}
+                onApplyBearingPolygon={handleApplyBearingPolygon}
+                onAddGpsPoint={handleAddAveragedGpsPoint}
                 onNotify={onNotify}
               />
             </div>
@@ -2592,9 +2868,15 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                   onChange={(e) => setCoordCrs(e.target.value as CoordinateCrs)}
                   className="h-8 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-2 text-xs outline-none focus:border-[#183a63]"
                 >
-                  <option value="auto">Otomatis (WGS84 / DMS / TM-3° 51.2 / UTM 51N)</option>
+                  <option value="auto">Otomatis (WGS84 / DMS / KML / GPX / GeoJSON)</option>
                   <option value="wgs84">WGS84 Geografis (Lat, Lon atau DMS)</option>
-                  <option value="tm3_512">TM-3° Zona 51.2: BPN Sulawesi Utara (X, Y)</option>
+                  <optgroup label="TM-3° BPN Seluruh Indonesia (X, Y)">
+                    {INDONESIA_TM3_ZONES.map((z) => (
+                      <option key={z.id} value={`tm3_${z.id}`}>
+                        {z.label} ({z.regionHint})
+                      </option>
+                    ))}
+                  </optgroup>
                   <option value="utm_51n">UTM Zona 51N: WGS84 (Easting, Northing)</option>
                   <option value="local">Koordinat Lokal Meter (X, Y)</option>
                 </select>
@@ -2604,7 +2886,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                 rows={5}
                 value={coordInput}
                 onChange={(e) => setCoordInput(e.target.value)}
-                placeholder={`Mendukung semua format umum:\n• 1.441800, 125.188500\n• P1: 1,441800; 125,188500\n• 1°26'30.5"LU 125°11'18.6"BT\n• TM-3° 51.2 / UTM 51N / WKT / GeoJSON`}
+                placeholder={`Mendukung semua format umum:\n• 1.441800, 125.188500\n• P1: 1,441800; 125,188500\n• 1°26'30.5"LU 125°11'18.6"BT\n• TM-3° 46.2–54.1 / KML / GPX / WKT / GeoJSON`}
                 className="font-mono-num w-full rounded-md border border-slate-300 p-2 text-[11px] outline-none focus:border-[#183a63]"
               />
               <div className="mt-2 flex flex-wrap gap-2">
@@ -2621,18 +2903,18 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                   className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hc-card"
                 >
                   <FileUp className="h-3.5 w-3.5" />
-                  <span>GeoJSON / CSV</span>
+                  <span>GeoJSON / KML / GPX</span>
                 </button>
                 <input
                   ref={uploadRef}
                   type="file"
-                  accept=".geojson,.json,.csv,.txt,.wkt"
+                  accept=".geojson,.json,.kml,.gpx,.csv,.txt,.wkt"
                   onChange={handleUploadFile}
                   className="hidden"
                 />
               </div>
               <p className="mt-1.5 text-[10px] leading-relaxed text-slate-500 hc-muted">
-                Dukung pemisah koma/titik-koma/tab Excel, koma desimal Indonesia, label P1/Titik 1, DMS (N/S/E/W &amp; LU/LS/BT/BB), tautan Google Maps, TM-3° 51.2, UTM 51N, WKT &amp; GeoJSON.
+                Dukung seluruh zona TM-3° Indonesia (46.2–54.1), WGS84, DMS (LU/LS/BT/BB), tautan Google Maps, KML Google Earth, GPX, WKT, CSV &amp; GeoJSON.
               </p>
             </div>
 

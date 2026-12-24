@@ -71,7 +71,7 @@ export interface SketchOptions {
   labelOffset?: SketchLabelOffset;
 }
 
-export type CoordinateCrs = 'auto' | 'wgs84' | 'tm3_512' | 'utm_51n' | 'local';
+export type CoordinateCrs = 'auto' | 'wgs84' | 'tm3_512' | `tm3_${string}` | 'utm_51n' | 'local';
 
 export interface DividedSubParcel {
   id: string;
