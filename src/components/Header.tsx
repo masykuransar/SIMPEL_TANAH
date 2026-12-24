@@ -547,7 +547,7 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Mobile Slide-Down Menu Panel */}
       {mobileMenuOpen && (
-        <div className="workspace-scroll max-h-[calc(100vh-120px)] overflow-y-auto border-t border-slate-200 bg-white px-4 py-4 shadow-xl lg:hidden hc-surface">
+        <div className="workspace-scroll max-h-[calc(100dvh-120px)] overflow-y-auto border-t border-slate-200 bg-white px-4 py-4 shadow-xl lg:hidden hc-surface">
           <div className="space-y-5">
             {/* Alat */}
             <div>

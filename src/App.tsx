@@ -572,7 +572,7 @@ export default function App() {
 
         {/* 4-STEP APPLICANT FLOW */}
         {activeTab === 'tab-form' && currentStep === 1 && (
-          <div className="grid h-[calc(100vh-64px)] grid-cols-1 lg:grid-cols-[340px_minmax(0,1fr)]">
+          <div className="grid h-[calc(100dvh-64px)] grid-cols-1 lg:grid-cols-[340px_minmax(0,1fr)]">
             <div
               className={`${
                 mobilePickingService ? 'block' : 'hidden'
@@ -606,7 +606,7 @@ export default function App() {
         )}
 
         {activeTab === 'tab-form' && (currentStep === 2 || currentStep === 3) && (
-          <div className="grid h-[calc(100vh-64px)] grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(440px,46%)]">
+          <div className="grid h-[calc(100dvh-64px)] grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(440px,46%)]">
             <div className="h-full min-w-0 overflow-hidden">
               <SmartFormPane
                 state={state}
@@ -656,7 +656,7 @@ export default function App() {
         )}
 
         {activeTab === 'tab-form' && currentStep === 4 && (
-          <div className="h-[calc(100vh-64px)] min-w-0 overflow-hidden">
+          <div className="min-h-[calc(100dvh-64px)] min-w-0 lg:h-[calc(100dvh-64px)] lg:overflow-hidden">
             <DocumentPreviewPane
               state={state}
               companions={companions}

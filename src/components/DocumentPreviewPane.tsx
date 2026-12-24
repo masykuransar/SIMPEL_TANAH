@@ -91,7 +91,28 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
   const [basemapReloadNonce, setBasemapReloadNonce] = useState(0);
   const [compDropdownOpen, setCompDropdownOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [moreMenuAlign, setMoreMenuAlign] = useState<'left' | 'right'>('left');
   const [showLabelControls, setShowLabelControls] = useState(false);
+
+  const toggleMoreMenu = () => {
+    setMoreMenuOpen((prev) => {
+      const next = !prev;
+      if (next && moreMenuRef.current) {
+        const rect = moreMenuRef.current.getBoundingClientRect();
+        const menuWidth = 248;
+        const spaceOnRight = window.innerWidth - rect.left;
+        const spaceOnLeft = rect.right;
+        if (spaceOnRight >= menuWidth) {
+          setMoreMenuAlign('left');
+        } else if (spaceOnLeft >= menuWidth) {
+          setMoreMenuAlign('right');
+        } else {
+          setMoreMenuAlign(rect.left < window.innerWidth / 2 ? 'left' : 'right');
+        }
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!compDropdownOpen && !moreMenuOpen) return;
@@ -355,9 +376,9 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
   };
 
   return (
-    <section className="flex h-full min-w-0 flex-col border-l border-slate-200 bg-slate-100/80 hc-surface">
+    <section className="flex min-w-0 flex-col border-l border-slate-200 bg-slate-100/80 hc-surface lg:h-full">
       {/* Top Export & Paper Size Bar */}
-      <div className="min-w-0 border-b border-slate-200 bg-white px-3 py-3 hc-surface">
+      <div className="min-w-0 border-b border-slate-200 bg-white px-3 py-2.5 sm:py-3 hc-surface">
         {stepMode === 'full' && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div className="flex items-center gap-3">
@@ -458,7 +479,7 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
             <div ref={moreMenuRef} className="relative">
               <button
                 type="button"
-                onClick={() => setMoreMenuOpen((v) => !v)}
+                onClick={toggleMoreMenu}
                 aria-expanded={moreMenuOpen}
                 aria-haspopup="menu"
                 aria-label="Aksi lainnya"
@@ -471,7 +492,9 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
               {moreMenuOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 z-30 mt-1.5 w-60 rounded-md border border-slate-200 bg-white py-1.5 shadow-lg hc-card"
+                  className={`absolute ${
+                    moreMenuAlign === 'right' ? 'right-0' : 'left-0'
+                  } z-30 mt-1.5 w-60 max-w-[calc(100vw-1.5rem)] rounded-md border border-slate-200 bg-white py-1.5 shadow-lg hc-card`}
                 >
                   <button
                     type="button"
@@ -904,7 +927,7 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
       </div>
 
       {/* Live Paper Preview Canvas */}
-      <div className="workspace-scroll flex-1 overflow-y-auto p-4 pb-24 lg:pb-6">
+      <div className="workspace-scroll flex-1 p-3 pb-24 sm:p-4 lg:overflow-y-auto lg:pb-6">
         <div
           key={`${state.sketch.basemap}-${sketchOpts.includeBasemap ? 'bm' : 'plain'}-${sketchOpts.labelScale}-${sketchOpts.labelOffset}-${sketchOpts.showSideLengths ? 1 : 0}${sketchOpts.showEdgeBoundaries ? 1 : 0}${sketchOpts.showVertexLabels ? 1 : 0}-${basemapReloadNonce}`}
           className="mx-auto"

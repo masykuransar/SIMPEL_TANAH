@@ -2245,7 +2245,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                 <div
                   role="menu"
                   aria-label="Pilih Basemap 3D"
-                  className="absolute bottom-[calc(100%+8px)] left-0 z-30 w-60 rounded-2xl border border-slate-400/25 bg-slate-900/95 p-1.5 text-xs text-slate-100 shadow-2xl"
+                  className="absolute bottom-[calc(100%+8px)] left-0 z-30 w-60 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-slate-400/25 bg-slate-900/95 p-1.5 text-xs text-slate-100 shadow-2xl"
                 >
                   <div className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     Pilih Basemap 3D
