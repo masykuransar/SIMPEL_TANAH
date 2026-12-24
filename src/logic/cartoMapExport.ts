@@ -1,5 +1,3 @@
-import { jsPDF } from 'jspdf';
-import QRCode from 'qrcode';
 import type { AppState, SketchPoint } from '../types';
 import {
   computeSketchStats,
@@ -12,6 +10,7 @@ import { detectTm3Zone, getTm3ZoneById, wgs84ToTm3 } from './indonesiaCrs';
 import { buildGroundTextureCanvas, type GroundBasemapMode } from './scene3d';
 import type { ParcelElevationSummary } from './elevation';
 import type { GsbAnalysisResult } from './surveyTools';
+import { triggerDownload } from './exporters';
 
 export interface CartoMapExportParams {
   state: AppState;
@@ -56,6 +55,15 @@ function truncateText(ctx: CanvasRenderingContext2D, text: string, maxW: number)
   return `${t}…`;
 }
 
+function safeSixDigitHex(color: string | undefined, fallback = '#10b981'): string {
+  const trimmed = String(color || '').trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed;
+  if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
+    return `#${trimmed[1]}${trimmed[1]}${trimmed[2]}${trimmed[2]}${trimmed[3]}${trimmed[3]}`;
+  }
+  return fallback;
+}
+
 /**
  * Generates an A4 Landscape (2480×1754) print-ready Indonesian cartographic parcel map
  * complete with HD Google Satellite/Hybrid tiles, North Arrow, true Graphic Scale Bar,
@@ -69,29 +77,36 @@ export async function generateCartographicMapCanvas(
   const stats = computeSketchStats(sketch);
   const isGeo = sketch.mode === 'geo';
 
+  const hasGeoOrigin = isGeo && (Boolean(stats.centroid) || Boolean(sketch.pinpoint));
   const originLat =
     isGeo && stats.centroid
       ? stats.centroid.lat
-      : sketch.pinpoint?.lat ?? -6.1762;
+      : isGeo && sketch.pinpoint
+      ? sketch.pinpoint.lat
+      : 0;
   const originLon =
     isGeo && stats.centroid
       ? stats.centroid.lon
-      : sketch.pinpoint?.lon ?? 106.8231;
+      : isGeo && sketch.pinpoint
+      ? sketch.pinpoint.lon
+      : 0;
 
-  const tm3Zone = isGeo
+  const tm3Zone = hasGeoOrigin
     ? params.tm3ZoneId
       ? getTm3ZoneById(params.tm3ZoneId)
       : detectTm3Zone(originLon)
     : null;
 
   const mPerDegLat = 110574;
-  const mPerDegLon = 111320 * Math.cos((originLat * Math.PI) / 180) || 111320;
+  const mPerDegLon = hasGeoOrigin
+    ? 111320 * Math.cos((originLat * Math.PI) / 180) || 111320
+    : 111320;
 
   // Convert points to meters centered at origin
   let cxM = 0;
   let cyM = 0;
   const ptsM: Array<{ x: number; y: number }> = [];
-  if (isGeo) {
+  if (hasGeoOrigin) {
     for (const p of sketch.points) {
       ptsM.push({
         x: (p.x - originLon) * mPerDegLon,
@@ -133,19 +148,19 @@ export async function generateCartographicMapCanvas(
   ctx.lineWidth = 1.5;
   ctx.strokeRect(46, 46, W - 92, H - 92);
 
-  // Map viewport frame on the left (square-ish rectangle)
+  // Exact square map viewport frame on the left so stitched square basemap fits edge-to-edge
   const mapX = 82;
-  const mapY = 82;
-  const mapW = 1580;
-  const mapH = 1588;
+  const mapY = 85;
+  const mapW = 1584;
+  const mapH = 1584;
 
   // Background fill for map area
-  ctx.fillStyle = isGeo ? '#1e293b' : '#f8fafc';
+  ctx.fillStyle = hasGeoOrigin ? '#1e293b' : '#f8fafc';
   ctx.fillRect(mapX, mapY, mapW, mapH);
 
   // Draw HD basemap image clipped to map frame (geo mode)
-  const bgScalePxPerM = Math.min(mapW, mapH) / mapSpanM;
-  if (isGeo) {
+  const bgScalePxPerM = mapW / mapSpanM;
+  if (hasGeoOrigin) {
     const basemapChoice = params.basemapMode ?? 'google_hybrid';
     const tileCanvas = await buildGroundTextureCanvas(
       originLat,
@@ -160,10 +175,7 @@ export async function generateCartographicMapCanvas(
       ctx.beginPath();
       ctx.rect(mapX, mapY, mapW, mapH);
       ctx.clip();
-      const drawSize = mapSpanM * bgScalePxPerM;
-      const ox = mapX + (mapW - drawSize) / 2;
-      const oy = mapY + (mapH - drawSize) / 2;
-      ctx.drawImage(tileCanvas, ox, oy, drawSize, drawSize);
+      ctx.drawImage(tileCanvas, mapX, mapY, mapW, mapH);
       ctx.restore();
     }
   } else {
@@ -191,8 +203,8 @@ export async function generateCartographicMapCanvas(
   }
 
   const toCanvasPt = (pt: SketchPoint): { cx: number; cy: number } => {
-    const mx = isGeo ? (pt.x - originLon) * mPerDegLon : pt.x - cxM;
-    const my = isGeo ? (pt.y - originLat) * mPerDegLat : pt.y - cyM;
+    const mx = hasGeoOrigin ? (pt.x - originLon) * mPerDegLon : pt.x - cxM;
+    const my = hasGeoOrigin ? (pt.y - originLat) * mPerDegLat : pt.y - cyM;
     return {
       cx: mapX + mapW / 2 + mx * bgScalePxPerM,
       cy: mapY + mapH / 2 - my * bgScalePxPerM,
@@ -212,7 +224,7 @@ export async function generateCartographicMapCanvas(
     ctx.beginPath();
     cPts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.cx, p.cy) : ctx.lineTo(p.cx, p.cy)));
     ctx.closePath();
-    ctx.fillStyle = `${sp.color || '#10b981'}55`;
+    ctx.fillStyle = `${safeSixDigitHex(sp.color, '#10b981')}55`;
     ctx.fill();
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 3;
@@ -313,7 +325,7 @@ export async function generateCartographicMapCanvas(
   }
 
   // Pinpoint Marker
-  if (sketch.pinpoint && isGeo) {
+  if (sketch.pinpoint && hasGeoOrigin) {
     const pp = toCanvasPt({ x: sketch.pinpoint.lon, y: sketch.pinpoint.lat });
     ctx.beginPath();
     ctx.arc(pp.cx, pp.cy, 12, 0, Math.PI * 2);
@@ -385,7 +397,7 @@ export async function generateCartographicMapCanvas(
   ctx.fillText(`${barMeters / 2} m`, sbX + halfBar, sbY + 2);
   ctx.fillText(`${barMeters} m`, sbX + barPx, sbY + 2);
 
-  // Compute approximate A4 printed scale (mapW=1580px out of 2480px on 297mm A4 -> ~189mm wide)
+  // Compute approximate A4 printed scale (mapW=1584px out of 2480px on 297mm A4 -> ~190mm wide)
   const mapWidthMmOnA4 = (mapW / W) * 297;
   const rawScaleDenom = (mapSpanM * 1000) / mapWidthMmOnA4;
   const scaleDenom = roundPaperScaleDenom(rawScaleDenom);
@@ -405,7 +417,7 @@ export async function generateCartographicMapCanvas(
   // =========================================================================
   // RIGHT-HAND CARTOGRAPHIC LEGEND & COORDINATE BLOCK
   // =========================================================================
-  const panelX = mapX + mapW + 32;
+  const panelX = mapX + mapW + 30;
   const panelY = mapY;
   const panelW = W - 82 - panelX;
   const panelH = mapH;
@@ -493,7 +505,17 @@ export async function generateCartographicMapCanvas(
   ctx.stroke();
   curY += 18;
 
-  // Batas-Batas Bidang
+  // Batas-Batas Bidang (fall back to mapped edgeBoundaries by cardinal code for all 4 directions)
+  const mappedBoundaries: Record<string, string> = {};
+  if (sketch.points.length >= 3) {
+    for (let i = 0; i < sketch.points.length; i++) {
+      const bTxt = getEdgeBoundaryText(sketch, i);
+      if (!bTxt) continue;
+      const code = getEdgeCardinalDirection(sketch, i).code;
+      if (!mappedBoundaries[code]) mappedBoundaries[code] = bTxt;
+    }
+  }
+
   ctx.fillStyle = '#0f2942';
   ctx.font = 'bold 20px Inter, system-ui, sans-serif';
   ctx.textAlign = 'left';
@@ -501,10 +523,10 @@ export async function generateCartographicMapCanvas(
   curY += 30;
 
   const boundaries: Array<[string, string]> = [
-    ['Utara', state.form.batasU || getEdgeBoundaryText(sketch, 0) || '-'],
-    ['Timur', state.form.batasT || '-'],
-    ['Selatan', state.form.batasS || '-'],
-    ['Barat', state.form.batasB || '-'],
+    ['Utara', state.form.batasU || mappedBoundaries.U || '-'],
+    ['Timur', state.form.batasT || mappedBoundaries.T || '-'],
+    ['Selatan', state.form.batasS || mappedBoundaries.S || '-'],
+    ['Barat', state.form.batasB || mappedBoundaries.B || '-'],
   ];
   for (const [dir, txt] of boundaries) {
     drawKvRow(dir, txt, curY);
@@ -553,7 +575,7 @@ export async function generateCartographicMapCanvas(
       ctx.fillRect(padX, curY - 3, innerW, 28);
     }
     const xy =
-      isGeo && tm3Zone
+      hasGeoOrigin && tm3Zone
         ? wgs84ToTm3(pt.y, pt.x, tm3Zone.id)
         : { x: pt.x, y: pt.y };
     const sideLen = stats.sides[idx] !== undefined ? `${stats.sides[idx].toFixed(1)}m` : '-';
@@ -575,10 +597,17 @@ export async function generateCartographicMapCanvas(
     ctx.fillText(`+ ${sketch.points.length - maxRows} patok lainnya (tersedia di ekspor DXF/KML)`, padX + 8, curY + 4);
   }
 
-  // Bottom QR Code Block (Google Maps Navigation)
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${originLat.toFixed(6)},${originLon.toFixed(6)}`;
+  // Bottom QR Code Block (only in Geo mode with real coordinates; offline mode shows honest local-grid notice)
+  const mapsUrl = hasGeoOrigin
+    ? `https://www.google.com/maps/search/?api=1&query=${originLat.toFixed(6)},${originLon.toFixed(6)}`
+    : '';
   const qrBoxH = 228;
   const qrBoxY = panelY + panelH - qrBoxH - 22;
+  const todayStr = new Date().toLocaleDateString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
 
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(padX, qrBoxY, innerW, qrBoxH);
@@ -586,47 +615,75 @@ export async function generateCartographicMapCanvas(
   ctx.lineWidth = 2;
   ctx.strokeRect(padX, qrBoxY, innerW, qrBoxH);
 
-  const qrCanvas = document.createElement('canvas');
-  await QRCode.toCanvas(qrCanvas, mapsUrl, {
-    width: 190,
-    margin: 1,
-    color: { dark: '#0f172a', light: '#ffffff' },
-  });
-  ctx.drawImage(qrCanvas, padX + 18, qrBoxY + 19, 190, 190);
+  if (hasGeoOrigin) {
+    const QRCode = (await import('qrcode')).default;
+    const qrCanvas = document.createElement('canvas');
+    await QRCode.toCanvas(qrCanvas, mapsUrl, {
+      width: 190,
+      margin: 1,
+      color: { dark: '#0f172a', light: '#ffffff' },
+    });
+    ctx.drawImage(qrCanvas, padX + 18, qrBoxY + 19, 190, 190);
 
-  const qrTxtX = padX + 226;
-  const qrTxtW = innerW - 242;
-  ctx.fillStyle = '#0f2942';
-  ctx.font = 'bold 20px Inter, system-ui, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText('QR NAVIGASI LOKASI', qrTxtX, qrBoxY + 28);
-  ctx.fillStyle = '#334155';
-  ctx.font = '500 17px Inter, system-ui, sans-serif';
-  ctx.fillText('Pindai dengan kamera HP', qrTxtX, qrBoxY + 60);
-  ctx.fillText('untuk membuka titik bidang', qrTxtX, qrBoxY + 84);
-  ctx.fillText('di Google Maps.', qrTxtX, qrBoxY + 108);
+    const qrTxtX = padX + 226;
+    const qrTxtW = innerW - 242;
+    ctx.fillStyle = '#0f2942';
+    ctx.font = 'bold 20px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('QR NAVIGASI LOKASI', qrTxtX, qrBoxY + 28);
+    ctx.fillStyle = '#334155';
+    ctx.font = '500 17px Inter, system-ui, sans-serif';
+    ctx.fillText('Pindai dengan kamera HP', qrTxtX, qrBoxY + 60);
+    ctx.fillText('untuk membuka titik bidang', qrTxtX, qrBoxY + 84);
+    ctx.fillText('di Google Maps.', qrTxtX, qrBoxY + 108);
 
-  ctx.fillStyle = '#0f172a';
-  ctx.font = 'bold 16px ui-monospace, SFMono-Regular, monospace';
-  ctx.fillText(
-    truncateText(ctx, `WGS84: ${originLat.toFixed(6)}, ${originLon.toFixed(6)}`, qrTxtW),
-    qrTxtX,
-    qrBoxY + 148
-  );
-  ctx.fillStyle = '#64748b';
-  ctx.font = '500 15px Inter, system-ui, sans-serif';
-  const todayStr = new Date().toLocaleDateString('id-ID', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
-  ctx.fillText(`Dicetak: ${todayStr} · Indikatif`, qrTxtX, qrBoxY + 184);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 16px ui-monospace, SFMono-Regular, monospace';
+    ctx.fillText(
+      truncateText(ctx, `WGS84: ${originLat.toFixed(6)}, ${originLon.toFixed(6)}`, qrTxtW),
+      qrTxtX,
+      qrBoxY + 148
+    );
+    ctx.fillStyle = '#64748b';
+    ctx.font = '500 15px Inter, system-ui, sans-serif';
+    ctx.fillText(`Dicetak: ${todayStr} · Indikatif`, qrTxtX, qrBoxY + 184);
+  } else {
+    const txtX = padX + 26;
+    const txtW = innerW - 52;
+    ctx.fillStyle = '#0f2942';
+    ctx.font = 'bold 21px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('MODE KOORDINAT LOKAL (OFFLINE)', txtX, qrBoxY + 32);
+    ctx.fillStyle = '#334155';
+    ctx.font = '500 17px Inter, system-ui, sans-serif';
+    ctx.fillText(
+      truncateText(ctx, 'Bidang digambar menggunakan grid meter lokal tanpa koordinat GPS.', txtW),
+      txtX,
+      qrBoxY + 72
+    );
+    ctx.fillText(
+      truncateText(ctx, 'Gunakan Mode Peta Satelit (GPS) untuk menyertakan QR Google Maps', txtW),
+      txtX,
+      qrBoxY + 100
+    );
+    ctx.fillText(
+      truncateText(ctx, 'dan transformasi koordinat TM-3° / WGS84.', txtW),
+      txtX,
+      qrBoxY + 128
+    );
+    ctx.fillStyle = '#64748b';
+    ctx.font = '500 15px Inter, system-ui, sans-serif';
+    ctx.fillText(`Dicetak: ${todayStr} · Sketsa Indikatif Lokal`, txtX, qrBoxY + 178);
+  }
 
   return { canvas, scaleDenom, tm3ZoneLabel, mapsUrl };
 }
 
 export async function downloadCartographicPdf(params: CartoMapExportParams): Promise<CartoMapExportResult> {
-  const res = await generateCartographicMapCanvas(params);
+  const [{ jsPDF }, res] = await Promise.all([
+    import('jspdf'),
+    generateCartographicMapCanvas(params),
+  ]);
   const imgData = res.canvas.toDataURL('image/jpeg', 0.94);
   const pdf = new jsPDF({
     orientation: 'landscape',
@@ -640,10 +697,10 @@ export async function downloadCartographicPdf(params: CartoMapExportParams): Pro
 
 export async function downloadCartographicPng(params: CartoMapExportParams): Promise<CartoMapExportResult> {
   const res = await generateCartographicMapCanvas(params);
-  const url = res.canvas.toDataURL('image/png');
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `peta-situasi-bidang-A4-${Date.now()}.png`;
-  a.click();
+  const blob = await new Promise<Blob | null>((resolve) =>
+    res.canvas.toBlob((b) => resolve(b), 'image/png')
+  );
+  if (!blob) throw new Error('Gagal mengonversi kanvas ke PNG');
+  triggerDownload(blob, `peta-situasi-bidang-A4-${Date.now()}.png`);
   return res;
 }

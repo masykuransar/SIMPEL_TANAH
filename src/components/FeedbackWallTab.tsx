@@ -64,6 +64,12 @@ export const FeedbackWallTab: React.FC<FeedbackWallTabProps> = ({
     setLoading(true);
     setEmbedError('');
 
+    const safetyTimeout = window.setTimeout(() => {
+      if (!cancelled) {
+        setLoading(false);
+      }
+    }, 12000);
+
     const mount = async () => {
       try {
         const sdk = await ensureUserJotInitialized(activeConfig.projectId!, embedTheme);
@@ -75,9 +81,11 @@ export const FeedbackWallTab: React.FC<FeedbackWallTabProps> = ({
           path: '/',
           theme: embedTheme,
           onReady: () => {
+            window.clearTimeout(safetyTimeout);
             if (!cancelled) setLoading(false);
           },
           onError: (err) => {
+            window.clearTimeout(safetyTimeout);
             if (!cancelled) {
               setLoading(false);
               setEmbedError(
@@ -89,6 +97,7 @@ export const FeedbackWallTab: React.FC<FeedbackWallTabProps> = ({
         });
         embedControllerRef.current = controller;
       } catch (err) {
+        window.clearTimeout(safetyTimeout);
         if (!cancelled) {
           setLoading(false);
           setEmbedError(
@@ -104,6 +113,7 @@ export const FeedbackWallTab: React.FC<FeedbackWallTabProps> = ({
 
     return () => {
       cancelled = true;
+      window.clearTimeout(safetyTimeout);
       try {
         embedControllerRef.current?.destroy();
       } catch {
@@ -198,14 +208,14 @@ export const FeedbackWallTab: React.FC<FeedbackWallTabProps> = ({
           {loading && (
             <div
               role="status"
-              className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-white/95 p-5 text-center text-sm text-slate-600"
+              className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-white/95 p-5 text-center text-sm text-slate-600 hc-surface"
             >
               <Loader2
                 className="h-6 w-6 animate-spin text-[var(--action-primary)]"
                 aria-hidden="true"
               />
               <span className="font-semibold text-slate-800">Memuat Wall Masukan...</span>
-              <span className="max-w-sm text-xs text-slate-500">
+              <span className="max-w-sm text-xs text-slate-500 hc-muted">
                 Jika papan tidak muncul karena jaringan kios, gunakan tombol &ldquo;Buka Tab
                 Baru&rdquo; di atas.
               </span>

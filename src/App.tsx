@@ -30,17 +30,28 @@ import { ServiceNavigator } from './components/ServiceNavigator';
 import { ServiceSummaryPanel } from './components/ServiceSummaryPanel';
 import { SmartFormPane } from './components/SmartFormPane';
 import { DocumentPreviewPane } from './components/DocumentPreviewPane';
-import { CalculatorTab } from './components/CalculatorTab';
-import { CatalogTab } from './components/CatalogTab';
-import { SketchMapTab } from './components/SketchMapTab';
-import { FeedbackWallTab } from './components/FeedbackWallTab';
 import { GlossaryModal, ResetConfirmModal, WizardModal } from './components/Modals';
 import { MobileBottomNav } from './components/MobileBottomNav';
 
+const CalculatorTab = React.lazy(() =>
+  import('./components/CalculatorTab').then((m) => ({ default: m.CalculatorTab }))
+);
+const CatalogTab = React.lazy(() =>
+  import('./components/CatalogTab').then((m) => ({ default: m.CatalogTab }))
+);
+const SketchMapTab = React.lazy(() =>
+  import('./components/SketchMapTab').then((m) => ({ default: m.SketchMapTab }))
+);
+const FeedbackWallTab = React.lazy(() =>
+  import('./components/FeedbackWallTab').then((m) => ({ default: m.FeedbackWallTab }))
+);
 const Parcel3DTab = React.lazy(() => import('./components/Parcel3DTab'));
 
 interface LazyBoundaryProps {
-  onFallbackMap: () => void;
+  title: string;
+  fallbackLabel: string;
+  onFallback: () => void;
+  dark?: boolean;
   children: React.ReactNode;
 }
 interface LazyBoundaryState {
@@ -56,19 +67,34 @@ class LazyTabErrorBoundary extends React.Component<LazyBoundaryProps, LazyBounda
 
   render() {
     if (this.state.hasError) {
+      const dark = Boolean(this.props.dark);
       return (
-        <div className="flex h-[calc(100vh-112px)] items-center justify-center bg-[#0f172a] p-6 text-center text-white">
-          <div className="max-w-md space-y-3 rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-xl">
-            <div className="text-base font-bold">Gagal Memuat Modul 3D</div>
-            <p className="text-xs leading-relaxed text-slate-300">
-              Terjadi gangguan jaringan saat mengunduh mesin Visualisasi 3D. Silakan coba muat
-              ulang atau kembali ke Peta 2D.
+        <div
+          className={`flex h-[calc(100vh-112px)] items-center justify-center p-6 text-center ${
+            dark ? 'bg-[#0f172a] text-white' : 'bg-[#f4f5f7] text-slate-900 hc-surface'
+          }`}
+        >
+          <div
+            className={`max-w-md space-y-3 rounded-xl border p-5 shadow-xl ${
+              dark
+                ? 'border-slate-700 bg-slate-900 text-white'
+                : 'border-slate-200 bg-white text-slate-900 hc-card'
+            }`}
+          >
+            <div className="text-base font-bold">Gagal Memuat {this.props.title}</div>
+            <p className={`text-xs leading-relaxed ${dark ? 'text-slate-300' : 'text-slate-600 hc-muted'}`}>
+              Terjadi gangguan jaringan saat mengunduh modul ini. Silakan muat ulang halaman atau
+              kembali ke menu sebelumnya.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="min-h-[44px] rounded-md bg-amber-400 px-4 text-sm font-bold text-slate-950 hover:bg-amber-300"
+                className={`min-h-[44px] rounded-md px-4 text-sm font-bold ${
+                  dark
+                    ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
+                    : 'bg-[var(--action-primary)] text-white hover:bg-[var(--action-primary-hover)] hc-active'
+                }`}
               >
                 Muat Ulang Halaman
               </button>
@@ -76,11 +102,15 @@ class LazyTabErrorBoundary extends React.Component<LazyBoundaryProps, LazyBounda
                 type="button"
                 onClick={() => {
                   this.setState({ hasError: false });
-                  this.props.onFallbackMap();
+                  this.props.onFallback();
                 }}
-                className="min-h-[44px] rounded-md border border-slate-600 bg-slate-800 px-4 text-sm font-semibold text-white hover:bg-slate-700"
+                className={`min-h-[44px] rounded-md border px-4 text-sm font-semibold ${
+                  dark
+                    ? 'border-slate-600 bg-slate-800 text-white hover:bg-slate-700'
+                    : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card'
+                }`}
               >
-                Buka Peta 2D
+                {this.props.fallbackLabel}
               </button>
             </div>
           </div>
@@ -652,39 +682,89 @@ export default function App() {
 
         {/* TOOL: PNBP, Pajak, TAK & PPAT Simulator */}
         {activeTab === 'tab-calc' && (
-          <CalculatorTab
-            state={state}
-            onUpdateTakSnapshot={handleUpdateTakSnapshot}
-            onOpenPnbpService={handleOpenPnbpService}
-            onCreateTakDocument={handleCreateTakDocument}
-            onNotify={notify}
-          />
+          <LazyTabErrorBoundary
+            title="Kalkulator PNBP & TAK"
+            fallbackLabel="Kembali ke Alur Utama"
+            onFallback={() => handleSelectStep(returnStep)}
+          >
+            <Suspense
+              fallback={
+                <div className="flex h-[calc(100vh-112px)] items-center justify-center bg-[#f4f5f7] text-sm font-semibold text-slate-700 hc-surface">
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin text-[var(--action-primary)]" aria-hidden="true" />
+                  <span>Menyiapkan Kalkulator PNBP &amp; TAK...</span>
+                </div>
+              }
+            >
+              <CalculatorTab
+                state={state}
+                onUpdateTakSnapshot={handleUpdateTakSnapshot}
+                onOpenPnbpService={handleOpenPnbpService}
+                onCreateTakDocument={handleCreateTakDocument}
+                onNotify={notify}
+              />
+            </Suspense>
+          </LazyTabErrorBoundary>
         )}
 
         {/* TOOL: Full 73-Service Catalog */}
         {activeTab === 'tab-catalog' && (
-          <CatalogTab
-            activeServiceId={state.activeServiceId}
-            onSelectService={handleSelectService}
-            onOpenMapForService={handleOpenMapForService}
-          />
+          <LazyTabErrorBoundary
+            title="Katalog 73 Layanan"
+            fallbackLabel="Kembali ke Alur Utama"
+            onFallback={() => handleSelectStep(returnStep)}
+          >
+            <Suspense
+              fallback={
+                <div className="flex h-[calc(100vh-112px)] items-center justify-center bg-[#f4f5f7] text-sm font-semibold text-slate-700 hc-surface">
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin text-[var(--action-primary)]" aria-hidden="true" />
+                  <span>Menyiapkan Katalog 73 Layanan...</span>
+                </div>
+              }
+            >
+              <CatalogTab
+                activeServiceId={state.activeServiceId}
+                onSelectService={handleSelectService}
+                onOpenMapForService={handleOpenMapForService}
+              />
+            </Suspense>
+          </LazyTabErrorBoundary>
         )}
 
         {/* TOOL: Interactive Map, Parcel Sketch, Divide & Bhumi Overlay */}
         {activeTab === 'tab-sketch' && (
-          <SketchMapTab
-            state={state}
-            onUpdateSketch={handleUpdateSketch}
-            onApplyToFormAndPreview={handleApplyMapToForm}
-            onSyncFormArea={handleSyncFormAreaFromSketch}
-            onOpen3D={() => handleOpenTool('tab-3d')}
-            onNotify={notify}
-          />
+          <LazyTabErrorBoundary
+            title="Peta Sketsa Bidang 2D"
+            fallbackLabel="Kembali ke Alur Utama"
+            onFallback={() => handleSelectStep(returnStep)}
+          >
+            <Suspense
+              fallback={
+                <div className="flex h-[calc(100vh-112px)] items-center justify-center bg-[#f4f5f7] text-sm font-semibold text-slate-700 hc-surface">
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin text-[var(--action-primary)]" aria-hidden="true" />
+                  <span>Menyiapkan Peta Sketsa Bidang 2D...</span>
+                </div>
+              }
+            >
+              <SketchMapTab
+                state={state}
+                onUpdateSketch={handleUpdateSketch}
+                onApplyToFormAndPreview={handleApplyMapToForm}
+                onSyncFormArea={handleSyncFormAreaFromSketch}
+                onOpen3D={() => handleOpenTool('tab-3d')}
+                onNotify={notify}
+              />
+            </Suspense>
+          </LazyTabErrorBoundary>
         )}
 
         {/* TOOL: 3D Parcel & Surrounding Environment Viewer (Three.js, lazy-loaded) */}
         {activeTab === 'tab-3d' && (
-          <LazyTabErrorBoundary onFallbackMap={() => handleOpenTool('tab-sketch')}>
+          <LazyTabErrorBoundary
+            title="Visualisasi 3D Bidang"
+            fallbackLabel="Buka Peta 2D"
+            onFallback={() => handleOpenTool('tab-sketch')}
+            dark
+          >
             <Suspense
               fallback={
                 <div className="flex h-[calc(100vh-112px)] items-center justify-center bg-[#0f172a] text-sm font-semibold text-slate-200">
@@ -707,7 +787,22 @@ export default function App() {
 
         {/* PUBLIC FEEDBACK WALL (UserJot) */}
         {activeTab === 'tab-feedback' && (
-          <FeedbackWallTab highContrast={highContrast} onNotify={notify} />
+          <LazyTabErrorBoundary
+            title="Wall Masukan Publik"
+            fallbackLabel="Kembali ke Alur Utama"
+            onFallback={() => handleSelectStep(returnStep)}
+          >
+            <Suspense
+              fallback={
+                <div className="flex h-[calc(100vh-112px)] items-center justify-center bg-[#f4f5f7] text-sm font-semibold text-slate-700 hc-surface">
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin text-[var(--action-primary)]" aria-hidden="true" />
+                  <span>Menyiapkan Wall Masukan Publik...</span>
+                </div>
+              }
+            >
+              <FeedbackWallTab highContrast={highContrast} onNotify={notify} />
+            </Suspense>
+          </LazyTabErrorBoundary>
         )}
       </main>
 

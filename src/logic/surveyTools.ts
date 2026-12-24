@@ -224,6 +224,23 @@ export function computeSetbackPolygonMetric(
   return Math.abs(polygonSignedArea(clipped)) > 0.5 ? clipped : [];
 }
 
+export function isConcavePolygon(pts: MetricXY[]): boolean {
+  const n = pts.length;
+  if (n < 4) return false;
+  let sign = 0;
+  for (let i = 0; i < n; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % n];
+    const c = pts[(i + 2) % n];
+    const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+    if (Math.abs(cross) < 1e-6) continue;
+    const curSign = cross > 0 ? 1 : -1;
+    if (sign === 0) sign = curSign;
+    else if (sign !== curSign) return true;
+  }
+  return false;
+}
+
 export interface GsbAnalysisResult {
   insetGeoPoints: SketchPoint[];
   insetMetricPoints: MetricXY[];
@@ -231,6 +248,7 @@ export interface GsbAnalysisResult {
   buildableAreaM2: number;
   kdbPercent: number;
   selfIntersects: boolean;
+  isConcave: boolean;
 }
 
 export function analyzeParcelGsb(
@@ -261,6 +279,7 @@ export function analyzeParcelGsb(
 
   const parcelAreaM2 = Math.abs(polygonSignedArea(metricPts));
   const selfIntersects = hasSelfIntersection(metricPts);
+  const isConcave = isConcavePolygon(metricPts);
 
   const safeFront = Math.max(0, Math.min(points.length - 1, opts.frontEdgeIdx));
   const setbacks = points.map((_, idx) =>
@@ -285,5 +304,6 @@ export function analyzeParcelGsb(
     buildableAreaM2,
     kdbPercent,
     selfIntersects,
+    isConcave,
   };
 }

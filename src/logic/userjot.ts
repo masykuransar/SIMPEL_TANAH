@@ -1,4 +1,3 @@
-export const USERJOT_STORAGE_KEY = 'simpel_userjot_config';
 export const USERJOT_SDK_URL = 'https://cdn.userjot.com/sdk/v3/uj.js';
 export const DEFAULT_USERJOT_PROJECT_ID = 'cmy0gbd4x0kcs0kp7f5d0p8yf';
 export const DEFAULT_USERJOT_PORTAL_URL = 'https://masykur.userjot.com';
@@ -93,58 +92,11 @@ export function normalizeUserJotPortalUrl(raw: string): string | null {
   }
 }
 
-/**
- * Smart parser for single-field input: accepts either a UserJot portal URL
- * (https://workspace.userjot.com) OR a UserJot Project ID (e.g. cm2mad0hg0007cpe2q6js7d2h).
- */
-export function parseUserJotInput(raw: string): UserJotConfig | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-
-  const asUrl = normalizeUserJotPortalUrl(trimmed);
-  if (asUrl) {
-    return { projectId: null, portalUrl: asUrl };
-  }
-
-  const asId = normalizeUserJotProjectId(trimmed);
-  if (asId) {
-    return { projectId: asId, portalUrl: null };
-  }
-
-  return null;
-}
-
 export function getEnvUserJotConfig(): UserJotConfig {
   return {
     projectId: normalizeUserJotProjectId(import.meta.env.VITE_USERJOT_PROJECT_ID ?? ''),
     portalUrl: normalizeUserJotPortalUrl(import.meta.env.VITE_USERJOT_URL ?? ''),
   };
-}
-
-export function loadLocalUserJotConfig(): UserJotConfig | null {
-  try {
-    const raw = localStorage.getItem(USERJOT_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<UserJotConfig>;
-    const projectId = parsed.projectId ? normalizeUserJotProjectId(parsed.projectId) : null;
-    const portalUrl = parsed.portalUrl ? normalizeUserJotPortalUrl(parsed.portalUrl) : null;
-    if (!projectId && !portalUrl) return null;
-    return { projectId, portalUrl };
-  } catch {
-    return null;
-  }
-}
-
-export function saveLocalUserJotConfig(config: UserJotConfig | null): void {
-  try {
-    if (!config || (!config.projectId && !config.portalUrl)) {
-      localStorage.removeItem(USERJOT_STORAGE_KEY);
-      return;
-    }
-    localStorage.setItem(USERJOT_STORAGE_KEY, JSON.stringify(config));
-  } catch {
-    // Ignore storage errors in restricted browsing modes
-  }
 }
 
 export function buildUserJotSectionUrl(
@@ -160,6 +112,7 @@ let initializedProjectId: string | null = null;
 
 /**
  * Loads the official UserJot v3 SDK script once per page lifecycle.
+ * Cleans up failed <script> tags so subsequent retries can reload cleanly.
  */
 export function loadUserJotSdk(): Promise<UserJotSdk> {
   if (typeof window === 'undefined') {
@@ -177,34 +130,36 @@ export function loadUserJotSdk(): Promise<UserJotSdk> {
       `script[src="${USERJOT_SDK_URL}"]`
     );
 
-    const onReady = () => {
-      if (window.uj && typeof window.uj.createEmbed === 'function') {
-        resolve(window.uj);
-      } else {
-        sdkLoadPromise = null;
-        reject(new Error('SDK UserJot dimuat tetapi API uj.createEmbed tidak tersedia.'));
-      }
-    };
-
-    const onFail = () => {
-      sdkLoadPromise = null;
-      reject(new Error('Gagal memuat SDK UserJot dari cdn.userjot.com.'));
-    };
-
     if (existing) {
       if (window.uj && typeof window.uj.createEmbed === 'function') {
         resolve(window.uj);
         return;
       }
-      existing.addEventListener('load', onReady, { once: true });
-      existing.addEventListener('error', onFail, { once: true });
-      return;
+      // Remove any stale failed script so retry loads cleanly
+      existing.remove();
     }
 
     const script = document.createElement('script');
     script.type = 'module';
     script.async = true;
     script.src = USERJOT_SDK_URL;
+
+    const onReady = () => {
+      if (window.uj && typeof window.uj.createEmbed === 'function') {
+        resolve(window.uj);
+      } else {
+        sdkLoadPromise = null;
+        script.remove();
+        reject(new Error('SDK UserJot dimuat tetapi API uj.createEmbed tidak tersedia.'));
+      }
+    };
+
+    const onFail = () => {
+      sdkLoadPromise = null;
+      script.remove();
+      reject(new Error('Gagal memuat SDK UserJot dari cdn.userjot.com.'));
+    };
+
     script.addEventListener('load', onReady, { once: true });
     script.addEventListener('error', onFail, { once: true });
     document.head.appendChild(script);

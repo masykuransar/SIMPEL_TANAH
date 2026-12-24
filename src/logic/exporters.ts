@@ -1,5 +1,3 @@
-import html2canvas from 'html2canvas-pro';
-import { jsPDF } from 'jspdf';
 import type { AppState } from '../types';
 import { getServiceById } from '../data/services';
 import { buildFullPackageHTML, buildPackageSheetsHTML } from '../templates/documentRenderers';
@@ -352,7 +350,11 @@ export async function exportPdfPackage(state: AppState): Promise<string> {
   let styleEl: HTMLStyleElement | null = null;
 
   try {
-    const exportSketchPng = await generateExportSketchPng(state.sketch);
+    const [{ default: html2canvas }, { jsPDF }, exportSketchPng] = await Promise.all([
+      import('html2canvas-pro'),
+      import('jspdf'),
+      generateExportSketchPng(state.sketch),
+    ]);
     const rawSheets = buildPackageSheetsHTML(state, {
       exportSketchPng,
       pageBreakBeforeSketch: true,

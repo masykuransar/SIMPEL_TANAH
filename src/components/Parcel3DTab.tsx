@@ -34,7 +34,8 @@ import {
   sampleTerrainHeight,
   type TerrainGrid3D,
 } from '../logic/elevation';
-import { computeSetbackPolygonMetric, polygonSignedArea } from '../logic/surveyTools';
+import { computeSetbackPolygonMetric, isConcavePolygon, polygonSignedArea } from '../logic/surveyTools';
+import { triggerDownload } from '../logic/exporters';
 
 interface Parcel3DTabProps {
   state: AppState;
@@ -79,10 +80,23 @@ function buildShapeFromXZ(pts: LocalPointXZ[]): THREE.Shape | null {
   return shape;
 }
 
+function isPointInPolyXZ(x: number, z: number, poly: LocalPointXZ[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i].x;
+    const zi = poly[i].z;
+    const xj = poly[j].x;
+    const zj = poly[j].z;
+    const intersects = zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-12) + xi;
+    if (intersects) inside = !inside;
+  }
+  return inside;
+}
+
 function createRoadRibbonMesh(
   pts: LocalPointXZ[],
   widthM: number,
-  yPos: number,
+  sampleY: (x: number, z: number) => number,
   mat: THREE.Material
 ): THREE.Group {
   const group = new THREE.Group();
@@ -93,11 +107,15 @@ function createRoadRibbonMesh(
     const dz = b.z - a.z;
     const len = Math.hypot(dx, dz);
     if (len < 0.4) continue;
+    const mx = (a.x + b.x) / 2;
+    const mz = (a.z + b.z) / 2;
     const geo = new THREE.PlaneGeometry(len + widthM * 0.35, widthM);
     const seg = new THREE.Mesh(geo, mat);
     seg.rotation.x = -Math.PI / 2;
     seg.rotation.z = -Math.atan2(dz, dx);
-    seg.position.set((a.x + b.x) / 2, yPos, (a.z + b.z) / 2);
+    seg.position.set(mx, sampleY(mx, mz) + 0.09, mz);
+    seg.userData.anchorX = mx;
+    seg.userData.anchorZ = mz;
     seg.receiveShadow = true;
     group.add(seg);
   }
@@ -186,11 +204,12 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
     if (!parcelData || parcelData.vertices.length < 3) return null;
     const metricPts = parcelData.vertices.map((v) => ({ x: v.x, y: -v.z }));
     const totalArea = Math.abs(polygonSignedArea(metricPts));
+    const isConcave = isConcavePolygon(metricPts);
     const setbacks = metricPts.map((_, idx) => (idx === 0 ? simGsbM : Math.min(simGsbM, 1.5)));
     const inset = computeSetbackPolygonMetric(metricPts, setbacks);
     const buildArea = inset.length >= 3 ? Math.abs(polygonSignedArea(inset)) : 0;
     const kdb = totalArea > 0 ? Math.min(100, (buildArea / totalArea) * 100) : 0;
-    return { inset, buildArea, kdb };
+    return { inset, buildArea, kdb, isConcave };
   }, [parcelData, simGsbM]);
 
   // Refs for Three.js scene and imperative updates
@@ -220,7 +239,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
       roofStyle: 'hip' | 'flat';
     }) => void;
     getMaxTextureSize: () => number;
-    capturePng: () => string | null;
+    capturePngBlob: () => Promise<Blob | null>;
   } | null>(null);
 
   const labelsVisibleRef = useRef(showLabels);
@@ -474,6 +493,21 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
     // =========================================================================
     // BUILD 3D PARCEL, BOUNDARY WALLS, PATOK STAKES, SUB-PARCELS & PINPOINT
     // =========================================================================
+    // References for per-vertex / per-anchor terrain draping
+    let parcelFillMesh: THREE.Mesh | null = null;
+    let parcelBottomLine: THREE.Line | null = null;
+    let parcelTopLine: THREE.Line | null = null;
+    let parcelWallHeight = 2.0;
+    const parcelWallPlanes: Array<{ mesh: THREE.Mesh; mx: number; mz: number }> = [];
+    const parcelStakeGroups: Array<{ group: THREE.Group; x: number; z: number }> = [];
+    const subParcelGroups: Array<{
+      mesh: THREE.Mesh;
+      outline: THREE.Line;
+      pts: LocalPointXZ[];
+      baseY: number;
+    }> = [];
+    let pinGroupRef: { group: THREE.Group; x: number; z: number } | null = null;
+
     if (parcelData.vertices.length >= 3) {
       const mainShape = buildShapeFromXZ(parcelData.vertices);
       if (mainShape) {
@@ -492,9 +526,10 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         fillMesh.position.y = 0.16;
         fillMesh.receiveShadow = true;
         parcelGroup.add(fillMesh);
+        parcelFillMesh = fillMesh;
 
         // Crisp glowing cadastral outline at ground + wall top
-        const wallHeight = Math.max(1.2, Math.min(3.5, parcelData.parcelSpanM * 0.028));
+        parcelWallHeight = Math.max(1.2, Math.min(3.5, parcelData.parcelSpanM * 0.028));
         const wallMat = new THREE.MeshStandardMaterial({
           color: 0xf59e0b,
           emissive: 0xd97706,
@@ -513,33 +548,36 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         parcelData.vertices.forEach((v, idx) => {
           const next = parcelData.vertices[(idx + 1) % parcelData.vertices.length];
           outlinePtsBottom.push(new THREE.Vector3(v.x, 0.22, v.z));
-          outlinePtsTop.push(new THREE.Vector3(v.x, wallHeight + 0.16, v.z));
+          outlinePtsTop.push(new THREE.Vector3(v.x, parcelWallHeight + 0.16, v.z));
 
           const dx = next.x - v.x;
           const dz = next.z - v.z;
           const len = Math.hypot(dx, dz);
           if (len > 0.05) {
-            const wallPlane = new THREE.Mesh(new THREE.PlaneGeometry(len, wallHeight), wallMat);
-            wallPlane.position.set((v.x + next.x) / 2, wallHeight / 2 + 0.16, (v.z + next.z) / 2);
+            const mx = (v.x + next.x) / 2;
+            const mz = (v.z + next.z) / 2;
+            const wallPlane = new THREE.Mesh(new THREE.PlaneGeometry(len, parcelWallHeight), wallMat);
+            wallPlane.position.set(mx, parcelWallHeight / 2 + 0.16, mz);
             wallPlane.rotation.y = -Math.atan2(dz, dx);
             boundaryWallsGroup.add(wallPlane);
+            parcelWallPlanes.push({ mesh: wallPlane, mx, mz });
           }
         });
         // Close loop
         outlinePtsBottom.push(outlinePtsBottom[0].clone());
         outlinePtsTop.push(outlinePtsTop[0].clone());
 
-        const bottomLine = new THREE.Line(
+        parcelBottomLine = new THREE.Line(
           new THREE.BufferGeometry().setFromPoints(outlinePtsBottom),
           new THREE.LineBasicMaterial({ color: 0xfbbf24 })
         );
-        parcelGroup.add(bottomLine);
+        parcelGroup.add(parcelBottomLine);
 
-        const topLine = new THREE.Line(
+        parcelTopLine = new THREE.Line(
           new THREE.BufferGeometry().setFromPoints(outlinePtsTop),
           new THREE.LineBasicMaterial({ color: 0xfde68a })
         );
-        boundaryWallsGroup.add(topLine);
+        boundaryWallsGroup.add(parcelTopLine);
       }
 
       // Corner Survey Boundary Stakes (Patok BPN)
@@ -576,6 +614,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
 
         stake.position.set(v.x, 0.08, v.z);
         parcelGroup.add(stake);
+        parcelStakeGroups.push({ group: stake, x: v.x, z: v.z });
       });
     }
 
@@ -595,9 +634,10 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         roughness: 0.45,
         metalness: 0.1,
       });
+      const baseY = 0.18 + idx * 0.01;
       const spMesh = new THREE.Mesh(spGeo, spMat);
       spMesh.rotation.x = -Math.PI / 2;
-      spMesh.position.y = 0.18 + idx * 0.01;
+      spMesh.position.y = baseY;
       spMesh.castShadow = true;
       spMesh.receiveShadow = true;
       parcelGroup.add(spMesh);
@@ -609,6 +649,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         new THREE.LineBasicMaterial({ color: 0xffffff })
       );
       parcelGroup.add(spOutline);
+      subParcelGroups.push({ mesh: spMesh, outline: spOutline, pts: sp.points, baseY });
     });
 
     // Pinpoint Beacon + 10-Meter Radius Ring
@@ -652,6 +693,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
 
       pinGroup.position.set(parcelData.pinpoint.x, 0, parcelData.pinpoint.z);
       parcelGroup.add(pinGroup);
+      pinGroupRef = { group: pinGroup, x: parcelData.pinpoint.x, z: parcelData.pinpoint.z };
     }
 
     // Apply initial layer visibility
@@ -663,6 +705,10 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
     // =========================================================================
     // CAMERA CONTROLLER (Smooth Orbit / Pan / Pinch-Zoom scaled to parcel)
     // =========================================================================
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
     const baseDist = Math.max(52, parcelData.parcelSpanM * 1.95);
     const presets: Record<
       CameraPresetKey,
@@ -704,6 +750,10 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
     };
     applyCameraImmediate();
 
+    // Cached viewport dimensions updated only by ResizeObserver (avoids layout thrashing in rAF)
+    let viewW = Math.max(280, host.clientWidth);
+    let viewH = Math.max(300, host.clientHeight);
+
     // Pointer & Touch controls
     let isDragging = false;
     let isPanning = false;
@@ -711,11 +761,15 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
     let lastY = 0;
     let pinchStartDist = 0;
     let pinchStartRadius = camState.goalRadius;
+    let lastReadoutTs = 0;
 
     const raycaster = new THREE.Raycaster();
     const pointerNDC = new THREE.Vector2();
 
     const updateReadout = (clientX: number, clientY: number) => {
+      const now = performance.now();
+      if (now - lastReadoutTs < 40) return;
+      lastReadoutTs = now;
       const rect = renderer.domElement.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
       pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
@@ -756,7 +810,9 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      updateReadout(e.clientX, e.clientY);
+      if (e.target === renderer.domElement) {
+        updateReadout(e.clientX, e.clientY);
+      }
       if (!isDragging) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
@@ -821,6 +877,12 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
       }
     };
 
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        pinchStartDist = 0;
+      }
+    };
+
     host.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
@@ -828,11 +890,13 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
     host.addEventListener('wheel', onWheel, { passive: false });
     host.addEventListener('touchstart', onTouchStart, { passive: true });
     host.addEventListener('touchmove', onTouchMove, { passive: true });
+    host.addEventListener('touchend', onTouchEnd, { passive: true });
+    host.addEventListener('touchcancel', onTouchEnd, { passive: true });
 
     // =========================================================================
     // FLOATING 2D-PROJECTED HTML LABELS
     // =========================================================================
-    const labelNodes: Array<{ el: HTMLButtonElement; pos: THREE.Vector3 }> = [];
+    const labelNodes: Array<{ el: HTMLButtonElement; pos: THREE.Vector3; baseY: number }> = [];
     labelAnchors.forEach((item) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -849,7 +913,8 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
       btn.appendChild(text);
       btn.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        camState.goalTarget.set(item.x, Math.min(item.y, 4), item.z);
+        const ty = terrainYAt(item.x, item.z);
+        camState.goalTarget.set(item.x, ty + Math.min(item.y, 4), item.z);
         camState.goalRadius = item.focusRadius;
         camState.goalPhi = 1.08;
         setActivePreset(null);
@@ -862,7 +927,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         });
       });
       labelsLayer.appendChild(btn);
-      labelNodes.push({ el: btn, pos: new THREE.Vector3(item.x, item.y, item.z) });
+      labelNodes.push({ el: btn, pos: new THREE.Vector3(item.x, item.y, item.z), baseY: item.y });
     });
 
     const tmpVec = new THREE.Vector3();
@@ -872,18 +937,20 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         return;
       }
       labelsLayer.style.display = 'block';
-      const w = host.clientWidth;
-      const h = host.clientHeight;
       for (const { el, pos } of labelNodes) {
         tmpVec.copy(pos).project(camera);
         if (tmpVec.z > 1 || tmpVec.x < -1.08 || tmpVec.x > 1.08 || tmpVec.y < -1.08 || tmpVec.y > 1.08) {
           el.style.opacity = '0';
           el.style.pointerEvents = 'none';
+          el.tabIndex = -1;
+          el.setAttribute('aria-hidden', 'true');
         } else {
-          el.style.left = `${(tmpVec.x * 0.5 + 0.5) * w}px`;
-          el.style.top = `${(-tmpVec.y * 0.5 + 0.5) * h}px`;
+          el.style.left = `${(tmpVec.x * 0.5 + 0.5) * viewW}px`;
+          el.style.top = `${(-tmpVec.y * 0.5 + 0.5) * viewH}px`;
           el.style.opacity = '1';
           el.style.pointerEvents = 'auto';
+          el.tabIndex = 0;
+          el.removeAttribute('aria-hidden');
         }
       }
     };
@@ -891,7 +958,10 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
     // =========================================================================
     // IMPERATIVE SCENE API (Time of Day, Presets, Layers, Ground Texture, OSM)
     // =========================================================================
+    let currentTimeMode: TimeOfDayMode = timeOfDay;
+
     const applyTime = (mode: TimeOfDayMode) => {
+      currentTimeMode = mode;
       if (mode === 'day') {
         (scene.background as THREE.Color).setHex(0x9bd0f5);
         if (scene.fog) scene.fog.color.setHex(0xb9dcf4);
@@ -903,6 +973,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         sunLight.position.set(180, 290, 150);
         rimLight.intensity = 0.32;
         buildingMats.forEach((m) => (m.emissiveIntensity = 0.03));
+        simWindowMats.forEach((m) => (m.emissiveIntensity = 0.04));
         parcelGlowMats.forEach((m) => (m.emissiveIntensity = 0.28));
         renderer.toneMappingExposure = 1.04;
       } else if (mode === 'sunset') {
@@ -916,6 +987,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         sunLight.position.set(-280, 95, 140);
         rimLight.intensity = 0.28;
         buildingMats.forEach((m) => (m.emissiveIntensity = 0.24));
+        simWindowMats.forEach((m) => (m.emissiveIntensity = 0.4));
         parcelGlowMats.forEach((m) => (m.emissiveIntensity = 0.65));
         renderer.toneMappingExposure = 1.0;
       } else {
@@ -929,11 +1001,12 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         sunLight.position.set(-160, 240, -190);
         rimLight.intensity = 0.28;
         buildingMats.forEach((m) => (m.emissiveIntensity = 0.46));
+        simWindowMats.forEach((m) => (m.emissiveIntensity = 0.85));
         parcelGlowMats.forEach((m) => (m.emissiveIntensity = 1.15));
         renderer.toneMappingExposure = 1.14;
       }
     };
-    applyTime(timeOfDay);
+    applyTime(currentTimeMode);
 
     const setGroundTexture = (canvas: HTMLCanvasElement | null, mode: GroundBasemapMode) => {
       if (groundMat.map) {
@@ -960,6 +1033,21 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
       groundMat.needsUpdate = true;
     };
 
+    const seatOsmOnTerrain = () => {
+      osmBuildingsGroup.children.forEach((child) => {
+        const ax = typeof child.userData.anchorX === 'number' ? child.userData.anchorX : 0;
+        const az = typeof child.userData.anchorZ === 'number' ? child.userData.anchorZ : 0;
+        child.position.y = terrainYAt(ax, az) + 0.04;
+      });
+      osmRoadsGroup.children.forEach((roadGroup) => {
+        roadGroup.children.forEach((seg) => {
+          const ax = typeof seg.userData.anchorX === 'number' ? seg.userData.anchorX : 0;
+          const az = typeof seg.userData.anchorZ === 'number' ? seg.userData.anchorZ : 0;
+          seg.position.y = terrainYAt(ax, az) + 0.09;
+        });
+      });
+    };
+
     const setOsmContext = (ctx: OsmContext3D) => {
       // Clear previous OSM geometry
       while (osmBuildingsGroup.children.length > 0) {
@@ -982,7 +1070,8 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         const bodyMat = new THREE.MeshStandardMaterial({
           color: b.isLandmark ? 0xf1f5f9 : buildingPalette[idx % buildingPalette.length],
           emissive: 0xfbbf24,
-          emissiveIntensity: timeOfDay === 'night' ? 0.45 : timeOfDay === 'sunset' ? 0.22 : 0.03,
+          emissiveIntensity:
+            currentTimeMode === 'night' ? 0.46 : currentTimeMode === 'sunset' ? 0.24 : 0.03,
           roughness: 0.48,
           metalness: 0.12,
         });
@@ -1004,7 +1093,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         osmBuildingsGroup.add(mesh);
       });
 
-      // Real OSM road ribbons
+      // Real OSM road ribbons draped per segment
       const roadMat = new THREE.MeshStandardMaterial({
         color: 0x2b323c,
         roughness: 0.9,
@@ -1013,15 +1102,41 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         opacity: 0.72,
       });
       ctx.roads.forEach((r) => {
-        const rMid = r.points[Math.floor(r.points.length / 2)] || { x: 0, z: 0 };
-        const rg = createRoadRibbonMesh(r.points, r.widthM, terrainYAt(rMid.x, rMid.z) + 0.09, roadMat);
-        rg.userData.anchorX = rMid.x;
-        rg.userData.anchorZ = rMid.z;
+        const rg = createRoadRibbonMesh(r.points, r.widthM, terrainYAt, roadMat);
         osmRoadsGroup.add(rg);
       });
+
+      seatOsmOnTerrain();
     };
 
-    // Real 3D Terrain Mesh Deformation + Topographic Contour Lines
+    // Track simulated house anchor + GSB line for terrain re-draping
+    let simHouseAnchor: { group: THREE.Group; cx: number; cz: number } | null = null;
+    let simGsbMeshRef: { mesh: THREE.Mesh; pts: LocalPointXZ[] } | null = null;
+    let simGsbLineRef: { line: THREE.Line; pts: LocalPointXZ[] } | null = null;
+
+    const drapeSimBuildingOnTerrain = () => {
+      if (simHouseAnchor) {
+        simHouseAnchor.group.position.y =
+          terrainYAt(simHouseAnchor.cx, simHouseAnchor.cz) + 0.16;
+      }
+      if (simGsbMeshRef) {
+        const maxCornerY = simGsbMeshRef.pts.reduce(
+          (acc, p) => Math.max(acc, terrainYAt(p.x, p.z)),
+          -Infinity
+        );
+        simGsbMeshRef.mesh.position.y = (Number.isFinite(maxCornerY) ? maxCornerY : 0) + 0.21;
+      }
+      if (simGsbLineRef) {
+        const pos = simGsbLineRef.line.geometry.attributes.position as THREE.BufferAttribute;
+        for (let i = 0; i < pos.count; i++) {
+          const pt = simGsbLineRef.pts[i % simGsbLineRef.pts.length];
+          pos.setY(i, terrainYAt(pt.x, pt.z) + 0.28);
+        }
+        pos.needsUpdate = true;
+      }
+    };
+
+    // Real 3D Terrain Mesh Deformation + Per-Vertex Parcel, Stake, Wall, OSM & Label Draping
     const applyTerrain = (
       grid: TerrainGrid3D | null,
       enabled: boolean,
@@ -1046,19 +1161,65 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
       groundGeo.computeBoundingSphere();
 
       outerPlane.position.y = minY - 0.6;
-      const centerTerrainY = terrainYAt(0, 0);
-      parcelGroup.position.y = centerTerrainY;
-      boundaryWallsGroup.position.y = centerTerrainY;
-      gridHelper.position.y = centerTerrainY + 0.08;
+      gridHelper.position.y = terrainYAt(0, 0) + 0.08;
       northCone.position.y = terrainYAt(0, -northDist) + 0.8;
 
-      // Seat OSM buildings & roads flush onto real terrain elevation
-      osmBuildingsGroup.children.forEach((child) => {
-        const ax = typeof child.userData.anchorX === 'number' ? child.userData.anchorX : 0;
-        const az = typeof child.userData.anchorZ === 'number' ? child.userData.anchorZ : 0;
-        child.position.y = terrainYAt(ax, az) + 0.04;
-      });
-      simBuildingGroup.position.y = centerTerrainY;
+      // Drape parcel outline, boundary walls, fill, stakes, sub-parcels, and pinpoint onto real slope
+      if (parcelData.vertices.length >= 3) {
+        let maxVertY = -Infinity;
+        for (const v of parcelData.vertices) {
+          const vy = terrainYAt(v.x, v.z);
+          if (vy > maxVertY) maxVertY = vy;
+        }
+        if (parcelFillMesh) {
+          parcelFillMesh.position.y = (Number.isFinite(maxVertY) ? maxVertY : 0) + 0.16;
+        }
+        if (parcelBottomLine) {
+          const bPos = parcelBottomLine.geometry.attributes.position as THREE.BufferAttribute;
+          for (let i = 0; i < bPos.count; i++) {
+            const v = parcelData.vertices[i % parcelData.vertices.length];
+            bPos.setY(i, terrainYAt(v.x, v.z) + 0.24);
+          }
+          bPos.needsUpdate = true;
+        }
+        if (parcelTopLine) {
+          const tPos = parcelTopLine.geometry.attributes.position as THREE.BufferAttribute;
+          for (let i = 0; i < tPos.count; i++) {
+            const v = parcelData.vertices[i % parcelData.vertices.length];
+            tPos.setY(i, terrainYAt(v.x, v.z) + parcelWallHeight + 0.18);
+          }
+          tPos.needsUpdate = true;
+        }
+        for (const wp of parcelWallPlanes) {
+          wp.mesh.position.y = terrainYAt(wp.mx, wp.mz) + parcelWallHeight / 2 + 0.16;
+        }
+        for (const st of parcelStakeGroups) {
+          st.group.position.y = terrainYAt(st.x, st.z) + 0.08;
+        }
+      }
+
+      for (const sp of subParcelGroups) {
+        const spMaxY = sp.pts.reduce((acc, p) => Math.max(acc, terrainYAt(p.x, p.z)), -Infinity);
+        sp.mesh.position.y = (Number.isFinite(spMaxY) ? spMaxY : 0) + sp.baseY;
+        const oPos = sp.outline.geometry.attributes.position as THREE.BufferAttribute;
+        for (let i = 0; i < oPos.count; i++) {
+          const pt = sp.pts[i % sp.pts.length];
+          oPos.setY(i, terrainYAt(pt.x, pt.z) + 0.72);
+        }
+        oPos.needsUpdate = true;
+      }
+
+      if (pinGroupRef) {
+        pinGroupRef.group.position.y = terrainYAt(pinGroupRef.x, pinGroupRef.z);
+      }
+
+      // Update floating 2D HTML label anchors to follow terrain slope
+      for (const node of labelNodes) {
+        node.pos.y = node.baseY + terrainYAt(node.pos.x, node.pos.z);
+      }
+
+      seatOsmOnTerrain();
+      drapeSimBuildingOnTerrain();
 
       // Rebuild 3D Contour Lines draped across terrain
       while (contourGroup.children.length > 0) {
@@ -1108,6 +1269,9 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         disposeObjectTree(c);
       }
       simWindowMats.length = 0;
+      simHouseAnchor = null;
+      simGsbMeshRef = null;
+      simGsbLineRef = null;
 
       if (!cfg.enabled || parcelData.vertices.length < 3) return;
 
@@ -1135,18 +1299,19 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         gsbMesh.rotation.x = -Math.PI / 2;
         gsbMesh.position.y = 0.21;
         simBuildingGroup.add(gsbMesh);
+        simGsbMeshRef = { mesh: gsbMesh, pts: insetXZ };
 
-        const gsbEdgePts = insetXZ.map((p) => new THREE.Vector3(p.x, 0.26, p.z));
+        const gsbEdgePts = insetXZ.map((p) => new THREE.Vector3(p.x, terrainYAt(p.x, p.z) + 0.28, p.z));
         gsbEdgePts.push(gsbEdgePts[0].clone());
-        simBuildingGroup.add(
-          new THREE.Line(
-            new THREE.BufferGeometry().setFromPoints(gsbEdgePts),
-            new THREE.LineBasicMaterial({ color: 0xfb7185 })
-          )
+        const gsbLine = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(gsbEdgePts),
+          new THREE.LineBasicMaterial({ color: 0xfb7185 })
         );
+        simBuildingGroup.add(gsbLine);
+        simGsbLineRef = { line: gsbLine, pts: insetXZ };
       }
 
-      // Compute oriented footprint inside GSB polygon for composite architectural building
+      // Compute inscribed footprint strictly contained inside GSB polygon
       let minX = Infinity,
         maxX = -Infinity,
         minZ = Infinity,
@@ -1159,8 +1324,27 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
       }
       const cx = insetXZ.reduce((a, p) => a + p.x, 0) / insetXZ.length;
       const cz = insetXZ.reduce((a, p) => a + p.z, 0) / insetXZ.length;
-      const bW = Math.max(3.5, Math.min(28, (maxX - minX) * 0.68));
-      const bD = Math.max(3.5, Math.min(28, (maxZ - minZ) * 0.68));
+      let bW = Math.min(28, (maxX - minX) * 0.72);
+      let bD = Math.min(28, (maxZ - minZ) * 0.72);
+
+      // Shrink proportionally until all 4 house corners stay strictly inside the GSB setback polygon
+      for (let iter = 0; iter < 12; iter++) {
+        const hw = bW / 2;
+        const hd = bD / 2;
+        const allInside =
+          isPointInPolyXZ(cx - hw, cz - hd, insetXZ) &&
+          isPointInPolyXZ(cx + hw, cz - hd, insetXZ) &&
+          isPointInPolyXZ(cx + hw, cz + hd, insetXZ) &&
+          isPointInPolyXZ(cx - hw, cz + hd, insetXZ);
+        if (allInside || Math.min(bW, bD) <= 2.2) break;
+        bW *= 0.88;
+        bD *= 0.88;
+      }
+      if (Math.min(bW, bD) < 2.0) {
+        drapeSimBuildingOnTerrain();
+        return;
+      }
+
       const floorH = 3.2;
       const totalH = Math.max(1, Math.min(4, cfg.floors)) * floorH;
 
@@ -1171,12 +1355,13 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
       const winMat = new THREE.MeshStandardMaterial({
         color: 0x1e3a5f,
         emissive: 0xf59e0b,
-        emissiveIntensity: timeOfDay === 'night' ? 0.85 : timeOfDay === 'sunset' ? 0.4 : 0.04,
+        emissiveIntensity:
+          currentTimeMode === 'night' ? 0.85 : currentTimeMode === 'sunset' ? 0.4 : 0.04,
         roughness: 0.14,
         metalness: 0.55,
       });
+      // Track strictly in simWindowMats (never mix with OSM buildingMats to avoid leaked references)
       simWindowMats.push(winMat);
-      buildingMats.push(winMat);
 
       // 1. Concrete Foundation Plinth
       const plinth = new THREE.Mesh(new THREE.BoxGeometry(bW + 0.5, 0.55, bD + 0.5), plinthMat);
@@ -1236,7 +1421,11 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         });
         const roof = new THREE.Mesh(roofGeo, roofMat);
         roof.rotation.y = Math.PI / 4;
-        roof.scale.set((bW + 1.1) / (Math.hypot(bW + 1.1, bD + 1.1) * 0.707), 1, (bD + 1.1) / (Math.hypot(bW + 1.1, bD + 1.1) * 0.707));
+        roof.scale.set(
+          (bW + 1.1) / (Math.hypot(bW + 1.1, bD + 1.1) * 0.707),
+          1,
+          (bD + 1.1) / (Math.hypot(bW + 1.1, bD + 1.1) * 0.707)
+        );
         roof.position.y = roofBaseY + 0.18 + roofH / 2;
         roof.castShadow = true;
         roof.receiveShadow = true;
@@ -1252,16 +1441,17 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         house.add(parapet);
 
         const deck = new THREE.Mesh(
-          new THREE.BoxGeometry(bW - 0.4, 0.12, bD - 0.4),
+          new THREE.BoxGeometry(Math.max(0.6, bW - 0.4), 0.12, Math.max(0.6, bD - 0.4)),
           new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.88 })
         );
         deck.position.y = roofBaseY + 0.72;
         house.add(deck);
       }
 
-      house.position.set(cx, 0.16, cz);
+      house.position.set(cx, terrainYAt(cx, cz) + 0.16, cz);
       simBuildingGroup.add(house);
-      simBuildingGroup.position.y = terrainYAt(0, 0);
+      simHouseAnchor = { group: house, cx, cz };
+      drapeSimBuildingOnTerrain();
     };
 
     sceneApiRef.current = {
@@ -1300,30 +1490,32 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
       applyTerrain,
       applySimBuilding,
       getMaxTextureSize: () => renderer.capabilities.maxTextureSize || 2048,
-      capturePng: () => {
+      capturePngBlob: () => {
         renderer.render(scene, camera);
-        return renderer.domElement.toDataURL('image/png');
+        return new Promise<Blob | null>((resolve) =>
+          renderer.domElement.toBlob((b) => resolve(b), 'image/png')
+        );
       },
     };
 
-    // Resize observer
+    // Resize observer (updates cached viewW/viewH once per resize)
     const resizeObserver = new ResizeObserver(() => {
-      const w = Math.max(280, host.clientWidth);
-      const h = Math.max(300, host.clientHeight);
-      camera.aspect = w / h;
+      viewW = Math.max(280, host.clientWidth);
+      viewH = Math.max(300, host.clientHeight);
+      camera.aspect = viewW / viewH;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      renderer.setSize(viewW, viewH);
     });
     resizeObserver.observe(host);
 
-    // Animation loop
+    // Animation loop (respects prefers-reduced-motion)
     let animId = 0;
     const clock = new THREE.Clock();
     const animate = () => {
       animId = requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
 
-      const lerp = 0.09;
+      const lerp = prefersReducedMotion ? 1 : 0.09;
       camState.theta += (camState.goalTheta - camState.theta) * lerp;
       camState.phi += (camState.goalPhi - camState.phi) * lerp;
       camState.radius += (camState.goalRadius - camState.radius) * lerp;
@@ -1331,7 +1523,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
       applyCameraImmediate();
 
       if (pinOrb) {
-        pinOrb.position.y = 5.6 + Math.sin(t * 2.6) * 0.45;
+        pinOrb.position.y = prefersReducedMotion ? 5.6 : 5.6 + Math.sin(t * 2.6) * 0.45;
       }
 
       updateLabels();
@@ -1349,6 +1541,8 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
       host.removeEventListener('wheel', onWheel);
       host.removeEventListener('touchstart', onTouchStart);
       host.removeEventListener('touchmove', onTouchMove);
+      host.removeEventListener('touchend', onTouchEnd);
+      host.removeEventListener('touchcancel', onTouchEnd);
       sceneApiRef.current = null;
       disposeObjectTree(scene);
       renderer.dispose();
@@ -1402,10 +1596,10 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
     return () => ctrl.abort();
   }, [parcelData]);
 
-  // Apply 3D terrain relief & contours whenever grid or settings change
+  // Apply 3D terrain relief & contours whenever grid, settings, or scene rebuilds
   useEffect(() => {
     sceneApiRef.current?.applyTerrain(terrainGrid, showTerrain3D, terrainExag, showContours);
-  }, [terrainGrid, showTerrain3D, terrainExag, showContours]);
+  }, [terrainGrid, showTerrain3D, terrainExag, showContours, parcelData]);
 
   // Apply 3D GSB setback + simulated architectural building
   useEffect(() => {
@@ -1417,7 +1611,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
     });
   }, [showSimBuilding, simGsbM, simFloors, simRoofStyle, parcelData]);
 
-  // Close quick basemap menu on outside click
+  // Close quick basemap menu on outside click or Escape key
   useEffect(() => {
     if (!basemapMenuOpen) return;
     const onDown = (e: PointerEvent) => {
@@ -1425,8 +1619,15 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         setBasemapMenuOpen(false);
       }
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setBasemapMenuOpen(false);
+    };
     window.addEventListener('pointerdown', onDown);
-    return () => window.removeEventListener('pointerdown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
   }, [basemapMenuOpen]);
 
   // Load HD Google / Esri / OSM ground texture whenever parcelData or basemapMode changes
@@ -1490,16 +1691,13 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
     sceneApiRef.current?.applyPreset(key);
   }, []);
 
-  const handleDownloadPng = useCallback(() => {
-    const dataUrl = sceneApiRef.current?.capturePng();
-    if (!dataUrl) {
+  const handleDownloadPng = useCallback(async () => {
+    const blob = await sceneApiRef.current?.capturePngBlob();
+    if (!blob) {
       onNotify?.('Kanvas 3D belum siap diunduh.', 'warning');
       return;
     }
-    const a = document.createElement('a');
-    a.href = dataUrl;
-    a.download = `visualisasi-3d-bidang-${Date.now()}.png`;
-    a.click();
+    triggerDownload(blob, `visualisasi-3d-bidang-${Date.now()}.png`);
     onNotify?.('Gambar Visualisasi 3D (.png) berhasil diunduh.', 'success');
   }, [onNotify]);
 
@@ -1675,9 +1873,9 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setTimeOfDay(item.id)}
-                className={`inline-flex min-h-[34px] items-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-[36px] items-center gap-1 rounded-xl px-2.5 text-xs font-semibold transition-colors ${
                   active
-                    ? 'bg-amber-400 text-slate-950'
+                    ? 'bg-amber-400 text-slate-950 hc-active'
                     : 'text-slate-200 hover:bg-slate-700/60'
                 }`}
               >
@@ -1689,13 +1887,17 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         </div>
       </div>
 
-      {/* Right Collapsible Layer GIS Panel */}
-      <aside className="pointer-events-none absolute top-24 right-3 z-20 flex flex-col items-end gap-2 sm:top-20">
+      {/* Right Collapsible Layer GIS Panel (div role="region" avoids hc-mode aside black-block override) */}
+      <div
+        role="region"
+        aria-label="Panel Layer GIS 3D"
+        className="pointer-events-none absolute top-32 right-3 bottom-40 z-20 flex flex-col items-end gap-2 sm:top-20 sm:bottom-20"
+      >
         <button
           type="button"
           onClick={() => setPanelOpen((v) => !v)}
           aria-expanded={panelOpen}
-          className="pointer-events-auto inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-400/25 bg-slate-900/80 px-3 text-xs font-semibold text-slate-100 shadow-lg backdrop-blur-md hover:bg-slate-800/90"
+          className="pointer-events-auto inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-400/25 bg-slate-900/80 px-3 text-xs font-semibold text-slate-100 shadow-lg backdrop-blur-md hover:bg-slate-800/90"
         >
           <Layers className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
           <span>Layer GIS</span>
@@ -1707,7 +1909,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
         </button>
 
         {panelOpen && (
-          <div className="pointer-events-auto flex w-60 flex-col gap-2 rounded-2xl border border-slate-400/25 bg-slate-900/85 p-3 text-xs text-slate-200 shadow-xl backdrop-blur-md">
+          <div className="workspace-scroll pointer-events-auto flex max-h-full w-60 flex-col gap-2 overflow-y-auto rounded-2xl border border-slate-400/25 bg-slate-900/85 p-3 text-xs text-slate-200 shadow-xl backdrop-blur-md">
             {parcelData.isGeo && (
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -1728,11 +1930,11 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                         aria-pressed={active}
                         title={bm.description}
                         onClick={() => setBasemapMode(bm.id)}
-                        className={`inline-flex min-h-[30px] items-center justify-between gap-1 rounded-lg px-2 text-left text-[11px] font-semibold transition-colors ${
+                        className={`inline-flex min-h-[32px] items-center justify-between gap-1 rounded-lg px-2 text-left text-[11px] font-semibold transition-colors ${
                           bm.id === 'schematic' ? 'col-span-2 justify-center' : ''
                         } ${
                           active
-                            ? 'bg-amber-400 text-slate-950'
+                            ? 'bg-amber-400 text-slate-950 hc-active'
                             : 'bg-slate-800/80 text-slate-200 hover:bg-slate-700'
                         }`}
                       >
@@ -1765,7 +1967,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                 type="checkbox"
                 checked={showGrid}
                 onChange={(e) => setShowGrid(e.target.checked)}
-                className="h-3.5 w-3.5 cursor-pointer accent-amber-400"
+                className="h-4 w-4 cursor-pointer accent-amber-400"
               />
             </label>
             <label className="flex cursor-pointer items-center justify-between hover:text-white">
@@ -1774,7 +1976,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                 type="checkbox"
                 checked={showLabels}
                 onChange={(e) => setShowLabels(e.target.checked)}
-                className="h-3.5 w-3.5 cursor-pointer accent-amber-400"
+                className="h-4 w-4 cursor-pointer accent-amber-400"
               />
             </label>
             <label className="flex cursor-pointer items-center justify-between hover:text-white">
@@ -1783,7 +1985,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                 type="checkbox"
                 checked={showBoundaryWalls}
                 onChange={(e) => setShowBoundaryWalls(e.target.checked)}
-                className="h-3.5 w-3.5 cursor-pointer accent-amber-400"
+                className="h-4 w-4 cursor-pointer accent-amber-400"
               />
             </label>
             {parcelData.isGeo && (
@@ -1796,7 +1998,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                     type="checkbox"
                     checked={showBuildings}
                     onChange={(e) => setShowBuildings(e.target.checked)}
-                    className="h-3.5 w-3.5 cursor-pointer accent-amber-400"
+                    className="h-4 w-4 cursor-pointer accent-amber-400"
                   />
                 </label>
                 <label className="flex cursor-pointer items-center justify-between hover:text-white">
@@ -1805,7 +2007,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                     type="checkbox"
                     checked={showRoads}
                     onChange={(e) => setShowRoads(e.target.checked)}
-                    className="h-3.5 w-3.5 cursor-pointer accent-amber-400"
+                    className="h-4 w-4 cursor-pointer accent-amber-400"
                   />
                 </label>
               </>
@@ -1821,7 +2023,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                     type="checkbox"
                     checked={showTerrain3D}
                     onChange={(e) => setShowTerrain3D(e.target.checked)}
-                    className="h-3.5 w-3.5 cursor-pointer accent-amber-400"
+                    className="h-4 w-4 cursor-pointer accent-amber-400"
                   />
                 </label>
                 {showTerrain3D && (
@@ -1832,7 +2034,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                         type="checkbox"
                         checked={showContours}
                         onChange={(e) => setShowContours(e.target.checked)}
-                        className="h-3 w-3 cursor-pointer accent-amber-400"
+                        className="h-3.5 w-3.5 cursor-pointer accent-amber-400"
                       />
                     </label>
                     <div className="flex items-center justify-between text-[10px] text-slate-400">
@@ -1842,10 +2044,11 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                           <button
                             key={ex}
                             type="button"
+                            aria-pressed={terrainExag === ex}
                             onClick={() => setTerrainExag(ex)}
                             className={`rounded px-1.5 py-0.5 font-mono-num font-bold ${
                               terrainExag === ex
-                                ? 'bg-amber-400 text-slate-950'
+                                ? 'bg-amber-400 text-slate-950 hc-active'
                                 : 'bg-slate-700 text-slate-200 hover:bg-slate-600'
                             }`}
                           >
@@ -1876,21 +2079,26 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                     type="checkbox"
                     checked={showSimBuilding}
                     onChange={(e) => setShowSimBuilding(e.target.checked)}
-                    className="h-3.5 w-3.5 cursor-pointer accent-rose-400"
+                    className="h-4 w-4 cursor-pointer accent-rose-400"
                   />
                 </label>
                 {showSimBuilding && (
                   <div className="mt-1.5 space-y-1.5 rounded-lg bg-slate-800/80 p-2 text-[11px]">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-slate-300">GSB (m)</span>
+                      <label htmlFor="parcel3d-sim-gsb" className="text-slate-300">
+                        GSB (m)
+                      </label>
                       <input
+                        id="parcel3d-sim-gsb"
+                        name="simGsbM"
                         type="number"
                         min={0}
                         max={15}
                         step={0.5}
                         value={simGsbM}
+                        aria-label="Jarak Garis Sempadan Bangunan dalam meter"
                         onChange={(e) => setSimGsbM(Math.max(0, Number(e.target.value) || 0))}
-                        className="h-6 w-14 rounded bg-slate-900 px-1.5 font-mono-num text-right text-white border border-slate-600"
+                        className="h-7 w-14 rounded border border-slate-600 bg-slate-900 px-1.5 text-right font-mono-num text-white"
                       />
                     </div>
                     <div className="flex items-center justify-between gap-2">
@@ -1900,10 +2108,11 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                           <button
                             key={fl}
                             type="button"
+                            aria-pressed={simFloors === fl}
                             onClick={() => setSimFloors(fl)}
-                            className={`h-6 w-6 rounded font-mono-num text-[11px] font-bold ${
+                            className={`h-7 w-7 rounded font-mono-num text-[11px] font-bold ${
                               simFloors === fl
-                                ? 'bg-amber-400 text-slate-950'
+                                ? 'bg-amber-400 text-slate-950 hc-active'
                                 : 'bg-slate-700 text-slate-200 hover:bg-slate-600'
                             }`}
                           >
@@ -1924,10 +2133,11 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                           <button
                             key={rf.id}
                             type="button"
+                            aria-pressed={simRoofStyle === rf.id}
                             onClick={() => setSimRoofStyle(rf.id)}
-                            className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                            className={`rounded px-2 py-1 text-[10px] font-bold ${
                               simRoofStyle === rf.id
-                                ? 'bg-amber-400 text-slate-950'
+                                ? 'bg-amber-400 text-slate-950 hc-active'
                                 : 'bg-slate-700 text-slate-200 hover:bg-slate-600'
                             }`}
                           >
@@ -1937,9 +2147,16 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                       </div>
                     </div>
                     {simGsbSummary && (
-                      <div className="border-t border-slate-700 pt-1 font-mono-num text-[10px] text-rose-300">
-                        Area Bangun: {formatAreaCompact(simGsbSummary.buildArea)} · KDB{' '}
-                        {simGsbSummary.kdb.toFixed(0)}%
+                      <div className="space-y-0.5 border-t border-slate-700 pt-1 font-mono-num text-[10px] text-rose-300">
+                        <div>
+                          Area Bangun: {formatAreaCompact(simGsbSummary.buildArea)} · KDB{' '}
+                          {simGsbSummary.kdb.toFixed(0)}%
+                        </div>
+                        {simGsbSummary.isConcave && (
+                          <div className="font-sans text-[10px] text-amber-300">
+                            Catatan: bentuk bidang cekung (L/U), GSB indikatif.
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1953,7 +2170,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                 type="checkbox"
                 checked={showShadows}
                 onChange={(e) => setShowShadows(e.target.checked)}
-                className="h-3.5 w-3.5 cursor-pointer accent-amber-400"
+                className="h-4 w-4 cursor-pointer accent-amber-400"
               />
             </label>
 
@@ -1961,7 +2178,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
               <button
                 type="button"
                 onClick={onOpen2DMap}
-                className="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg bg-slate-800 px-2.5 text-xs font-semibold text-amber-300 hover:bg-slate-700"
+                className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg bg-slate-800 px-2.5 text-xs font-semibold text-amber-300 hover:bg-slate-700"
               >
                 <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Edit Ploting di Peta 2D</span>
@@ -1973,11 +2190,11 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
             </div>
           </div>
         )}
-      </aside>
+      </div>
 
       {/* Selected Vertex / Edge / Sub-Parcel Info Card */}
       {selectedInfo && (
-        <div className="pointer-events-auto absolute bottom-20 left-3 z-20 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-slate-400/25 bg-slate-900/85 p-3.5 text-white shadow-xl backdrop-blur-md">
+        <div className="pointer-events-auto absolute bottom-36 left-3 z-20 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-slate-400/25 bg-slate-900/85 p-3.5 text-white shadow-xl backdrop-blur-md sm:bottom-20">
           <div className="flex items-start justify-between gap-2">
             <div>
               <div className="text-[10px] font-bold uppercase tracking-wider text-amber-400">
@@ -2040,7 +2257,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                           }}
                           className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition-colors ${
                             active
-                              ? 'bg-amber-400 text-slate-950 font-bold'
+                              ? 'bg-amber-400 font-bold text-slate-950 hc-active'
                               : 'text-slate-200 hover:bg-slate-800'
                           }`}
                         >
@@ -2061,7 +2278,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                             </div>
                             <div
                               className={`truncate text-[10px] ${
-                                active ? 'text-slate-900/80 font-medium' : 'text-slate-400'
+                                active ? 'font-medium text-slate-900/80' : 'text-slate-400'
                               }`}
                             >
                               {bm.description}
@@ -2115,10 +2332,11 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                 <button
                   key={preset.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => handleSelectPreset(preset.id)}
-                  className={`min-h-[34px] whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold transition-colors ${
+                  className={`min-h-[36px] whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold transition-colors ${
                     active
-                      ? 'bg-amber-400 text-slate-950'
+                      ? 'bg-amber-400 text-slate-950 hc-active'
                       : 'text-slate-200 hover:bg-slate-700/60'
                   }`}
                 >
@@ -2129,9 +2347,9 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
             <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-slate-600/80" />
             <button
               type="button"
-              onClick={handleDownloadPng}
+              onClick={() => void handleDownloadPng()}
               title="Simpan tampilan 3D sebagai gambar PNG"
-              className="inline-flex min-h-[34px] items-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold text-emerald-300 hover:bg-slate-700/60"
+              className="inline-flex min-h-[36px] items-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold text-emerald-300 hover:bg-slate-700/60"
             >
               <Camera className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>PNG</span>

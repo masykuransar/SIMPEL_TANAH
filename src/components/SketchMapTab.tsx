@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import {
   AlertTriangle,
   Box,
@@ -58,6 +59,7 @@ import {
   buildGeoJson,
   computeEdgeOutwardOffsetPx,
   computeSketchStats,
+  escapeHtml,
   formatAreaCompact,
   formatLengthCompact,
   generateBasemapSnapshotPng,
@@ -207,6 +209,32 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
   const [mapSearchHits, setMapSearchHits] = useState<
     Array<{ displayName: string; lat: number; lon: number }>
   >([]);
+  const mapSearchAbortRef = useRef<AbortController | null>(null);
+  const mapSearchFormRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    return () => {
+      mapSearchAbortRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (mapSearchHits.length === 0) return;
+    const onPointerDown = (ev: PointerEvent) => {
+      if (mapSearchFormRef.current && !mapSearchFormRef.current.contains(ev.target as Node)) {
+        setMapSearchHits([]);
+      }
+    };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setMapSearchHits([]);
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mapSearchHits.length]);
 
   // Single-scroll workbench docked side drawer
   const [sideTab, setSideTab] = useState<MapSideTab>('bhumi');
@@ -546,10 +574,13 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
     // 1) Draw divided sub-parcels first (if any)
     if (subParcels.length >= 2) {
       subParcels.forEach((sp) => {
+        const safeColor = /^#[0-9a-fA-F]{3,8}$/.test(String(sp.color || '').trim())
+          ? String(sp.color).trim()
+          : '#10b981';
         const latlngs = sp.points.map((p) => [p.y, p.x] as [number, number]);
         L.polygon(latlngs, {
           color: '#ffffff',
-          fillColor: sp.color,
+          fillColor: safeColor,
           fillOpacity: 0.35,
           weight: 2,
         }).addTo(vg);
@@ -561,9 +592,9 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
             interactive: false,
             icon: L.divIcon({
               className: 'sk-edge-label',
-              html: `<span style="color:${sp.color};font-weight:800;">${sp.label}</span>: ${sp.area.toFixed(
-                1
-              )} m²`,
+              html: `<span style="color:${safeColor};font-weight:800;">${escapeHtml(
+                sp.label
+              )}</span>: ${sp.area.toFixed(1)} m²`,
               iconSize: undefined,
             }),
           }).addTo(vg);
@@ -623,9 +654,10 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
         if (parts.length > 0) {
           const [ox, oy] =
             pts.length >= 3 ? computeEdgeOutwardOffsetPx(stats.mpts, i, edgeOffsetPx) : [0, -18];
+          const escapedText = escapeHtml(parts.join(' · '));
           const labelInner = isRef
-            ? `<span style="color:#0e7490;font-weight:800;">${parts.join(' · ')}</span>`
-            : parts.join(' · ');
+            ? `<span style="color:#0e7490;font-weight:800;">${escapedText}</span>`
+            : escapedText;
           L.marker([midLat, midLon], {
             interactive: false,
             icon: L.divIcon({
@@ -773,15 +805,16 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
     const startLat = georefOverlay.anchorLat;
     const startLon = georefOverlay.anchorLon;
 
-    // Draggable Center Anchor Pin
+    // Draggable Center Anchor Pin (avoid .sk-edge-label pointer-events: none)
     const anchorMarker = L.marker([startLat, startLon], {
       draggable: true,
       icon: L.divIcon({
-        className: 'sk-edge-label',
-        html: `<div style="display:inline-flex;align-items:center;gap:4px;background:#6d28d9;color:#fff;padding:3px 7px;border-radius:999px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);font-size:10px;font-weight:800;white-space:nowrap;cursor:move;">✦ GESER (${georefOverlay.areaM2.toFixed(
+        className: '',
+        html: `<div style="display:inline-flex;align-items:center;gap:4px;background:#6d28d9;color:#fff;padding:3px 7px;border-radius:999px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);font-size:10px;font-weight:800;white-space:nowrap;cursor:move;transform:translate(-50%,-50%);">✦ GESER (${georefOverlay.areaM2.toFixed(
           0
         )} m² · Indikatif)</div>`,
-        iconSize: undefined,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
       }),
     }).addTo(gg);
 
@@ -848,9 +881,10 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
       const dragPin = L.marker([startLat, startLon], {
         draggable: true,
         icon: L.divIcon({
-          className: 'sk-edge-label',
-          html: `<div style="display:inline-flex;align-items:center;gap:4px;background:#0369a1;color:#fff;padding:3px 8px;border-radius:999px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);font-size:10px;font-weight:800;white-space:nowrap;cursor:move;">✥ GESER SURAT UKUR</div>`,
-          iconSize: undefined,
+          className: '',
+          html: `<div style="display:inline-flex;align-items:center;gap:4px;background:#0369a1;color:#fff;padding:3px 8px;border-radius:999px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);font-size:10px;font-weight:800;white-space:nowrap;cursor:move;transform:translate(-50%,-50%);">✥ GESER SURAT UKUR</div>`,
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
         }),
       }).addTo(spg);
 
@@ -876,12 +910,22 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
     e?.preventDefault();
     const rawQ = mapSearchQuery.trim();
     if (!rawQ) return;
+    mapSearchAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    mapSearchAbortRef.current = ctrl;
     setMapSearchLoading(true);
     try {
-      const regionSuffix = [state.form.kabKota, state.form.provinsi].filter(Boolean).join(', ');
-      const fullQ = regionSuffix && !rawQ.toLowerCase().includes(state.form.kabKota.toLowerCase())
-        ? `${rawQ}, ${regionSuffix}, Indonesia`
-        : `${rawQ}, Indonesia`;
+      const kab = (state.form.kabKota || '').trim();
+      const prov = (state.form.provinsi || '').trim();
+      const regionSuffix = [kab, prov].filter(Boolean).join(', ');
+      const rawLower = rawQ.toLowerCase();
+      const alreadyHasRegion =
+        (kab.length > 0 && rawLower.includes(kab.toLowerCase())) ||
+        (prov.length > 0 && rawLower.includes(prov.toLowerCase()));
+      const fullQ =
+        regionSuffix && !alreadyHasRegion
+          ? `${rawQ}, ${regionSuffix}, Indonesia`
+          : `${rawQ}, Indonesia`;
       const qs = new URLSearchParams({
         format: 'jsonv2',
         countrycodes: 'id',
@@ -890,9 +934,11 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
       });
       const res = await fetch(`https://nominatim.openstreetmap.org/search?${qs.toString()}`, {
         headers: { Accept: 'application/json' },
+        signal: ctrl.signal,
       });
       if (!res.ok) throw new Error('search failed');
       const data = (await res.json()) as Array<{ lat?: string; lon?: string; display_name?: string }>;
+      if (ctrl.signal.aborted) return;
       const parsed = (Array.isArray(data) ? data : [])
         .filter((item) => item.lat && item.lon)
         .map((item) => ({
@@ -911,9 +957,13 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
         onNotify(`Peta diarahkan ke: ${parsed[0].displayName}`, 'success');
       }
     } catch {
-      onNotify('Gagal mencari alamat di peta. Periksa koneksi internet Anda.', 'warning');
+      if (!ctrl.signal.aborted) {
+        onNotify('Gagal mencari alamat di peta. Periksa koneksi internet Anda.', 'warning');
+      }
     } finally {
-      setMapSearchLoading(false);
+      if (!ctrl.signal.aborted) {
+        setMapSearchLoading(false);
+      }
     }
   };
 
@@ -1820,10 +1870,13 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                 <div className="flex flex-wrap items-center gap-1.5">
                   {sketch.mode === 'geo' && (
                     <form
+                      ref={mapSearchFormRef}
                       onSubmit={(e) => void handleSearchAddressOnMap(e)}
                       className="relative flex items-center"
                     >
                       <input
+                        id="map-address-search"
+                        name="mapAddressSearch"
                         type="text"
                         value={mapSearchQuery}
                         onChange={(e) => {
@@ -1838,7 +1891,8 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                         type="submit"
                         disabled={mapSearchLoading}
                         title="Cari lokasi di peta"
-                        className="inline-flex h-8 items-center justify-center rounded-r border border-l-0 border-slate-300 bg-[#183a63] px-2 text-white hover:bg-[#122c4d] disabled:opacity-60"
+                        aria-label="Cari lokasi di peta"
+                        className="inline-flex h-8 items-center justify-center rounded-r border border-l-0 border-slate-300 bg-[#183a63] px-2 text-white hover:bg-[#122c4d] disabled:opacity-60 hc-active"
                       >
                         {mapSearchLoading ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -1848,7 +1902,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                       </button>
 
                       {mapSearchHits.length > 0 && (
-                        <div className="absolute top-[calc(100%+4px)] left-0 z-[600] w-72 max-w-[80vw] rounded-md border border-slate-300 bg-white p-1 shadow-xl">
+                        <div className="absolute top-[calc(100%+4px)] left-0 z-[600] w-72 max-w-[80vw] rounded-md border border-slate-300 bg-white p-1 shadow-xl hc-card">
                           {mapSearchHits.map((hit, idx) => (
                             <button
                               key={idx}
@@ -1858,9 +1912,9 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                                 setMapSearchHits([]);
                                 onNotify(`Peta diarahkan ke ${hit.displayName}`, 'info');
                               }}
-                              className="flex w-full items-start gap-1.5 rounded px-2 py-1.5 text-left text-[11px] text-slate-700 hover:bg-slate-100"
+                              className="flex w-full items-start gap-1.5 rounded px-2 py-1.5 text-left text-[11px] text-slate-700 hover:bg-slate-100 hc-card"
                             >
-                              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#183a63]" />
+                              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#183a63]" aria-hidden="true" />
                               <span className="line-clamp-2">{hit.displayName}</span>
                             </button>
                           ))}

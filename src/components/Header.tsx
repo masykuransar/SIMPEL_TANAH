@@ -170,7 +170,7 @@ export const Header: React.FC<HeaderProps> = ({
             <span className="block truncate text-sm font-bold tracking-tight text-slate-900 sm:text-base">
               Sahabat Tanah
             </span>
-            <span className="hidden truncate text-xs font-medium text-slate-600 sm:block lg:hidden xl:block hc-muted">
+            <span className="hidden truncate text-xs font-medium text-slate-600 sm:block lg:hidden 2xl:block hc-muted">
               Layanan Pertanahan Indonesia
             </span>
           </span>
@@ -189,7 +189,7 @@ export const Header: React.FC<HeaderProps> = ({
                 {idx > 0 && (
                   <span
                     aria-hidden="true"
-                    className="hidden h-px w-3 bg-slate-300 xl:block"
+                    className="hidden h-px w-2.5 bg-slate-300 2xl:block"
                   />
                 )}
                 <button
@@ -199,7 +199,7 @@ export const Header: React.FC<HeaderProps> = ({
                     setOpenMenu(null);
                   }}
                   aria-current={isActive ? 'step' : undefined}
-                  className={`inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-sm font-semibold transition-colors xl:gap-2 xl:px-3 ${
+                  className={`inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-sm font-semibold transition-colors 2xl:gap-2 2xl:px-3 ${
                     isActive
                       ? 'bg-[var(--action-primary)] text-white hc-active'
                       : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
@@ -210,8 +210,8 @@ export const Header: React.FC<HeaderProps> = ({
                       isActive
                         ? 'bg-[#f3d17c] text-[var(--action-primary)]'
                         : isDone
-                        ? 'bg-[var(--state-healthy)] text-white'
-                        : 'border border-slate-300 bg-slate-100 text-slate-800'
+                        ? 'bg-[var(--state-healthy)] text-white hc-active'
+                        : 'border border-slate-300 bg-slate-100 text-slate-800 hc-card'
                     }`}
                   >
                     {isDone && !isActive ? (
@@ -220,8 +220,8 @@ export const Header: React.FC<HeaderProps> = ({
                       item.step
                     )}
                   </span>
-                  <span className="xl:hidden">{item.shortLabel}</span>
-                  <span className="hidden xl:inline">{item.label}</span>
+                  <span className="2xl:hidden">{item.shortLabel}</span>
+                  <span className="hidden 2xl:inline">{item.label}</span>
                   {isDone && (
                     <span className="sr-only"> (data inti lengkap)</span>
                   )}
@@ -240,7 +240,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => toggleMenu('tools')}
               aria-expanded={openMenu === 'tools'}
               aria-haspopup="menu"
-              className={`inline-flex min-h-[44px] items-center gap-1 rounded-md border px-2 text-sm font-semibold transition-colors xl:gap-1.5 xl:px-3 ${
+              className={`inline-flex min-h-[44px] items-center gap-1 rounded-md border px-2 text-sm font-semibold transition-colors xl:px-2.5 2xl:gap-1.5 2xl:px-3 ${
                 isToolActive || openMenu === 'tools'
                   ? 'border-[var(--action-primary)] bg-[var(--action-primary)] text-white hc-active'
                   : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card'
@@ -316,7 +316,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => toggleMenu('display')}
               aria-expanded={openMenu === 'display'}
               aria-haspopup="menu"
-              className={`inline-flex min-h-[44px] items-center gap-1 rounded-md border px-2 text-sm font-semibold transition-colors xl:gap-1.5 xl:px-3 ${
+              className={`inline-flex min-h-[44px] items-center gap-1 rounded-md border px-2 text-sm font-semibold transition-colors xl:px-2.5 2xl:gap-1.5 2xl:px-3 ${
                 openMenu === 'display'
                   ? 'border-[#183a63] bg-slate-100 text-[#183a63] hc-active'
                   : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card'
@@ -392,7 +392,7 @@ export const Header: React.FC<HeaderProps> = ({
               onOpenGlossary();
               setOpenMenu(null);
             }}
-            className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-slate-300 bg-white px-2 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100 xl:gap-1.5 xl:px-3 hc-card"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-slate-300 bg-white px-2 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100 xl:px-2.5 2xl:gap-1.5 2xl:px-3 hc-card"
           >
             <BookOpen className="hidden h-4 w-4 shrink-0 xl:block" aria-hidden="true" />
             <span>Kamus</span>
@@ -404,7 +404,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => handleSelectTool('tab-feedback')}
             aria-current={isFeedbackActive ? 'page' : undefined}
             title="Wall Masukan Publik (UserJot)"
-            className={`inline-flex min-h-[44px] items-center gap-1 rounded-md border px-2 text-sm font-semibold transition-colors xl:gap-1.5 xl:px-3 ${
+            className={`inline-flex min-h-[44px] items-center gap-1 rounded-md border px-2 text-sm font-semibold transition-colors xl:px-2.5 2xl:gap-1.5 2xl:px-3 ${
               isFeedbackActive
                 ? 'border-[var(--action-primary)] bg-[var(--action-primary)] text-white hc-active'
                 : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card'
@@ -426,7 +426,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => toggleMenu('staff')}
               aria-expanded={openMenu === 'staff'}
               aria-haspopup="menu"
-              className={`inline-flex min-h-[44px] items-center gap-1 rounded-md border px-2 text-sm font-semibold transition-colors xl:gap-1.5 xl:px-3 ${
+              className={`inline-flex min-h-[44px] items-center gap-1 rounded-md border px-2 text-sm font-semibold transition-colors xl:px-2.5 2xl:gap-1.5 2xl:px-3 ${
                 resetArmed
                   ? 'border-[var(--action-destructive)] bg-[var(--action-destructive)] text-white'
                   : openMenu === 'staff'

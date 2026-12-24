@@ -468,6 +468,16 @@ export function buildParcelKml(
 // =========================================================================
 // .KML & .GPX IMPORTER (Google Earth, Avenza Maps, GPS Handheld Garmin)
 // =========================================================================
+function stripClosingDuplicate(pts: SketchPoint[]): SketchPoint[] {
+  if (
+    pts.length > 3 &&
+    Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) < 1e-7
+  ) {
+    return pts.slice(0, -1);
+  }
+  return pts;
+}
+
 export function parseKmlOrGpxText(rawText: string): {
   points: SketchPoint[];
   detectedFormat: 'KML' | 'GPX';
@@ -475,10 +485,78 @@ export function parseKmlOrGpxText(rawText: string): {
   const txt = String(rawText || '').trim();
   if (!txt) return null;
 
-  // KML <coordinates>lon,lat[,alt] ...</coordinates>
-  if (/<kml[\s>]/i.test(txt) || /<coordinates>/i.test(txt)) {
-    const coordBlocks = Array.from(txt.matchAll(/<coordinates[^>]*>([\s\S]*?)<\/coordinates>/gi));
-    const bestRing: SketchPoint[] = [];
+  // Prefer native DOMParser for namespace-safe KML & GPX parsing
+  if (typeof DOMParser !== 'undefined') {
+    try {
+      const doc = new DOMParser().parseFromString(txt, 'application/xml');
+      const hasParseErr = doc.getElementsByTagName('parsererror').length > 0;
+      if (!hasParseErr) {
+        const rootName = (doc.documentElement?.localName || '').toLowerCase();
+
+        // KML: <coordinates>lon,lat[,alt] ...</coordinates> (supports kml:coordinates)
+        const coordEls = Array.from(doc.getElementsByTagNameNS('*', 'coordinates'));
+        if (rootName === 'kml' || coordEls.length > 0) {
+          let bestRing: SketchPoint[] = [];
+          for (const el of coordEls) {
+            const tokens = (el.textContent || '').trim().split(/\s+/).filter(Boolean);
+            const parsed: SketchPoint[] = [];
+            for (const tok of tokens) {
+              const parts = tok.split(',');
+              if (parts.length < 2) continue;
+              const lon = Number.parseFloat(parts[0]);
+              const lat = Number.parseFloat(parts[1]);
+              if (
+                Number.isFinite(lat) &&
+                Number.isFinite(lon) &&
+                Math.abs(lat) <= 90 &&
+                Math.abs(lon) <= 180
+              ) {
+                parsed.push({ x: lon, y: lat });
+              }
+            }
+            if (parsed.length > bestRing.length) {
+              bestRing = parsed;
+            }
+          }
+          if (bestRing.length > 0) {
+            return { points: stripClosingDuplicate(bestRing), detectedFormat: 'KML' };
+          }
+        }
+
+        // GPX: <trkpt>, <rtept>, <wpt> with lat/lon attributes
+        const gpxTags = ['trkpt', 'rtept', 'wpt'] as const;
+        for (const tag of gpxTags) {
+          const els = Array.from(doc.getElementsByTagNameNS('*', tag));
+          if (els.length === 0) continue;
+          const pts: SketchPoint[] = [];
+          for (const el of els) {
+            const lat = Number.parseFloat(el.getAttribute('lat') ?? '');
+            const lon = Number.parseFloat(el.getAttribute('lon') ?? '');
+            if (
+              Number.isFinite(lat) &&
+              Number.isFinite(lon) &&
+              Math.abs(lat) <= 90 &&
+              Math.abs(lon) <= 180
+            ) {
+              pts.push({ x: lon, y: lat });
+            }
+          }
+          if (pts.length > 0) {
+            return { points: stripClosingDuplicate(pts), detectedFormat: 'GPX' };
+          }
+        }
+      }
+    } catch {
+      // Fall through to safe fallback below for slightly malformed XML exports
+    }
+  }
+
+  // Fallback for non-strict XML KML snippets
+  const coordBlocks = Array.from(
+    txt.matchAll(/<(?:\w+:)?coordinates\b[^>]*>([\s\S]*?)<\/(?:\w+:)?coordinates>/gi)
+  );
+  if (coordBlocks.length > 0) {
+    let bestRing: SketchPoint[] = [];
     for (const m of coordBlocks) {
       const tokens = m[1].trim().split(/\s+/).filter(Boolean);
       const parsed: SketchPoint[] = [];
@@ -491,47 +569,30 @@ export function parseKmlOrGpxText(rawText: string): {
           parsed.push({ x: lon, y: lat });
         }
       }
-      if (parsed.length > bestRing.length) {
-        bestRing.length = 0;
-        bestRing.push(...parsed);
-      }
+      if (parsed.length > bestRing.length) bestRing = parsed;
     }
     if (bestRing.length > 0) {
-      // Drop duplicate closing point
-      if (
-        bestRing.length > 3 &&
-        Math.hypot(
-          bestRing[0].x - bestRing[bestRing.length - 1].x,
-          bestRing[0].y - bestRing[bestRing.length - 1].y
-        ) < 1e-7
-      ) {
-        bestRing.pop();
-      }
-      return { points: bestRing, detectedFormat: 'KML' };
+      return { points: stripClosingDuplicate(bestRing), detectedFormat: 'KML' };
     }
   }
 
-  // GPX <trkpt lat="..." lon="...">, <rtept>, <wpt>
-  if (/<gpx[\s>]/i.test(txt) || /<(trkpt|wpt|rtept)\b/i.test(txt)) {
-    const pts: SketchPoint[] = [];
-    const regex = /<(?:trkpt|rtept|wpt)\b[^>]*?\blat=["']([^"']+)["'][^>]*?\blon=["']([^"']+)["']|<(?:\w+)\b[^>]*?\blon=["']([^"']+)["'][^>]*?\blat=["']([^"']+)["']/gi;
-    let m: RegExpExecArray | null;
-    while ((m = regex.exec(txt)) !== null) {
-      const lat = Number.parseFloat(m[1] ?? m[4]);
-      const lon = Number.parseFloat(m[2] ?? m[3]);
-      if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
-        pts.push({ x: lon, y: lat });
-      }
+  // Fallback for non-strict GPX snippets (strictly restricted to trkpt/rtept/wpt tags)
+  const gpxPts: SketchPoint[] = [];
+  const tagRegex = /<(?:trkpt|rtept|wpt)\b([^>]*)>/gi;
+  let tagMatch: RegExpExecArray | null;
+  while ((tagMatch = tagRegex.exec(txt)) !== null) {
+    const attrs = tagMatch[1];
+    const latM = /\blat=["']([^"']+)["']/i.exec(attrs);
+    const lonM = /\blon=["']([^"']+)["']/i.exec(attrs);
+    if (!latM || !lonM) continue;
+    const lat = Number.parseFloat(latM[1]);
+    const lon = Number.parseFloat(lonM[1]);
+    if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+      gpxPts.push({ x: lon, y: lat });
     }
-    if (pts.length > 0) {
-      if (
-        pts.length > 3 &&
-        Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) < 1e-7
-      ) {
-        pts.pop();
-      }
-      return { points: pts, detectedFormat: 'GPX' };
-    }
+  }
+  if (gpxPts.length > 0) {
+    return { points: stripClosingDuplicate(gpxPts), detectedFormat: 'GPX' };
   }
 
   return null;

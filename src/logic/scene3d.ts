@@ -513,7 +513,11 @@ function getTileUrl(
   }
 }
 
-function loadCorsImage(url: string, signal?: AbortSignal): Promise<HTMLImageElement | null> {
+function loadCorsImage(
+  url: string,
+  signal?: AbortSignal,
+  timeoutMs = 5500
+): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     if (signal?.aborted) {
       resolve(null);
@@ -522,25 +526,32 @@ function loadCorsImage(url: string, signal?: AbortSignal): Promise<HTMLImageElem
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.decoding = 'async';
-    const onAbort = () => {
-      img.src = '';
-      resolve(null);
+    let settled = false;
+
+    const finish = (result: HTMLImageElement | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      if (!result) {
+        img.onload = null;
+        img.onerror = null;
+        img.src = '';
+      }
+      resolve(result);
     };
+
+    const onAbort = () => finish(null);
+    const timer = window.setTimeout(() => finish(null), timeoutMs);
     signal?.addEventListener('abort', onAbort, { once: true });
 
-    img.onload = () => {
-      signal?.removeEventListener('abort', onAbort);
-      resolve(img);
-    };
-    img.onerror = () => {
-      signal?.removeEventListener('abort', onAbort);
-      resolve(null);
-    };
+    img.onload = () => finish(img);
+    img.onerror = () => finish(null);
     img.src = url;
   });
 }
 
-// Small LRU cache of stitched basemap canvases so switching basemaps is instant
+// Small LRU cache of stitched basemap canvases so switching basemaps is instant without unbounded RAM growth
 const groundCanvasCache = new Map<string, HTMLCanvasElement>();
 
 function cacheGroundCanvas(key: string, canvas: HTMLCanvasElement): void {
@@ -548,7 +559,7 @@ function cacheGroundCanvas(key: string, canvas: HTMLCanvasElement): void {
     groundCanvasCache.delete(key);
   }
   groundCanvasCache.set(key, canvas);
-  if (groundCanvasCache.size > 8) {
+  if (groundCanvasCache.size > 4) {
     const oldestKey = groundCanvasCache.keys().next().value;
     if (oldestKey) groundCanvasCache.delete(oldestKey);
   }
@@ -686,6 +697,23 @@ export async function buildGroundTextureCanvas(
     result = await stitchTilesAtZoom(
       mode,
       zoom - 1,
+      westLon,
+      eastLon,
+      northLat,
+      southLat,
+      canvasSize,
+      signal
+    );
+  }
+
+  // Provider fallback if Google tiles fail CORS or rate-limit on kiosk/corporate networks
+  if (!signal?.aborted && !result.canvas && isGoogleBasemap(mode)) {
+    const fallbackMode: Exclude<GroundBasemapMode, 'schematic'> =
+      mode === 'google_street' || mode === 'google_terrain' ? 'osm' : 'esri_sat';
+    const fallbackZoom = Math.min(zoom, 17);
+    result = await stitchTilesAtZoom(
+      fallbackMode,
+      fallbackZoom,
       westLon,
       eastLon,
       northLat,
@@ -876,7 +904,12 @@ export async function fetchOsmContext3D(
         roads: roads.slice(0, 120),
         source: buildings.length > 0 || roads.length > 0 ? 'overpass' : 'empty',
       };
+      if (osmCache.has(cacheKey)) osmCache.delete(cacheKey);
       osmCache.set(cacheKey, result);
+      if (osmCache.size > 25) {
+        const oldestKey = osmCache.keys().next().value;
+        if (oldestKey) osmCache.delete(oldestKey);
+      }
       return result;
     } catch {
       // Try next Overpass mirror

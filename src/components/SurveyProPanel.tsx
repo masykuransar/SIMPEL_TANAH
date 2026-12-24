@@ -1,5 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import QRCode from 'qrcode';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -43,10 +42,6 @@ import {
   fetchParcelElevationSummary,
   type ParcelElevationSummary,
 } from '../logic/elevation';
-import {
-  downloadCartographicPdf,
-  downloadCartographicPng,
-} from '../logic/cartoMapExport';
 import { copyTextReliable, triggerDownload } from '../logic/exporters';
 
 export interface SurveyProLiveOverlay {
@@ -117,17 +112,28 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
   useEffect(() => {
     if (!showQrBox) return;
     let active = true;
-    void QRCode.toDataURL(mapsUrl, {
-      width: 220,
-      margin: 1,
-      color: { dark: '#0f172a', light: '#ffffff' },
-    }).then((url) => {
-      if (active) setQrDataUrl(url);
-    });
+    setQrDataUrl('');
+    void import('qrcode')
+      .then((mod) =>
+        mod.default.toDataURL(mapsUrl, {
+          width: 220,
+          margin: 1,
+          color: { dark: '#0f172a', light: '#ffffff' },
+        })
+      )
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) {
+          setQrDataUrl('');
+          onNotify('Gagal membuat QR Code lokasi.', 'warning');
+        }
+      });
     return () => {
       active = false;
     };
-  }, [showQrBox, mapsUrl]);
+  }, [showQrBox, mapsUrl, onNotify]);
 
   // 3. Bearing / Azimuth + Distance Reconstruction from Surat Ukur
   const [showBearingTool, setShowBearingTool] = useState(false);
@@ -176,31 +182,69 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
     });
   }, [sketch.points, isGeo, gsbFrontEdge, gsbFrontM, gsbSideM]);
 
-  // Push live overlays back to SketchMapTab
+  // Push live overlays back to SketchMapTab only when active or transitioning to cleared
+  const lastOverlayHadContentRef = useRef(false);
   useEffect(() => {
+    const bearingPoints = bearingPreview?.points ?? [];
+    const activeBearingAnchor = showBearingTool && isGeo ? effectiveAnchor : null;
+    const gsbPoints = gsbEnabled && gsbAnalysis ? gsbAnalysis.insetGeoPoints : [];
+    const hasActiveOverlay =
+      bearingPoints.length > 0 || activeBearingAnchor !== null || (gsbEnabled && gsbPoints.length > 0);
+
+    if (!hasActiveOverlay && !lastOverlayHadContentRef.current) {
+      return;
+    }
+    lastOverlayHadContentRef.current = hasActiveOverlay;
+
     onOverlayChange({
-      bearingPreviewPoints: bearingPreview?.points ?? [],
-      bearingAnchor: showBearingTool && isGeo ? effectiveAnchor : null,
-      gsbPoints: gsbEnabled && gsbAnalysis ? gsbAnalysis.insetGeoPoints : [],
+      bearingPreviewPoints: bearingPoints,
+      bearingAnchor: activeBearingAnchor,
+      gsbPoints,
       gsbVisible: gsbEnabled,
     });
   }, [bearingPreview, showBearingTool, isGeo, effectiveAnchor, gsbEnabled, gsbAnalysis, onOverlayChange]);
 
-  // 5. Elevation & Slope (mdpl)
+  // 5. Elevation & Slope (mdpl) with abort + auto-reset on parcel geometry change
   const [elevLoading, setElevLoading] = useState(false);
   const [elevSummary, setElevSummary] = useState<ParcelElevationSummary | null>(null);
+  const elevAbortRef = useRef<AbortController | null>(null);
+
+  const parcelElevKey = useMemo(() => {
+    const ptsKey = sketch.points.map((p) => `${p.x.toFixed(5)},${p.y.toFixed(5)}`).join(';');
+    const pinKey = sketch.pinpoint
+      ? `${sketch.pinpoint.lat.toFixed(5)},${sketch.pinpoint.lon.toFixed(5)}`
+      : '';
+    return `${sketch.mode}|${ptsKey}|${pinKey}`;
+  }, [sketch.mode, sketch.points, sketch.pinpoint]);
+
+  useEffect(() => {
+    elevAbortRef.current?.abort();
+    setElevSummary(null);
+    setElevLoading(false);
+  }, [parcelElevKey]);
+
+  useEffect(() => {
+    return () => {
+      elevAbortRef.current?.abort();
+    };
+  }, []);
 
   const handleFetchElevation = async () => {
     if (!isGeo || (sketch.points.length === 0 && !sketch.pinpoint)) {
       onNotify('Plot minimal 1 titik bidang atau Pinpoint pada peta terlebih dahulu.', 'warning');
       return;
     }
+    elevAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    elevAbortRef.current = ctrl;
     setElevLoading(true);
     try {
-      const res = await fetchParcelElevationSummary(sketch.points, {
-        lat: activeRefLat,
-        lon: activeRefLon,
-      });
+      const res = await fetchParcelElevationSummary(
+        sketch.points,
+        { lat: activeRefLat, lon: activeRefLon },
+        ctrl.signal
+      );
+      if (ctrl.signal.aborted) return;
       if (!res) {
         onNotify('Gagal mengambil data elevasi. Periksa koneksi internet Anda.', 'warning');
       } else {
@@ -211,29 +255,38 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
         );
       }
     } finally {
-      setElevLoading(false);
+      if (!ctrl.signal.aborted) {
+        setElevLoading(false);
+      }
     }
   };
 
-  // 6. Live Field GPS Averaging Tracker
+  // 6. Live Field GPS Averaging Tracker (StrictMode-safe)
   const [gpsActive, setGpsActive] = useState(false);
   const [gpsSamples, setGpsSamples] = useState<
     Array<{ lat: number; lon: number; accuracy: number }>
   >([]);
   const gpsWatchIdRef = useRef<number | null>(null);
 
-  const stopGpsTracker = () => {
+  const stopGpsTracker = useCallback(() => {
     if (gpsWatchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
       navigator.geolocation.clearWatch(gpsWatchIdRef.current);
       gpsWatchIdRef.current = null;
     }
     setGpsActive(false);
-  };
+  }, []);
+
+  useEffect(() => {
+    if (gpsActive && gpsSamples.length >= 8) {
+      stopGpsTracker();
+    }
+  }, [gpsActive, gpsSamples.length, stopGpsTracker]);
 
   useEffect(() => {
     return () => {
       if (gpsWatchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
         navigator.geolocation.clearWatch(gpsWatchIdRef.current);
+        gpsWatchIdRef.current = null;
       }
     };
   }, []);
@@ -243,25 +296,15 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
       onNotify('Perangkat ini tidak mendukung GPS Geolocation.', 'warning');
       return;
     }
+    stopGpsTracker();
     setGpsSamples([]);
     setGpsActive(true);
     gpsWatchIdRef.current = navigator.geolocation.watchPosition(
       (pos) => {
         const { latitude, longitude, accuracy } = pos.coords;
-        setGpsSamples((prev) => {
-          const next = [...prev, { lat: latitude, lon: longitude, accuracy: accuracy || 15 }].slice(
-            -10
-          );
-          if (next.length >= 8) {
-            // Auto-stop once 8 samples averaged
-            if (gpsWatchIdRef.current !== null) {
-              navigator.geolocation.clearWatch(gpsWatchIdRef.current);
-              gpsWatchIdRef.current = null;
-            }
-            setGpsActive(false);
-          }
-          return next;
-        });
+        setGpsSamples((prev) =>
+          [...prev, { lat: latitude, lon: longitude, accuracy: accuracy || 15 }].slice(-10)
+        );
       },
       () => {
         stopGpsTracker();
@@ -305,9 +348,12 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
       title: [state.form.kel, state.form.kec, state.form.kabKota].filter(Boolean).join(', '),
       setbackGeoPoints: gsbEnabled && gsbAnalysis ? gsbAnalysis.insetGeoPoints : undefined,
     });
+    const dxfName = isGeo
+      ? `bidang-tanah-tm3-${tm3ZoneId}-${Date.now()}.dxf`
+      : `bidang-tanah-lokal-${Date.now()}.dxf`;
     triggerDownload(
       new Blob([content], { type: 'application/dxf;charset=utf-8' }),
-      `bidang-tanah-tm3-${tm3ZoneId}-${Date.now()}.dxf`
+      dxfName
     );
     onNotify(`File AutoCAD .DXF berhasil diunduh (${zoneLabel}).`, 'success');
   };
@@ -337,6 +383,9 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
     }
     setExportingCarto(kind);
     try {
+      const { downloadCartographicPdf, downloadCartographicPng } = await import(
+        '../logic/cartoMapExport'
+      );
       const payload = {
         state,
         basemapMode:
@@ -377,16 +426,21 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
             <Printer className="h-4 w-4 text-[var(--action-primary)]" aria-hidden="true" />
             <span>Ekspor CAD/GIS &amp; Peta Cetak A4</span>
           </div>
-          <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-200">
+          <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 hc-card">
             TM-3° RI
           </span>
         </div>
 
         <div className="mt-2">
-          <label className="mb-1 block text-[11px] font-semibold text-slate-700">
+          <label
+            htmlFor="survey-tm3-zone"
+            className="mb-1 block text-[11px] font-semibold text-slate-700"
+          >
             Zona Proyeksi TM-3° BPN (Auto: {detectedZone.id})
           </label>
           <select
+            id="survey-tm3-zone"
+            name="tm3ZoneId"
             value={tm3ZoneId}
             onChange={(e) => {
               userPickedZoneRef.current = true;
@@ -407,7 +461,7 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
             type="button"
             disabled={exportingCarto !== null}
             onClick={() => void handleCartoExport('pdf')}
-            className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-md bg-[var(--action-primary)] px-2.5 font-bold text-white hover:bg-[var(--action-primary-hover)] disabled:opacity-60"
+            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-md bg-[var(--action-primary)] px-2.5 font-bold text-white hover:bg-[var(--action-primary-hover)] disabled:opacity-60 hc-active"
           >
             {exportingCarto === 'pdf' ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -420,7 +474,7 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
             type="button"
             disabled={exportingCarto !== null}
             onClick={() => void handleCartoExport('png')}
-            className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-md border border-[var(--action-primary)] bg-white px-2.5 font-bold text-[var(--action-primary)] hover:bg-slate-50 disabled:opacity-60"
+            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-md border border-[var(--action-primary)] bg-white px-2.5 font-bold text-[var(--action-primary)] hover:bg-slate-50 disabled:opacity-60 hc-card"
           >
             {exportingCarto === 'png' ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -433,7 +487,7 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
             type="button"
             onClick={handleDownloadDxf}
             title="Unduh AutoCAD DXF dalam koordinat meter TM-3° BPN"
-            className="inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-slate-50 px-2.5 font-semibold text-slate-800 hover:bg-slate-100"
+            className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-slate-50 px-2.5 font-semibold text-slate-800 hover:bg-slate-100 hc-card"
           >
             <Download className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
             <span>AutoCAD .DXF</span>
@@ -442,7 +496,7 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
             type="button"
             onClick={handleDownloadKml}
             title="Unduh Google Earth / Avenza Maps .KML"
-            className="inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-slate-50 px-2.5 font-semibold text-slate-800 hover:bg-slate-100"
+            className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-slate-50 px-2.5 font-semibold text-slate-800 hover:bg-slate-100 hc-card"
           >
             <Download className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
             <span>Google Earth .KML</span>
@@ -455,10 +509,10 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
             <button
               type="button"
               onClick={() => setShowQrBox((v) => !v)}
-              className={`inline-flex min-h-[32px] flex-1 items-center justify-center gap-1.5 rounded-md border px-2 font-semibold ${
+              className={`inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-md border px-2 font-semibold ${
                 showQrBox
-                  ? 'border-[var(--action-primary)] bg-sky-50 text-[var(--action-primary)]'
-                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'border-[var(--action-primary)] bg-sky-50 text-[var(--action-primary)] hc-active'
+                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hc-card'
               }`}
             >
               <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
@@ -468,7 +522,7 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
               href={streetViewUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-[32px] flex-1 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 font-semibold text-slate-700 hover:bg-slate-50"
+              className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 font-semibold text-slate-700 hover:bg-slate-50 hc-card"
             >
               <Eye className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
               <span>Street View</span>
@@ -478,7 +532,7 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
         )}
 
         {showQrBox && isGeo && (
-          <div className="mt-2.5 flex items-center gap-3 rounded-md border border-slate-200 bg-slate-50 p-2.5">
+          <div className="mt-2.5 flex items-center gap-3 rounded-md border border-slate-200 bg-slate-50 p-2.5 hc-surface">
             {qrDataUrl ? (
               <img
                 src={qrDataUrl}
@@ -486,13 +540,13 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
                 className="h-24 w-24 shrink-0 rounded border border-slate-200 bg-white p-1"
               />
             ) : (
-              <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded border border-slate-200 bg-white">
-                <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
+              <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded border border-slate-200 bg-white hc-card">
+                <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-hidden="true" />
               </div>
             )}
             <div className="min-w-0 flex-1 space-y-1.5">
               <div className="font-bold text-slate-900">Bagikan Titik Bidang</div>
-              <div className="font-mono-num truncate text-[11px] text-slate-600">
+              <div className="font-mono-num truncate text-[11px] text-slate-600 hc-muted">
                 {activeRefLat.toFixed(6)}, {activeRefLon.toFixed(6)}
               </div>
               <button
@@ -504,7 +558,7 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
                     ok ? 'success' : 'warning'
                   );
                 }}
-                className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-800 hover:bg-slate-100"
+                className="inline-flex min-h-[32px] items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-800 hover:bg-slate-100 hc-card"
               >
                 <Copy className="h-3 w-3" aria-hidden="true" />
                 <span>Salin Link Maps</span>
@@ -524,73 +578,78 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
           <button
             type="button"
             onClick={() => setShowBearingTool((v) => !v)}
-            className={`rounded px-2 py-1 text-[11px] font-bold ${
+            className={`min-h-[32px] rounded px-2.5 py-1 text-[11px] font-bold ${
               showBearingTool
-                ? 'bg-[var(--action-primary)] text-white'
-                : 'border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                ? 'bg-[var(--action-primary)] text-white hc-active'
+                : 'border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 hc-card'
             }`}
           >
             {showBearingTool ? 'Aktif' : 'Buka'}
           </button>
         </div>
-        <p className="mt-1 text-[11px] text-slate-600">
+        <p className="mt-1 text-[11px] text-slate-600 hc-muted">
           Gambar bidang langsung dari panjang sisi (m) &amp; azimuth (°) sertipikat lama, lalu putar &amp; geser di atas peta.
         </p>
 
         {showBearingTool && (
           <div className="mt-2.5 space-y-2.5 border-t border-slate-200 pt-2.5">
             <div className="space-y-1.5">
-              <div className="grid grid-cols-12 gap-1 text-[10px] font-bold uppercase text-slate-500">
+              <div className="grid grid-cols-12 gap-1 text-[10px] font-bold uppercase text-slate-500 hc-muted">
                 <span className="col-span-3">Sisi</span>
                 <span className="col-span-4">Panjang (m)</span>
                 <span className="col-span-4">Azimuth (°)</span>
                 <span className="col-span-1" />
               </div>
-              {legs.map((leg, idx) => (
-                <div key={leg.id} className="grid grid-cols-12 items-center gap-1">
-                  <span className="col-span-3 font-mono-num text-[11px] font-semibold text-slate-700">
-                    P{idx + 1}→P{idx === legs.length - 1 ? 1 : idx + 2}
-                  </span>
-                  <input
-                    type="number"
-                    min={0.5}
-                    step={0.5}
-                    value={leg.lengthM}
-                    onChange={(e) => {
-                      const val = Math.max(0.1, Number(e.target.value) || 0);
-                      setLegs((prev) =>
-                        prev.map((item) => (item.id === leg.id ? { ...item, lengthM: val } : item))
-                      );
-                    }}
-                    className="col-span-4 h-8 rounded border border-slate-300 px-1.5 font-mono-num text-xs"
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    max={360}
-                    step={1}
-                    value={leg.azimuthDeg}
-                    onChange={(e) => {
-                      const val = Number(e.target.value) || 0;
-                      setLegs((prev) =>
-                        prev.map((item) =>
-                          item.id === leg.id ? { ...item, azimuthDeg: val } : item
-                        )
-                      );
-                    }}
-                    className="col-span-4 h-8 rounded border border-slate-300 px-1.5 font-mono-num text-xs"
-                  />
-                  <button
-                    type="button"
-                    disabled={legs.length <= 3}
-                    onClick={() => setLegs((prev) => prev.filter((item) => item.id !== leg.id))}
-                    aria-label="Hapus sisi"
-                    className="col-span-1 flex h-8 items-center justify-center rounded text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-30"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
+              {legs.map((leg, idx) => {
+                const nextNum = idx === legs.length - 1 ? 1 : idx + 2;
+                return (
+                  <div key={leg.id} className="grid grid-cols-12 items-center gap-1">
+                    <span className="col-span-3 font-mono-num text-[11px] font-semibold text-slate-700">
+                      P{idx + 1}→P{nextNum}
+                    </span>
+                    <input
+                      type="number"
+                      min={0.5}
+                      step={0.5}
+                      value={leg.lengthM}
+                      aria-label={`Panjang sisi P${idx + 1} ke P${nextNum} dalam meter`}
+                      onChange={(e) => {
+                        const val = Math.max(0.1, Number(e.target.value) || 0);
+                        setLegs((prev) =>
+                          prev.map((item) => (item.id === leg.id ? { ...item, lengthM: val } : item))
+                        );
+                      }}
+                      className="col-span-4 h-8 rounded border border-slate-300 px-1.5 font-mono-num text-xs"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      max={360}
+                      step={1}
+                      value={leg.azimuthDeg}
+                      aria-label={`Azimuth sisi P${idx + 1} ke P${nextNum} dalam derajat`}
+                      onChange={(e) => {
+                        const val = Number(e.target.value) || 0;
+                        setLegs((prev) =>
+                          prev.map((item) =>
+                            item.id === leg.id ? { ...item, azimuthDeg: val } : item
+                          )
+                        );
+                      }}
+                      className="col-span-4 h-8 rounded border border-slate-300 px-1.5 font-mono-num text-xs"
+                    />
+                    <button
+                      type="button"
+                      disabled={legs.length <= 3}
+                      onClick={() => setLegs((prev) => prev.filter((item) => item.id !== leg.id))}
+                      aria-label={`Hapus sisi P${idx + 1} ke P${nextNum}`}
+                      className="col-span-1 flex h-8 items-center justify-center rounded text-slate-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-30"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
@@ -602,31 +661,32 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
                     { id: `l_${Date.now()}`, lengthM: 12, azimuthDeg: 0 },
                   ])
                 }
-                className="inline-flex items-center gap-1 rounded border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                className="inline-flex min-h-[34px] items-center gap-1 rounded border border-slate-300 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 hc-card"
               >
-                <Plus className="h-3 w-3" />
+                <Plus className="h-3 w-3" aria-hidden="true" />
                 <span>Tambah Sisi</span>
               </button>
               <button
                 type="button"
                 onClick={onStartPickBearingAnchor}
-                className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold ${
+                className={`inline-flex min-h-[34px] items-center gap-1 rounded border px-2.5 py-1 text-[11px] font-semibold ${
                   isPickingBearingAnchor
-                    ? 'border-amber-500 bg-amber-50 text-amber-900'
-                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                    ? 'border-amber-500 bg-amber-50 text-amber-900 hc-active'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hc-card'
                 }`}
               >
-                <Crosshair className="h-3 w-3" />
+                <Crosshair className="h-3 w-3" aria-hidden="true" />
                 <span>{isPickingBearingAnchor ? 'Klik Peta Sekarang...' : 'Geser Pusat di Peta'}</span>
               </button>
             </div>
 
             <div>
               <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
-                <span>Putar Orientasi di Peta</span>
+                <label htmlFor="survey-bearing-rot">Putar Orientasi di Peta</label>
                 <span className="font-mono-num text-[var(--action-primary)]">{bearingRotDeg}°</span>
               </div>
               <input
+                id="survey-bearing-rot"
                 type="range"
                 min={-180}
                 max={180}
@@ -642,13 +702,13 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
                 type="checkbox"
                 checked={applyBowditch}
                 onChange={(e) => setApplyBowditch(e.target.checked)}
-                className="h-3.5 w-3.5 accent-[var(--action-primary)]"
+                className="h-4 w-4 accent-[var(--action-primary)]"
               />
               <span>Terapkan koreksi penutup Bowditch otomatis</span>
             </label>
 
             {bearingPreview && (
-              <div className="rounded border border-sky-200 bg-sky-50/70 p-2 text-[11px] text-slate-800 space-y-1">
+              <div className="space-y-1 rounded border border-sky-200 bg-sky-50/70 p-2 text-[11px] text-slate-800 hc-surface">
                 <div className="flex justify-between">
                   <span>Pratinjau Luas:</span>
                   <strong className="font-mono-num">{formatAreaCompact(bearingPreview.areaM2)}</strong>
@@ -657,7 +717,7 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
                   <span>Keliling:</span>
                   <strong className="font-mono-num">{formatLengthCompact(bearingPreview.perimeterM)}</strong>
                 </div>
-                <div className="text-[10px] text-slate-600">{bearingPreview.closureRatioText}</div>
+                <div className="text-[10px] text-slate-600 hc-muted">{bearingPreview.closureRatioText}</div>
               </div>
             )}
 
@@ -669,7 +729,7 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
                 onApplyBearingPolygon(bearingPreview.points);
                 setShowBearingTool(false);
               }}
-              className="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-md bg-[var(--action-primary)] px-3 font-bold text-white hover:bg-[var(--action-primary-hover)] disabled:opacity-50"
+              className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-md bg-[var(--action-primary)] px-3 font-bold text-white hover:bg-[var(--action-primary-hover)] disabled:opacity-50 hc-active"
             >
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Terapkan Hasil Rekonstruksi ke Bidang</span>
@@ -690,24 +750,29 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
               type="checkbox"
               checked={gsbEnabled}
               onChange={(e) => setGsbEnabled(e.target.checked)}
-              className="h-3.5 w-3.5 accent-rose-600"
+              className="h-4 w-4 accent-rose-600"
             />
             <span>Tampilkan</span>
           </label>
         </div>
 
         {sketch.points.length < 3 ? (
-          <p className="mt-1.5 text-[11px] text-slate-500">
+          <p className="mt-1.5 text-[11px] text-slate-500 hc-muted">
             Plot minimal 3 patok bidang untuk menghitung area efektif bangunan (GSB &amp; KDB).
           </p>
         ) : (
           <div className="mt-2 space-y-2">
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="mb-0.5 block text-[10px] font-semibold text-slate-600">
+                <label
+                  htmlFor="survey-gsb-front"
+                  className="mb-0.5 block text-[10px] font-semibold text-slate-600 hc-muted"
+                >
                   GSB Depan / Jalan (m)
                 </label>
                 <input
+                  id="survey-gsb-front"
+                  name="gsbFrontM"
                   type="number"
                   min={0}
                   max={30}
@@ -718,10 +783,15 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
                 />
               </div>
               <div>
-                <label className="mb-0.5 block text-[10px] font-semibold text-slate-600">
+                <label
+                  htmlFor="survey-gsb-side"
+                  className="mb-0.5 block text-[10px] font-semibold text-slate-600 hc-muted"
+                >
                   Sempadan Samping/Blk (m)
                 </label>
                 <input
+                  id="survey-gsb-side"
+                  name="gsbSideM"
                   type="number"
                   min={0}
                   max={20}
@@ -734,10 +804,15 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
             </div>
 
             <div>
-              <label className="mb-0.5 block text-[10px] font-semibold text-slate-600">
+              <label
+                htmlFor="survey-gsb-edge"
+                className="mb-0.5 block text-[10px] font-semibold text-slate-600 hc-muted"
+              >
                 Pilih Sisi Hadap Jalan (GSB Utama)
               </label>
               <select
+                id="survey-gsb-edge"
+                name="gsbFrontEdge"
                 value={Math.min(gsbFrontEdge, sketch.points.length - 1)}
                 onChange={(e) => setGsbFrontEdge(Number(e.target.value))}
                 className="h-8 w-full rounded border border-slate-300 bg-white px-2 text-xs"
@@ -756,9 +831,9 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
             </div>
 
             {gsbAnalysis && (
-              <div className="space-y-1.5 rounded-md border border-slate-200 bg-slate-50 p-2 text-[11px]">
+              <div className="space-y-1.5 rounded-md border border-slate-200 bg-slate-50 p-2 text-[11px] hc-surface">
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-600">Luas Efektif Bangunan:</span>
+                  <span className="text-slate-600 hc-muted">Luas Efektif Bangunan:</span>
                   <strong className="font-mono-num text-rose-700">
                     {gsbAnalysis.buildableAreaM2 > 0
                       ? formatAreaCompact(gsbAnalysis.buildableAreaM2)
@@ -766,30 +841,38 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
                   </strong>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-600">Estimasi KDB Efektif:</span>
+                  <span className="text-slate-600 hc-muted">Estimasi KDB Efektif:</span>
                   <strong className="font-mono-num text-slate-900">
                     {gsbAnalysis.kdbPercent.toFixed(1)}%
                   </strong>
                 </div>
                 <div
-                  className={`flex items-center gap-1.5 rounded px-2 py-1 text-[10px] font-semibold ${
+                  className={`flex items-center gap-1.5 rounded border px-2 py-1 text-[10px] font-semibold ${
                     gsbAnalysis.selfIntersects
-                      ? 'bg-red-50 text-red-800 border border-red-200'
-                      : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                      ? 'border-red-200 bg-red-50 text-red-800 hc-alert'
+                      : 'border-emerald-200 bg-emerald-50 text-emerald-800 hc-card'
                   }`}
                 >
                   {gsbAnalysis.selfIntersects ? (
                     <>
-                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>Peringatan: Garis batas poligon saling berpotongan!</span>
                     </>
                   ) : (
                     <>
-                      <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                      <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>Topologi poligon valid (tidak tumpang tindih).</span>
                     </>
                   )}
                 </div>
+                {gsbAnalysis.isConcave && !gsbAnalysis.selfIntersects && (
+                  <div className="flex items-center gap-1.5 rounded border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-medium text-amber-900 hc-alert">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      Bidang berbentuk cekung (L/U): luas GSB bersifat estimasi pendekatan konveks.
+                    </span>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -808,40 +891,40 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
               type="button"
               disabled={elevLoading}
               onClick={() => void handleFetchElevation()}
-              className="inline-flex items-center gap-1 rounded border border-[var(--action-primary)] bg-white px-2 py-1 text-[11px] font-bold text-[var(--action-primary)] hover:bg-slate-50 disabled:opacity-60"
+              className="inline-flex min-h-[32px] items-center gap-1 rounded border border-[var(--action-primary)] bg-white px-2.5 py-1 text-[11px] font-bold text-[var(--action-primary)] hover:bg-slate-50 disabled:opacity-60 hc-card"
             >
               {elevLoading ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
+                <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
               ) : (
-                <Mountain className="h-3 w-3" />
+                <Mountain className="h-3 w-3" aria-hidden="true" />
               )}
               <span>{elevLoading ? 'Memuat...' : 'Cek Elevasi'}</span>
             </button>
           </div>
 
           {elevSummary ? (
-            <div className="mt-2 space-y-1.5 rounded-md border border-slate-200 bg-slate-50 p-2 text-[11px]">
+            <div className="mt-2 space-y-1.5 rounded-md border border-slate-200 bg-slate-50 p-2 text-[11px] hc-surface">
               <div className="grid grid-cols-3 gap-1.5 text-center">
-                <div className="rounded bg-white p-1.5 border border-slate-200">
-                  <div className="text-[10px] text-slate-500">Pusat</div>
+                <div className="rounded border border-slate-200 bg-white p-1.5 hc-card">
+                  <div className="text-[10px] text-slate-500 hc-muted">Pusat</div>
                   <div className="font-mono-num font-bold text-slate-900">
                     {elevSummary.centroidElevationM.toFixed(0)} mdpl
                   </div>
                 </div>
-                <div className="rounded bg-white p-1.5 border border-slate-200">
-                  <div className="text-[10px] text-slate-500">Beda Tinggi</div>
+                <div className="rounded border border-slate-200 bg-white p-1.5 hc-card">
+                  <div className="text-[10px] text-slate-500 hc-muted">Beda Tinggi</div>
                   <div className="font-mono-num font-bold text-slate-900">
                     Δ {elevSummary.reliefM.toFixed(1)} m
                   </div>
                 </div>
-                <div className="rounded bg-white p-1.5 border border-slate-200">
-                  <div className="text-[10px] text-slate-500">Lereng Maks</div>
+                <div className="rounded border border-slate-200 bg-white p-1.5 hc-card">
+                  <div className="text-[10px] text-slate-500 hc-muted">Lereng Maks</div>
                   <div className="font-mono-num font-bold text-emerald-700">
                     {elevSummary.maxSlopePct.toFixed(1)}%
                   </div>
                 </div>
               </div>
-              <div className="rounded bg-white px-2 py-1 text-[10px] font-semibold text-slate-700 border border-slate-200">
+              <div className="rounded border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-700 hc-card">
                 Klasifikasi: {elevSummary.slopeCategory}
               </div>
               {elevSummary.vertexElevationsM.length > 0 && (
@@ -849,7 +932,7 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
                   {elevSummary.vertexElevationsM.slice(0, 8).map((h, i) => (
                     <span
                       key={i}
-                      className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono-num text-[10px] text-slate-700"
+                      className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono-num text-[10px] text-slate-700 hc-card"
                     >
                       P{i + 1}: {h.toFixed(0)}m
                     </span>
@@ -858,7 +941,7 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
               )}
             </div>
           ) : (
-            <p className="mt-1 text-[11px] text-slate-500">
+            <p className="mt-1 text-[11px] text-slate-500 hc-muted">
               Ukur ketinggian (mdpl), beda tinggi antar patok, dan persen lereng langsung dari DEM satelit.
             </p>
           )}
@@ -876,26 +959,26 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
             <button
               type="button"
               onClick={gpsActive ? stopGpsTracker : startGpsAveraging}
-              className={`rounded px-2 py-1 text-[11px] font-bold ${
+              className={`min-h-[32px] rounded px-2.5 py-1 text-[11px] font-bold ${
                 gpsActive
-                  ? 'bg-red-600 text-white'
-                  : 'border border-sky-600 bg-sky-50 text-sky-800 hover:bg-sky-100'
+                  ? 'bg-red-600 text-white hc-active'
+                  : 'border border-sky-600 bg-sky-50 text-sky-800 hover:bg-sky-100 hc-card'
               }`}
             >
               {gpsActive ? 'Hentikan' : 'Mulai Rekam'}
             </button>
           </div>
-          <p className="mt-1 text-[11px] text-slate-600">
+          <p className="mt-1 text-[11px] text-slate-600 hc-muted">
             Ambil rata-rata hingga 8 sampel GPS berbobot akurasi saat berdiri di patok lapangan agar koordinat lebih stabil.
           </p>
 
           {averagedGps && (
-            <div className="mt-2 space-y-2 rounded-md border border-sky-200 bg-sky-50/70 p-2 text-[11px]">
+            <div className="mt-2 space-y-2 rounded-md border border-sky-200 bg-sky-50/70 p-2 text-[11px] hc-surface">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-slate-700">
                   Sampel: <strong className="font-mono-num">{averagedGps.count}/8</strong>
                 </span>
-                <span className="rounded bg-white px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-emerald-700 border border-emerald-200">
+                <span className="rounded border border-emerald-200 bg-white px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-emerald-700 hc-card">
                   Akurasi ±{averagedGps.bestAcc.toFixed(1)} m
                 </span>
               </div>
@@ -906,14 +989,14 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => onAddGpsPoint(averagedGps.lat, averagedGps.lon, false)}
-                  className="inline-flex min-h-[32px] items-center justify-center rounded bg-[var(--action-primary)] px-2 font-bold text-white hover:bg-[var(--action-primary-hover)]"
+                  className="inline-flex min-h-[36px] items-center justify-center rounded bg-[var(--action-primary)] px-2 font-bold text-white hover:bg-[var(--action-primary-hover)] hc-active"
                 >
                   + Patok P{sketch.points.length + 1}
                 </button>
                 <button
                   type="button"
                   onClick={() => onAddGpsPoint(averagedGps.lat, averagedGps.lon, true)}
-                  className="inline-flex min-h-[32px] items-center justify-center rounded border border-slate-300 bg-white px-2 font-semibold text-slate-800 hover:bg-slate-100"
+                  className="inline-flex min-h-[36px] items-center justify-center rounded border border-slate-300 bg-white px-2 font-semibold text-slate-800 hover:bg-slate-100 hc-card"
                 >
                   Set Pinpoint
                 </button>
