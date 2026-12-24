@@ -184,4 +184,62 @@ export const COMPANION_CATALOG: Record<string, CompanionMeta> = {
     title: '[BPHTB-16] Surat Pernyataan Kesediaan Membayar Kekurangan Bayar BPHTB',
     reg: 'SEB ATR/BPN No. 16/SE-HR.01/VIII/2026 & Mendagri No. 900.1.13.1/5782/SJ',
   },
+
+  // Upgrade Syarat Khusus Berkas Pendamping (v3.0.0-companion-upgrade: +14 Templat -> 55 Total)
+  daftar_perolehan_18: {
+    title: '[DPT-IA] Daftar Perolehan Tanah (> 5 Bidang)',
+    reg: 'Format Resmi Lampiran I.A Permen ATR/BPN No. 18 Tahun 2021 (Pasal 18 ayat (1))',
+  },
+  pelepasan_hak_ixf: {
+    title: '[PH-IXF] Surat Pernyataan Pelepasan Hak Atas Tanah / Hak Pengelolaan kepada Negara',
+    reg: 'Format Resmi Lampiran IX.F Permen ATR/BPN No. 18 Tahun 2021 (Pasal 183 ayat (4) jo. Pasal 20 ayat (1) huruf b Permen 5/2025 jo. 9/2025)',
+  },
+  ubah_poligon_ptp_20: {
+    title: '[PTP-20] Surat Permohonan Perubahan Data Poligon Permohonan PTP',
+    reg: 'Format Resmi Lampiran 20 Juknis Layanan Pertimbangan Teknis Pertanahan TA 2025/2026',
+  },
+  kesediaan_rrr_sempadan: {
+    title: '[TORA-RRR] Surat Pernyataan Kesediaan Mematuhi Ketentuan RRR Kawasan Lindung Sempadan',
+    reg: 'Juklak Kegiatan Redistribusi Tanah Tahun 2026 (hal. 61 & 68–69)',
+  },
+  persetujuan_kreditur_ht: {
+    title: '[HT-104A] Draft Surat Persetujuan Tertulis Pemegang Hak Tanggungan (Kreditur)',
+    reg: 'Pasal 104A Permen ATR/BPN No. 16/2021, Pasal 48–50 PP No. 24/1997, & Perkaban No. 1/2010',
+  },
+  persetujuan_roya_parsial: {
+    title: '[HT-ROYA] Draft Surat Persetujuan Roya Parsial & Daftar Bidang/Unit Dihapus dari HT',
+    reg: 'Pasal 2 ayat (2) UU No. 4/1996 (UUHT) jo. Juknis PMNA/KBPN No. 3/1997 Buku III hal. 239–251',
+  },
+  akta_pembagian_waris_111: {
+    title: '[WRS-111] Akta Pembagian Waris di Bawah Tangan (Ahli Waris > 1 Orang)',
+    reg: 'Pasal 111 ayat (2)–(5) Permen ATR/BPN No. 16 Tahun 2021',
+  },
+  pernyataan_ahli_waris_111: {
+    title: '[WRS-SKW] Surat Pernyataan Ahli Waris di Bawah Tangan (2 Saksi, Diketahui Lurah & Camat)',
+    reg: 'Pasal 111 ayat (1) huruf c angka 4 Permen ATR/BPN No. 16/2021 jo. Pasal 150 & 154–155 Permen 18/2021',
+  },
+  pemberitahuan_persetujuan_hpl: {
+    title: '[HPL-49] Surat Permohonan Rekomendasi/Persetujuan atau Pemberitahuan Lelang kepada Pemegang HPL',
+    reg: 'Pasal 49 ayat (1)–(3) & Pasal 125 ayat (2) huruf c Permen ATR/BPN No. 18/2021 jo. Pasal 3 ayat (3) & Pasal 9 Permen 2/2017',
+  },
+  kesediaan_serah_20persen_hgu: {
+    title: '[HGU-165] Surat Pernyataan Kesediaan Menyerahkan Paling Sedikit 20% Luas HGU kepada Negara (Revisi RTR)',
+    reg: 'Pasal 165 Permen ATR/BPN No. 18 Tahun 2021',
+  },
+  surat_keterangan_mbr_lurah: {
+    title: '[MBR-13] Draft Surat Keterangan Masyarakat Berpenghasilan Rendah (MBR) dari Kepala Desa / Lurah',
+    reg: 'SEB Menteri ATR/BPN No. 13/SE-HR.01/VII/2026 (Bagian V.A.2.c) jo. Permen PKP 5/2025, Permen PKP 1/2026 & Inpres 4/2025',
+  },
+  permohonan_ubah_batal_pbt: {
+    title: '[PBT-35B] Surat Permohonan Perubahan dan/atau Pembatalan Peta Bidang Tanah (PBT)',
+    reg: 'Pasal 35B ayat (1) huruf b Permen ATR/BPN No. 16 Tahun 2021',
+  },
+  permohonan_izin_menteri_wna: {
+    title: '[WNA-186] Surat Permohonan Izin Menteri ATR/BPN atas Hunian Rumah Tapak WNA (> 1 Bidang / > 2.000 m²)',
+    reg: 'Pasal 186 ayat (2) Permen ATR/BPN No. 18 Tahun 2021',
+  },
+  permohonan_izin_wakaf_pasal5: {
+    title: '[WKF-05] Surat Permohonan Izin Tertulis Pejabat Berwenang untuk Mewakafkan Tanah',
+    reg: 'Pasal 5 Permen ATR/BPN No. 2 Tahun 2017',
+  },
 };

@@ -310,7 +310,7 @@ export function resolveServiceConfig(
     }
     if (dyn.cond_beban_ht) {
       addReq(
-        'Surat Persetujuan Tertulis dari Pemegang Hak Tanggungan (Kreditur) dan diketahui oleh Penerima Peralihan Hak: wajib ada sebelum pembuatan Akta PPAT'
+        'Surat Persetujuan Tertulis dari Pemegang Hak Tanggungan (Kreditur) dan diketahui oleh Penerima Peralihan Hak: wajib ada sebelum pembuatan Akta PPAT (Otomatis dibuat di Surat Pendamping — [HT-104A])'
       );
       addReq('Surat Perjanjian Pengakuan Utang (apabila dipersyaratkan bersama persetujuan pemegang HT)');
     }
@@ -333,11 +333,11 @@ export function resolveServiceConfig(
         });
       } else if (serviceId === 's7') {
         addReq(
-          'Surat Pemberitahuan pelaksanaan lelang kepada Pemegang Hak Pengelolaan (tidak memerlukan persetujuan — Pasal 49 ayat (2) Permen 18/2021)'
+          'Surat Pemberitahuan pelaksanaan lelang kepada Pemegang Hak Pengelolaan (tidak memerlukan persetujuan — Pasal 49 ayat (2) Permen 18/2021) (Otomatis dibuat di Surat Pendamping — [HPL-49])'
         );
       } else {
         addReq(
-          'Surat Rekomendasi / Persetujuan tertulis dari Pemegang Hak Pengelolaan (TIDAK dikenakan tarif/UWT/biaya lainnya — Pasal 49 ayat (3) Permen 18/2021)'
+          'Surat Rekomendasi / Persetujuan tertulis dari Pemegang Hak Pengelolaan (TIDAK dikenakan tarif/UWT/biaya lainnya — Pasal 49 ayat (3) Permen 18/2021) (Otomatis dibuat di Surat Pendamping — [HPL-49])'
         );
       }
     }
@@ -354,7 +354,7 @@ export function resolveServiceConfig(
       });
       if (dyn.cond_waris_lebih_1) {
         addReq(
-          'Akta Pembagian Waris (dibuat di bawah tangan oleh semua ahli waris disaksikan 2 saksi ATAU Akta Notaris) / Putusan atau Penetapan Pengadilan — apabila hak akan didaftar atas nama 1 penerima waris tertentu (Pasal 111 ayat (2)–(5))'
+          'Akta Pembagian Waris (dibuat di bawah tangan oleh semua ahli waris disaksikan 2 saksi ATAU Akta Notaris) / Putusan atau Penetapan Pengadilan — apabila hak akan didaftar atas nama 1 penerima waris tertentu (Pasal 111 ayat (2)–(5)) (Otomatis dibuat di Surat Pendamping — [WRS-111])'
         );
       }
     }
@@ -427,7 +427,7 @@ export function resolveServiceConfig(
     );
     if (dyn.cond_beban_ht) {
       addReq(
-        'Surat Persetujuan Tertulis Pemegang Hak Tanggungan / pihak berwenang (Pasal 48 ayat (3), Pasal 49 ayat (3), & Pasal 50 ayat (3) PP 24/1997)'
+        'Surat Persetujuan Tertulis Pemegang Hak Tanggungan / pihak berwenang (Pasal 48 ayat (3), Pasal 49 ayat (3), & Pasal 50 ayat (3) PP 24/1997) (Otomatis dibuat di Surat Pendamping — [HT-104A])'
       );
     }
     addToggle(
@@ -464,7 +464,7 @@ export function resolveServiceConfig(
     );
     if (dyn.cond_mbr_lintas_sektor) {
       addReq(
-        'Surat Keterangan MBR dari Kepala Desa / Lurah setempat: pekerja formal mengacu Permen PKP 5/2025 jo. Permen PKP 1/2026 (+ keterangan penghasilan); pekerja nonformal berdasarkan DTSEN (Inpres 4/2025)'
+        'Surat Keterangan MBR dari Kepala Desa / Lurah setempat: pekerja formal mengacu Permen PKP 5/2025 jo. Permen PKP 1/2026 (+ keterangan penghasilan); pekerja nonformal berdasarkan DTSEN (Inpres 4/2025) (Otomatis dibuat di Surat Pendamping — [MBR-13])'
       );
       alerts.push({
         level: 'info',
@@ -616,14 +616,14 @@ export function resolveServiceConfig(
           'Perjanjian Pemanfaatan Tanah (PPT) dengan Pemegang HPL yang memuat kewajiban CSR bila terkait SDA, tidak menutup akses publik & jalan air, konservasi sempadan badan air/HCV, serta (khusus HGU) crisis center kebakaran dini & larangan membakar'
         );
         addReq(
-          'Khusus Hak Pakai Selama Dipergunakan: Surat Persetujuan Pemberian Hak Pakai Selama Dipergunakan atas bagian tanah HPL dari Pemegang HPL'
+          'Surat Permohonan Persetujuan / Rekomendasi Pemegang HPL (termasuk Persetujuan Pemberian Hak Pakai Selama Dipergunakan atas bagian tanah HPL) (Otomatis dibuat di Surat Pendamping — [HPL-49])'
         );
       }
     }
     if (serviceId !== 's28') {
       addToggle('cond_perolehan_lebih_5_bidang', 'Perolehan tanah lebih dari 5 (lima) bidang (Pasal 18 ayat (1))');
       if (dyn.cond_perolehan_lebih_5_bidang) {
-        addReq('Daftar dan Peta Perolehan Tanah sesuai format Lampiran I.A Permen ATR/BPN 18/2021');
+        addReq('Daftar dan Peta Perolehan Tanah sesuai format Lampiran I.A Permen ATR/BPN 18/2021 (Otomatis dibuat di Surat Pendamping — [DPT-IA])');
       }
     }
     if (!['s14', 's15', 's28'].includes(serviceId)) {
@@ -713,7 +713,7 @@ export function resolveServiceConfig(
       }
       if (dyn.cond_tora_sempadan_rrr) {
         addReq(
-          'Kesediaan mematuhi ketentuan RRR (Right, Restriction, and Responsibility) kawasan lindung sempadan (diberikan Hak Pakai Perorangan Berjangka Waktu)'
+          'Surat Pernyataan Kesediaan mematuhi ketentuan RRR (Right, Restriction, and Responsibility) kawasan lindung sempadan — diberikan Hak Pakai Perorangan Berjangka Waktu (Otomatis dibuat di Surat Pendamping — [TORA-RRR])'
         );
       }
       alerts.push({
@@ -914,12 +914,12 @@ export function resolveServiceConfig(
     addToggle('cond_perpanjangan_ht_atau_luas', 'Hak dibebani Hak Tanggungan dan/atau terjadi Perubahan Luas Tanah');
     if (dyn.cond_perpanjangan_diatas_hpl) {
       addReq(
-        'Surat Rekomendasi Perpanjangan atau Pembaruan Hak dari Pemegang HPL (untuk Hak Pakai wajib memuat keterangan bahwa pemanfaatan tanah dan/atau bangunan telah terlaksana seluruhnya: Pasal 125 ayat (2) huruf c)'
+        'Surat Rekomendasi Perpanjangan atau Pembaruan Hak dari Pemegang HPL (untuk Hak Pakai wajib memuat keterangan bahwa pemanfaatan tanah dan/atau bangunan telah terlaksana seluruhnya: Pasal 125 ayat (2) huruf c) (Otomatis dibuat di Surat Pendamping — [HPL-49])'
       );
     }
     if (dyn.cond_perpanjangan_ht_atau_luas) {
       addReq(
-        'Surat Persetujuan Tertulis dari Pemegang Hak Tanggungan (Kreditur) agar HT tetap dipertahankan/melekat pada hak yang diperpanjang atau diperbarui'
+        'Surat Persetujuan Tertulis dari Pemegang Hak Tanggungan (Kreditur) agar HT tetap dipertahankan/melekat pada hak yang diperpanjang atau diperbarui (Otomatis dibuat di Surat Pendamping — [HT-104A])'
       );
       addReq('Peta Bidang Tanah (PBT) baru apabila dilakukan pengukuran ulang akibat perubahan luas/tata batas');
     }
@@ -1002,7 +1002,7 @@ export function resolveServiceConfig(
     const v = validateWnaHunian(luasM2, dyn.cond_wna_lebih_1_bidang ? 2 : 1, !!dyn.cond_wna_perwakilan_asing);
     if (!v.valid) {
       addReq(
-        'IZIN MENTERI ATR/BPN (khusus hunian rumah tapak WNA yang melebihi 2.000 m² atau > 1 bidang: Pasal 186 ayat (2) Permen 18/2021)'
+        'IZIN MENTERI ATR/BPN (khusus hunian rumah tapak WNA yang melebihi 2.000 m² atau > 1 bidang: Pasal 186 ayat (2) Permen 18/2021) (Otomatis dibuat di Surat Pendamping — [WNA-186])'
       );
     }
     alerts.push({
@@ -1016,7 +1016,7 @@ export function resolveServiceConfig(
   if (['s35', 's36'].includes(serviceId)) {
     addToggle('cond_ht_s35_s36', 'Objek sedang dibebani Hak Tanggungan (Perkaban 1/2010)');
     if (dyn.cond_ht_s35_s36) {
-      addReq('Surat Persetujuan tertulis dari Kreditor (Pemegang Hak Tanggungan)');
+      addReq('Surat Persetujuan tertulis dari Kreditor (Pemegang Hak Tanggungan) (Otomatis dibuat di Surat Pendamping — [HT-104A])');
     }
     alerts.push({
       level: 'info',
@@ -1040,7 +1040,7 @@ export function resolveServiceConfig(
     }
     if (dyn.cond_hm_ke_hgb_pelepasan) {
       addReq(
-        'Akta / Surat Pernyataan Pelepasan Hak Milik menjadi Tanah Negara untuk diproses melalui mekanisme Pemberian HGB sesuai kewenangan Permen ATR/BPN 5/2025 jo. 9/2025'
+        'Akta / Surat Pernyataan Pelepasan Hak Milik menjadi Tanah Negara untuk diproses melalui mekanisme Pemberian HGB sesuai kewenangan Permen ATR/BPN 5/2025 jo. 9/2025 (Otomatis dibuat di Surat Pendamping — [PH-IXF])'
       );
     }
     alerts.push({
@@ -1059,7 +1059,7 @@ export function resolveServiceConfig(
     addToggle('cond_s41_hgu_revisi_rtr', 'Perubahan HGU disebabkan oleh Revisi Rencana Tata Ruang / RTR (Pasal 165)');
     if (dyn.cond_s41_hgu_revisi_rtr) {
       addReq(
-        'Bukti / Surat Pernyataan kesediaan menyerahkan paling sedikit 20% (dua puluh persen) kepada Negara dari luas bidang tanah HGU yang diubah (jika aset BUMN/BUMD mengikuti regulasi pengelolaan aset BUMN/BUMD)'
+        'Bukti / Surat Pernyataan kesediaan menyerahkan paling sedikit 20% (dua puluh persen) kepada Negara dari luas bidang tanah HGU yang diubah (jika aset BUMN/BUMD mengikuti regulasi pengelolaan aset BUMN/BUMD) (Otomatis dibuat di Surat Pendamping — [HGU-165])'
       );
     }
     alerts.push({
@@ -1080,7 +1080,7 @@ export function resolveServiceConfig(
       );
       if (dyn.cond_ht_diatas_hpl) {
         addReq(
-          'Surat Rekomendasi / Persetujuan tertulis dari Pemegang Hak Pengelolaan (TIDAK dikenakan tarif/UWT/biaya lainnya — Pasal 49 ayat (3) Permen 18/2021)'
+          'Surat Rekomendasi / Persetujuan tertulis dari Pemegang Hak Pengelolaan (TIDAK dikenakan tarif/UWT/biaya lainnya — Pasal 49 ayat (3) Permen 18/2021) (Otomatis dibuat di Surat Pendamping — [HPL-49])'
         );
       }
       alerts.push({
@@ -1097,7 +1097,7 @@ export function resolveServiceConfig(
     if (serviceId === 's39') {
       addToggle('cond_roya_parsial', 'Roya Parsial (penghapusan sebagian objek HT — Pasal 2 ayat (2) UUHT)');
       if (dyn.cond_roya_parsial) {
-        addReq('Surat Persetujuan Roya Parsial & daftar bidang/unit yang dihapus dari pembebanan HT (tarif Rp50.000/SHT — PP 128/2015)');
+        addReq('Surat Persetujuan Roya Parsial & daftar bidang/unit yang dihapus dari pembebanan HT (tarif Rp50.000/SHT — PP 128/2015) (Otomatis dibuat di Surat Pendamping — [HT-ROYA])');
       }
       alerts.push({
         level: 'info',
@@ -1168,7 +1168,7 @@ export function resolveServiceConfig(
   if (serviceId === 's46') {
     addToggle('cond_ubah_batal_pbt', 'Perubahan dan/atau Pembatalan PBT (Pasal 35B Permen ATR/BPN 16/2021)');
     if (dyn.cond_ubah_batal_pbt) {
-      addReq('Rekomendasi panitia pemeriksaan tanah / permohonan pemilik (keberatan batas) / Berita Acara reviu kajian teknis');
+      addReq('Surat Permohonan Perubahan / Pembatalan PBT & rekomendasi panitia pemeriksaan tanah / keberatan batas / Berita Acara reviu kajian teknis (Otomatis dibuat di Surat Pendamping — [PBT-35B])');
     }
     alerts.push({
       level: 'info',
@@ -1293,7 +1293,7 @@ export function resolveServiceConfig(
       addReq('Surat Pernyataan Kesediaan Pemilik Tanah untuk Dilepaskan Haknya kepada Pemohon (Otomatis dibuat: Templat C4)');
     }
     if (dyn.cond_ptp_ubah_poligon) {
-      addReq('Surat Permohonan Perubahan Data Poligon Permohonan PTP sesuai format Lampiran 20 Juknis PTP');
+      addReq('Surat Permohonan Perubahan Data Poligon Permohonan PTP sesuai format Lampiran 20 Juknis PTP (Otomatis dibuat di Surat Pendamping — [PTP-20])');
     }
     alerts.push({
       level: 'info',
@@ -1320,8 +1320,8 @@ export function resolveServiceConfig(
       'Wajib melampirkan NIB (jika telah terdaftar dalam Sistem OSS) dan Kode serta Nama KBLI yang diajukan.'
     );
     if (dyn.cond_lsd_berusaha) {
-      addReq('Nomor Induk Berusaha (NIB) jika telah terdaftar dalam Sistem OSS (Pasal 13 ayat (5) huruf a Permen 2/2024)');
-      addReq('Kode dan Nama KBLI yang diajukan (Pasal 13 ayat (5) huruf b Permen 2/2024)');
+      addReq('Nomor Induk Berusaha (NIB) jika telah terdaftar dalam Sistem OSS — Pasal 13 ayat (5) huruf a Permen 2/2024 (Otomatis tampil di [LSD-1] Surat Pendamping)');
+      addReq('Kode dan Nama KBLI yang diajukan — Pasal 13 ayat (5) huruf b Permen 2/2024 (Otomatis tampil di [LSD-1] Surat Pendamping)');
     }
     alerts.push({
       level: 'info',
@@ -1386,7 +1386,7 @@ export function resolveServiceConfig(
     addToggle('cond_pelepasan_hak_183', 'Melibatkan Pelepasan Hak Atas Tanah / HPL kepada Negara (Pasal 183 ayat (4))');
     if (dyn.cond_pelepasan_hak_183) {
       addReq(
-        'Surat Pernyataan Pelepasan Hak Atas Tanah atau Hak Pengelolaan sesuai format Lampiran IX.F Permen ATR/BPN 18/2021 (jika sertipikat tidak diserahkan, diumumkan 30 hari kalender; aset BUMN/BUMD mengikuti ketentuan aset BUMN/BUMD)'
+        'Surat Pernyataan Pelepasan Hak Atas Tanah atau Hak Pengelolaan sesuai format Lampiran IX.F Permen ATR/BPN 18/2021 (jika sertipikat tidak diserahkan, diumumkan 30 hari kalender; aset BUMN/BUMD mengikuti ketentuan aset BUMN/BUMD) (Otomatis dibuat di Surat Pendamping — [PH-IXF])'
       );
     }
     alerts.push({
@@ -1520,18 +1520,26 @@ export function resolveCompanionDocs(
   if (['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8'].includes(serviceId)) {
     if (dyn.cond_tanah_pertanian) add('pernyataan_pertanian_99');
     if (dyn.cond_catatan_perkara_30h) add('pernyataan_perkara_126');
+    if (dyn.cond_beban_ht) add('persetujuan_kreditur_ht');
+    // Pasal 49 ayat (4) Permen 18/2021: Pewarisan (s2) dikecualikan dari persetujuan pemegang HPL
+    if (dyn.cond_diatas_hpl_alih && serviceId !== 's2') add('pemberitahuan_persetujuan_hpl');
+    if (serviceId === 's2' && dyn.cond_waris_lebih_1) add('akta_pembagian_waris_111');
     add('keaslian');
   } else if (['s9', 's10', 's11'].includes(serviceId)) {
     add('tandabatas16');
     if (serviceId === 's11') add('pernyataan_merger');
+    if (dyn.cond_beban_ht) add('persetujuan_kreditur_ht');
     if (dyn.perubahanPtp) add('rencana_ptp');
   } else if (serviceId === 's12') {
     add('tandabatas16');
     add('sppfbt16');
+    if (dyn.cond_mbr_lintas_sektor) add('surat_keterangan_mbr_lurah');
   } else if (serviceId === 's13') {
     add('tandabatas16');
     add('pernyataan_wakaf_nazhir');
   } else if (serviceId === 's13b') {
+    if (dyn.cond_wakaf_diatas_hpl_hm) add('pemberitahuan_persetujuan_hpl');
+    if (dyn.cond_wakaf_izin_alih) add('permohonan_izin_wakaf_pasal5');
     if (!docs.length) add('keaslian');
   } else if (
     ['s14', 's15', 's16', 's17', 's18', 's19', 's20', 's21', 's22', 's23', 's24', 's25', 's26', 's27', 's28'].includes(
@@ -1549,11 +1557,27 @@ export function resolveCompanionDocs(
       add('sppfbt');
     }
     if (['s14', 's15'].includes(serviceId) && dyn.cond_asal_hpl_hm) add('pelepasan_sebagian_hpl');
+    if (
+      ['s16', 's17', 's18', 's19', 's20', 's21', 's22', 's23', 's24', 's25'].includes(serviceId) &&
+      dyn.cond_asal_hpl_hat
+    ) {
+      add('pemberitahuan_persetujuan_hpl');
+    }
+    if (serviceId !== 's28' && dyn.cond_perolehan_lebih_5_bidang) {
+      add('daftar_perolehan_18');
+    }
+    if (['s14', 's17'].includes(serviceId) && dyn.cond_mbr_lintas_sektor) {
+      add('surat_keterangan_mbr_lurah');
+    }
+    if (serviceId === 's22' && dyn.cond_wna_lebih_1_bidang && !dyn.cond_wna_perwakilan_asing) {
+      add('permohonan_izin_menteri_wna');
+    }
     if (serviceId === 's28') {
       add('perintis');
       if (dyn.cond_tora_wakaf_nazhir_sementara) add('nazhir_sementara_tora');
       if (dyn.cond_tora_bphtb_terutang) add('bphtb_terutang_tora');
       if (dyn.cond_tora_hpl_bbt) add('persetujuan_tora_bbt_lamp3');
+      if (dyn.cond_tora_sempadan_rrr) add('kesediaan_rrr_sempadan');
     }
     if (dyn.cond_perairan_permukiman_20th) add('pernyataan_perairan_198');
     if (dyn.belumPbt) add('tandabatas16');
@@ -1567,12 +1591,27 @@ export function resolveCompanionDocs(
     } else {
       add('sppfbt');
     }
+    if (dyn.cond_perpanjangan_diatas_hpl) add('pemberitahuan_persetujuan_hpl');
+    if (dyn.cond_perpanjangan_ht_atau_luas) add('persetujuan_kreditur_ht');
+  } else if (serviceId === 's34b') {
+    if (dyn.cond_wna_lebih_1_bidang) add('permohonan_izin_menteri_wna');
+    if (!docs.length) add('keaslian');
   } else if (serviceId === 's35' || serviceId === 's36') {
     if (!docs.length) add('kepmen1339');
-  } else if (serviceId === 's37' || serviceId === 's37b') {
+    if (dyn.cond_ht_s35_s36) add('persetujuan_kreditur_ht');
+    if (dyn.cond_s41_ahli_waris || dyn.cond_s41_asn_wafat) add('pernyataan_ahli_waris_111');
+  } else if (serviceId === 's37') {
+    if (dyn.cond_hm_ke_hgb_pelepasan) add('pelepasan_hak_ixf');
+    add('keaslian');
+  } else if (serviceId === 's37b') {
+    if (dyn.cond_s41_hgu_revisi_rtr) add('kesediaan_serah_20persen_hgu');
     add('keaslian');
   } else if (serviceId === 's38') {
     if (!docs.length) add('pernyataan_htel_lamp1');
+    if (dyn.cond_ht_diatas_hpl) add('pemberitahuan_persetujuan_hpl');
+  } else if (serviceId === 's39') {
+    if (dyn.cond_roya_parsial) add('persetujuan_roya_parsial');
+    add('keaslian');
   } else if (serviceId === 's40') {
     add('pernyataan_htel_lamp1');
   } else if (serviceId === 's42') {
@@ -1584,7 +1623,10 @@ export function resolveCompanionDocs(
   } else if (serviceId === 's44') {
     add('tandabatas16');
     if (dyn.perluPenegasanFisik) add('sppfbt16');
-  } else if (serviceId === 's46' || serviceId === 's47') {
+  } else if (serviceId === 's46') {
+    add('tandabatas16');
+    if (dyn.cond_ubah_batal_pbt) add('permohonan_ubah_batal_pbt');
+  } else if (serviceId === 's47') {
     add('tandabatas16');
   } else if (serviceId === 's49' || serviceId === 's50') {
     add('keaslian_19');
@@ -1597,6 +1639,7 @@ export function resolveCompanionDocs(
   } else if (serviceId === 's59' || serviceId === 's60') {
     add('rencana_ptp');
     if (dyn.cond_ptp_bukan_pemilik) add('kesediaan_pelepasan_ptp');
+    if (dyn.cond_ptp_ubah_poligon) add('ubah_poligon_ptp_20');
   } else if (serviceId === 's61') {
     add('komitmen_lsd_3tahun');
   } else if (serviceId === 's65') {
@@ -1605,6 +1648,7 @@ export function resolveCompanionDocs(
     if (!docs.length) add('tandabatas_mha_14');
   } else if (serviceId === 's65b') {
     add('pernyataan_reputasi_176');
+    if (dyn.cond_pelepasan_hak_183) add('pelepasan_hak_ixf');
   } else if (serviceId === 's67') {
     add('pernyataan_rekonstruksi_17');
   } else if (serviceId === 's68') {

@@ -246,9 +246,9 @@ export const SERVICE_SCHEMES: Record<string, ServiceSchemeDef> = {
           'Surat Pernyataan dari Nazhir bahwa tanah tidak dalam sengketa, perkara, sita, dan tidak dijaminkan',
         ],
         toggles: [
-          { key: 'cond_wakaf_diatas_hpl_hm', label: 'Objek berupa HGB atau Hak Pakai di atas tanah HPL atau HM (Pasal 3 ayat (3) & Pasal 9)', extraDocs: ['Surat Izin Tertulis / Pelepasan dari Pemegang Hak Pengelolaan (HPL) atau Pemegang Hak Milik (wajib jika diwakafkan untuk selama-lamanya)'] },
+          { key: 'cond_wakaf_diatas_hpl_hm', label: 'Objek berupa HGB atau Hak Pakai di atas tanah HPL atau HM (Pasal 3 ayat (3) & Pasal 9)', extraDocs: ['Surat Izin Tertulis / Pelepasan dari Pemegang Hak Pengelolaan (HPL) atau Pemegang Hak Milik (wajib jika diwakafkan untuk selama-lamanya) (Otomatis dibuat di Surat Pendamping — [HPL-49])'] },
           { key: 'cond_wakaf_sebagian', label: 'Hanya sebagian bidang tanah yang diwakafkan (Pasal 4 ayat (1))', extraDocs: ['Wajib dilakukan pengukuran untuk pemisahan sertipikat terlebih dahulu sebelum pendaftaran wakaf'] },
-          { key: 'cond_wakaf_izin_alih', label: 'Sertipikat HGU/HGB/HP di atas Tanah Negara memuat catatan wajib izin bila dialihkan (Pasal 5 Permen 2/2017)', extraDocs: ['Surat Izin Tertulis dari Pejabat yang Berwenang untuk dapat diwakafkan (Pasal 5 Permen ATR/BPN 2/2017)'] },
+          { key: 'cond_wakaf_izin_alih', label: 'Sertipikat HGU/HGB/HP di atas Tanah Negara memuat catatan wajib izin bila dialihkan (Pasal 5 Permen 2/2017)', extraDocs: ['Surat Izin Tertulis dari Pejabat yang Berwenang untuk dapat diwakafkan (Pasal 5 Permen ATR/BPN 2/2017) (Otomatis dibuat di Surat Pendamping — [WKF-05])'] },
         ],
         autoCompanions: ['pernyataan_wakaf_nazhir'],
       },
@@ -305,7 +305,7 @@ export const SERVICE_SCHEMES: Record<string, ServiceSchemeDef> = {
           'Khusus HGB di atas HPL (rumah tinggal): Surat Persetujuan/Pelepasan sebagian HPL dari Pemegang HPL',
         ],
         toggles: [
-          { key: 'cond_s41_ahli_waris', label: 'Pemegang HGB telah meninggal dunia: sekaligus balik nama Ahli Waris (Pasal 150)', extraDocs: ['Surat Kematian Pemegang Hak dan Surat Keterangan Ahli Waris (SKW) yang sah', 'Bukti pelunasan BPHTB Waris / biaya sesuai ketentuan peraturan perundang-undangan'] },
+          { key: 'cond_s41_ahli_waris', label: 'Pemegang HGB telah meninggal dunia: sekaligus balik nama Ahli Waris (Pasal 150)', extraDocs: ['Surat Kematian Pemegang Hak dan Surat Keterangan / Pernyataan Ahli Waris (SKW) yang sah (Otomatis dibuat di Surat Pendamping — [WRS-SKW])', 'Bukti pelunasan BPHTB Waris / biaya sesuai ketentuan peraturan perundang-undangan'] },
         ],
         autoCompanions: ['kepmen1339'],
       },
@@ -319,7 +319,7 @@ export const SERVICE_SCHEMES: Record<string, ServiceSchemeDef> = {
           'Surat Pernyataan dari Pemohon bahwa tanah BUKAN aset BMN/BMD atau BUMN/BUMD (Lampiran VIII Permen 18/2021)',
         ],
         toggles: [
-          { key: 'cond_s41_asn_wafat', label: 'Pegawai Negeri telah meninggal dunia: langsung atas nama Ahli Waris (Pasal 154–155)', extraDocs: ['Surat Kematian Pegawai Negeri dan Surat Keterangan Ahli Waris (SKW)'] },
+          { key: 'cond_s41_asn_wafat', label: 'Pegawai Negeri telah meninggal dunia: langsung atas nama Ahli Waris (Pasal 154–155)', extraDocs: ['Surat Kematian Pegawai Negeri dan Surat Keterangan / Pernyataan Ahli Waris (SKW) (Otomatis dibuat di Surat Pendamping — [WRS-SKW])'] },
         ],
         autoCompanions: ['pernyataan_bukan_aset_bmn'],
       },
@@ -337,7 +337,7 @@ export const SERVICE_SCHEMES: Record<string, ServiceSchemeDef> = {
           'Khusus Hak Pakai di atas HPL (rumah tinggal): Surat Persetujuan/Pelepasan sebagian HPL dari Pemegang HPL',
         ],
         toggles: [
-          { key: 'cond_s41_ahli_waris', label: 'Pemegang Hak Pakai telah meninggal dunia: sekaligus balik nama Ahli Waris (Pasal 150)', extraDocs: ['Surat Kematian Pemegang Hak dan Surat Keterangan Ahli Waris (SKW) yang sah', 'Bukti pelunasan BPHTB Waris / biaya sesuai ketentuan'] },
+          { key: 'cond_s41_ahli_waris', label: 'Pemegang Hak Pakai telah meninggal dunia: sekaligus balik nama Ahli Waris (Pasal 150)', extraDocs: ['Surat Kematian Pemegang Hak dan Surat Keterangan / Pernyataan Ahli Waris (SKW) yang sah (Otomatis dibuat di Surat Pendamping — [WRS-SKW])', 'Bukti pelunasan BPHTB Waris / biaya sesuai ketentuan'] },
         ],
         autoCompanions: ['kepmen1339'],
       },
@@ -351,7 +351,7 @@ export const SERVICE_SCHEMES: Record<string, ServiceSchemeDef> = {
           'Surat Pernyataan dari Pemohon bahwa tanah BUKAN aset BMN/BMD atau BUMN/BUMD (Lampiran VIII Permen 18/2021)',
         ],
         toggles: [
-          { key: 'cond_s41_asn_wafat', label: 'Pegawai Negeri telah meninggal dunia: langsung atas nama Ahli Waris (Pasal 154–155)', extraDocs: ['Surat Kematian Pegawai Negeri dan Surat Keterangan Ahli Waris (SKW)'] },
+          { key: 'cond_s41_asn_wafat', label: 'Pegawai Negeri telah meninggal dunia: langsung atas nama Ahli Waris (Pasal 154–155)', extraDocs: ['Surat Kematian Pegawai Negeri dan Surat Keterangan / Pernyataan Ahli Waris (SKW) (Otomatis dibuat di Surat Pendamping — [WRS-SKW])'] },
         ],
         autoCompanions: ['pernyataan_bukan_aset_bmn'],
       },
