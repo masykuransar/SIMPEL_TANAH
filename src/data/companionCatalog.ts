@@ -242,4 +242,22 @@ export const COMPANION_CATALOG: Record<string, CompanionMeta> = {
     title: '[WKF-05] Surat Permohonan Izin Tertulis Pejabat Berwenang untuk Mewakafkan Tanah',
     reg: 'Pasal 5 Permen ATR/BPN No. 2 Tahun 2017',
   },
+
+  // Upgrade Gelombang 2 (v2.13.0-wave2-addon: +4 Templat -> 61 Total)
+  pernyataan_csr_tjsl: {
+    title: '[CSR-74] Surat Pernyataan Kesanggupan / Ringkasan Pelaksanaan CSR (TJSL) Badan Hukum SDA',
+    reg: 'Pasal 74 UU No. 40/2007 (UU PT), Pasal 73 ayat (1) huruf h & Lampiran VIII Permen ATR/BPN No. 18/2021',
+  },
+  pernyataan_pulau_kecil_17: {
+    title: '[PKS-17] Surat Pernyataan Kepatuhan Batas Penguasaan Pulau Kecil (≤70%) & Kawasan Lindung (≥30%)',
+    reg: 'Pasal 9 ayat (2) Permen ATR/BPN No. 17/2016 tentang Penataan Pertanahan di Wilayah Pesisir dan Pulau-Pulau Kecil',
+  },
+  permohonan_ubah_komoditas_hgu: {
+    title: '[HGU-KMD] Draft Surat Permohonan Persetujuan Perubahan Komoditas Usaha HGU (ke Instansi Teknis)',
+    reg: 'Pasal 73 ayat (1) huruf c angka 2 Permen ATR/BPN No. 18/2021',
+  },
+  pernyataan_hgb_mbr_bh: {
+    title: '[MBR-BH] Surat Pernyataan Peruntukan Pembangunan Rumah bagi MBR (Badan Hukum / Pengembang)',
+    reg: 'PP No. 64/2016 jo. Pasal 12 ayat (1) huruf c Permen ATR/BPN No. 9/2025 (Kewenangan Kepala Kantah tanpa batas luas)',
+  },
 };

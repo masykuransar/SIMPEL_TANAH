@@ -508,7 +508,9 @@ export function resolveServiceConfig(
       );
       addReq('Bukti pelaksanaan Tanggung Jawab Sosial dan Lingkungan / CSR (Pasal 73 ayat (1) huruf h)');
       addToggle('cond_hgu_ubah_komoditas', 'Terdapat Perubahan Komoditas Usaha (Pasal 73 ayat (1) huruf c angka 2)');
-      if (dyn.cond_hgu_ubah_komoditas) addReq('Surat Persetujuan Perubahan Komoditas dari instansi teknis terkait');
+      if (dyn.cond_hgu_ubah_komoditas) {
+        addReq('Surat Persetujuan Perubahan Komoditas dari instansi teknis terkait (Draft permohonan otomatis dibuat di Surat Pendamping — [HGU-KMD])');
+      }
     }
   }
 
@@ -525,7 +527,7 @@ export function resolveServiceConfig(
     if (dyn.cond_sarusun_slf) addReq('Sertifikat Laik Fungsi (SLF) bangunan Satuan Rumah Susun');
     if (dyn.cond_bh_sda_csr) {
       addReq(
-        'Bukti pelaksanaan CSR (untuk Perpanjangan/Pembaruan) atau klausul kesanggupan CSR dalam Akta Notariil SPPFBT (untuk Pemberian)'
+        'Bukti pelaksanaan CSR (untuk Perpanjangan/Pembaruan) atau klausul kesanggupan CSR dalam Akta Notariil SPPFBT (untuk Pemberian) (Otomatis dibuat di Surat Pendamping — [CSR-74])'
       );
     }
     if (['s17', 's24'].includes(serviceId) || dyn.badanHukum) {
@@ -651,7 +653,7 @@ export function resolveServiceConfig(
       );
       if (dyn.cond_pulau_kecil_pesisir) {
         addReq(
-          'Keterangan kesesuaian RTRW / Rencana Zonasi Wilayah Pesisir & Pulau-Pulau Kecil (RZWP3K) serta bukti tidak melampaui batas penguasaan 70% pulau kecil (minimal 30% kawasan lindung/area publik dikuasai Negara — Pasal 9 Permen ATR/BPN 17/2016)'
+          'Keterangan kesesuaian RTRW / Rencana Zonasi Wilayah Pesisir & Pulau-Pulau Kecil (RZWP3K) serta bukti tidak melampaui batas penguasaan 70% pulau kecil (minimal 30% kawasan lindung/area publik dikuasai Negara — Pasal 9 Permen ATR/BPN 17/2016) (Otomatis dibuat di Surat Pendamping — [PKS-17])'
         );
       }
       if (dyn.cond_wilayah_perairan) {
@@ -677,6 +679,11 @@ export function resolveServiceConfig(
         'cond_hgb_bh_mbr',
         'Pembangunan Rumah bagi Masyarakat Berpenghasilan Rendah / MBR (Kewenangan Kepala Kantah tanpa batas luas — Pasal 12 ayat (1) huruf c Permen 9/2025)'
       );
+      if (dyn.cond_hgb_bh_mbr) {
+        addReq(
+          'Surat Pernyataan Peruntukan Pembangunan Rumah bagi MBR oleh Badan Hukum / Pengembang (PP 64/2016 jo. Pasal 12 ayat (1) huruf c Permen 9/2025) (Otomatis dibuat di Surat Pendamping — [MBR-BH])'
+        );
+      }
     }
     if (serviceId === 's28') {
       outputBadge = 'Produk Akhir: Sertipikat-el';
@@ -1569,6 +1576,15 @@ export function resolveCompanionDocs(
     if (['s14', 's17'].includes(serviceId) && dyn.cond_mbr_lintas_sektor) {
       add('surat_keterangan_mbr_lurah');
     }
+    if (['s17', 's24'].includes(serviceId) && dyn.cond_bh_sda_csr) {
+      add('pernyataan_csr_tjsl');
+    }
+    if (serviceId === 's17' && dyn.cond_hgb_bh_mbr) {
+      add('pernyataan_hgb_mbr_bh');
+    }
+    if (serviceId !== 's28' && dyn.cond_pulau_kecil_pesisir) {
+      add('pernyataan_pulau_kecil_17');
+    }
     if (serviceId === 's22' && dyn.cond_wna_lebih_1_bidang && !dyn.cond_wna_perwakilan_asing) {
       add('permohonan_izin_menteri_wna');
     }
@@ -1586,10 +1602,14 @@ export function resolveCompanionDocs(
     if ((serviceId === 's31' || serviceId === 's32') && !dyn.cond_hgu_perorangan_g5) {
       add('pernyataan_bo_hgu');
       add('draft_akta_sppfbt_bh');
+      if (dyn.cond_hgu_ubah_komoditas) add('permohonan_ubah_komoditas_hgu');
     } else if (dyn.badanHukum) {
       add('draft_akta_sppfbt_bh');
     } else {
       add('sppfbt');
+    }
+    if (['s29', 's30', 's33', 's34'].includes(serviceId) && dyn.cond_bh_sda_csr) {
+      add('pernyataan_csr_tjsl');
     }
     if (dyn.cond_perpanjangan_diatas_hpl) add('pemberitahuan_persetujuan_hpl');
     if (dyn.cond_perpanjangan_ht_atau_luas) add('persetujuan_kreditur_ht');

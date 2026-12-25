@@ -2600,6 +2600,187 @@ function renderPermohonanIzinWakafPasal5(d: TemplateData): string {
   `;
 }
 
+// --- UPGRADE GELOMBANG 2 (v2.13.0-wave2-addon): 4 NEW COMPANION TEMPLATES ---
+
+function renderPernyataanCsrTjsl(d: TemplateData): string {
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Pasal 74 UU No. 40 Tahun 2007 jo. Pasal 73 ayat (1) huruf h &amp; Lampiran VIII Permen ATR/BPN No. 18 Tahun 2021</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        SURAT PERNYATAAN KESANGGUPAN / LAPORAN PELAKSANAAN<br/>TANGGUNG JAWAB SOSIAL DAN LINGKUNGAN (TJSL / CSR)
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:14px;">
+        (Pasal 74 UU No. 40 Tahun 2007 jo. Pasal 73 ayat (1) huruf h &amp; Lampiran VIII Permen ATR/BPN No. 18 Tahun 2021)
+      </div>
+      <p style="text-align:justify;">
+        Yang bertanda tangan di bawah ini <strong>${valOrDots(d.raw?.nama)}</strong>, jabatan <strong>${valOrDots(d.raw?.jabatan, 'Direktur / Kuasa')}</strong>, NIK <strong>${valOrDots(d.raw?.nik)}</strong>, bertindak untuk dan atas nama Badan Hukum <strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong>, berkedudukan di ${valOrDots(d.raw?.alamat)}, dalam rangka permohonan <strong>${d.jenisPermohonan}</strong> atas bidang tanah seluas ± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong> yang terletak di ${valOrDots(d.raw?.letak, '........................')}, Desa/Kelurahan <strong>${valOrDots(d.raw?.kel, '....................')}</strong>, Kecamatan <strong>${valOrDots(d.raw?.kec, '....................')}</strong>, Kota Bitung, dengan ini menyatakan dengan sesungguhnya bahwa:
+      </p>
+      <ol style="text-align:justify;padding-left:22px;margin:8px 0 12px 0;">
+        <li style="margin-bottom:6px;">Badan Hukum kami menjalankan kegiatan usaha di bidang dan/atau berkaitan dengan sumber daya alam (SDA);</li>
+        <li style="margin-bottom:6px;"><strong>[Untuk Pemberian Hak Baru]</strong> Kami bersedia dan sanggup menganggarkan serta melaksanakan program Tanggung Jawab Sosial dan Lingkungan (TJSL/CSR) secara berkelanjutan dan mencantumkan kesanggupan tersebut dalam Akta Notariil / SPPFBT;</li>
+        <li style="margin-bottom:6px;"><strong>[Untuk Perpanjangan/Pembaruan Hak]</strong> Kami telah melaksanakan program TJSL/CSR selama masa berlaku hak sebelumnya dengan ringkasan kegiatan dan bukti pelaksanaan sebagaimana terlampir (dokumentasi, laporan keuangan, atau berita acara penyerahan program);</li>
+        <li style="margin-bottom:6px;">Apabila pernyataan ini tidak benar atau kewajiban TJSL/CSR tidak dipenuhi sesuai ketentuan peraturan perundang-undangan, kami bersedia menerima sanksi sesuai ketentuan hukum yang berlaku.</li>
+      </ol>
+      <p style="text-align:justify;">
+        Demikian Surat Pernyataan ini dibuat dengan sebenarnya di atas meterai cukup untuk dipergunakan sebagai kelengkapan permohonan pada Kantor Pertanahan Kota Bitung.
+      </p>
+      <table style="width:100%;margin-top:20px;">
+        <tr>
+          <td style="width:48%;"></td>
+          <td style="width:52%;text-align:center;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Yang Membuat Pernyataan,<br/>
+            Direksi / Kuasa ${valOrDots(d.raw?.namaBH || d.raw?.nama, '............................')},<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000 &amp; Cap Perusahaan</div><br/>
+            <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong><br/>
+            <span style="font-size:9pt;">${valOrDots(d.raw?.jabatan, 'Direktur / Kuasa')}</span>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderPernyataanPulauKecil17(d: TemplateData): string {
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Pasal 9 ayat (2) Permen ATR/Kepala BPN Nomor 17 Tahun 2016</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        SURAT PERNYATAAN KEPATUHAN BATAS PENGUASAAN PULAU KECIL<br/>DAN KAWASAN LINDUNG
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:14px;">
+        (Pasal 9 ayat (2) Permen ATR/Kepala BPN Nomor 17 Tahun 2016 tentang Penataan Pertanahan di Wilayah Pesisir dan Pulau-Pulau Kecil)
+      </div>
+      <p style="text-align:justify;">
+        Yang bertanda tangan di bawah ini <strong>${valOrDots(d.raw?.nama)}</strong>, NIK <strong>${valOrDots(d.raw?.nik)}</strong>, pekerjaan ${valOrDots(d.raw?.pekerjaan)}, alamat ${valOrDots(d.raw?.alamat)}, bertindak untuk diri sendiri / atas nama <strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong>, mengajukan permohonan hak atas bidang tanah yang terletak di wilayah pesisir / pulau kecil (seperti Pulau Lembeh) pada ${valOrDots(d.raw?.letak, '........................')}, Desa/Kelurahan <strong>${valOrDots(d.raw?.kel, '....................')}</strong>, Kecamatan <strong>${valOrDots(d.raw?.kec, '....................')}</strong>, Kota Bitung, seluas ± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong>, dengan ini menyatakan dengan sesungguhnya bahwa:
+      </p>
+      <ol style="text-align:justify;padding-left:22px;margin:8px 0 12px 0;">
+        <li style="margin-bottom:6px;">Penguasaan tanah yang dimohon beserta bidang tanah lain milik saya/Badan Hukum di pulau kecil yang bersangkutan (luas pulau &le; 2.000 km&sup2;) <strong>tidak melampaui batas maksimal 70% (tujuh puluh persen)</strong> dari luas pulau atau sesuai arahan RTRW/RZWP3K;</li>
+        <li style="margin-bottom:6px;">Saya/Badan Hukum mendukung dan menghormati kewajiban penyediaan sisa <strong>paling sedikit 30% (tiga puluh persen)</strong> luas pulau kecil yang dikuasai langsung oleh Negara untuk kawasan lindung, area publik, atau kepentingan masyarakat;</li>
+        <li style="margin-bottom:6px;">Pemanfaatan tanah yang dimohon tidak menghalangi akses publik ke pantai, mematuhi ketentuan sempadan pantai minimal 100 (seratus) meter dari titik pasang tertinggi ke arah darat (kecuali sesuai pengecualian RTRW), serta bukan termasuk larangan pada Pasal 8 Permen ATR/BPN 17/2016 (bangunan terapung, instalasi kabel/pipa bawah laut, atau di luar batas laut provinsi);</li>
+        <li style="margin-bottom:6px;">Apabila di kemudian hari diperlukan untuk kepentingan nasional (pertahanan, kedaulatan, atau kepentingan umum), saya/Badan Hukum bersedia mematuhi ketentuan peraturan perundang-undangan yang berlaku.</li>
+      </ol>
+      <p style="text-align:justify;">
+        Demikian Surat Pernyataan ini dibuat dengan sebenarnya di atas meterai cukup dan dapat dipertanggungjawabkan secara perdata maupun pidana.
+      </p>
+      <table style="width:100%;margin-top:20px;">
+        <tr>
+          <td style="width:52%;"></td>
+          <td style="width:48%;text-align:center;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Yang Membuat Pernyataan,<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000</div><br/>
+            <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderPermohonanUbahKomoditasHgu(d: TemplateData): string {
+  const tahun = String(d.raw?.tanggal || '').slice(0, 4) || '2026';
+  const lokasiHgu = `${valOrDots(d.raw?.noHak, '..........')} — ${valOrDots(d.raw?.letak, '..................')}, Kel. ${valOrDots(d.raw?.kel, '............')}, Kec. ${valOrDots(d.raw?.kec, '............')}, Kota Bitung`;
+
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Kelengkapan Pasal 73 ayat (1) huruf c angka 2 Permen ATR/Kepala BPN Nomor 18 Tahun 2021</div>
+      <div style="border:1px dashed #888;padding:6px;text-align:center;font-size:8.5pt;color:#444;margin-bottom:10px;">
+        <strong>KOP SURAT PERUSAHAAN / PEMEGANG HGU</strong>
+      </div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        DRAFT SURAT PERMOHONAN PERSETUJUAN PERUBAHAN KOMODITAS USAHA HGU
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:12px;">
+        (Kelengkapan Pasal 73 ayat (1) huruf c angka 2 Permen ATR/Kepala BPN Nomor 18 Tahun 2021)
+      </div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr>
+          <td style="width:62%;vertical-align:top;">
+            <table style="width:100%;border-collapse:collapse;">
+              <tr><td style="width:24%;">Nomor</td><td style="width:4%;">:</td><td>........ / ........ / ${esc(tahun)}</td></tr>
+              <tr><td>Lampiran</td><td>:</td><td>1 (satu) berkas</td></tr>
+              <tr><td style="vertical-align:top;">Perihal</td><td style="vertical-align:top;">:</td><td><strong>Permohonan Persetujuan Perubahan Komoditas Usaha pada HGU Nomor ${valOrDots(d.raw?.noHak, '..........')}</strong></td></tr>
+            </table>
+          </td>
+          <td style="width:38%;text-align:right;vertical-align:top;">
+            Bitung, ${d.tanggal || '............................ 2026'}
+          </td>
+        </tr>
+      </table>
+      <p style="margin-bottom:10px;">
+        Yth. <strong>Kepala Dinas Pertanian / Perkebunan / Instansi Teknis Terkait</strong><br/>
+        Kota Bitung / Provinsi Sulawesi Utara<br/>
+        di Tempat
+      </p>
+      <p style="text-align:justify;">Dengan hormat, bersama ini kami mengajukan permohonan persetujuan perubahan komoditas usaha pada bidang Hak Guna Usaha (HGU) dengan keterangan sebagai berikut:</p>
+      <table style="width:96%;border-collapse:collapse;margin:6px 0 12px 12px;">
+        <tr><td style="width:38%;">1. Nama Perusahaan / Pemegang Hak</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong></td></tr>
+        <tr><td>2. NIB / Akta Pendirian</td><td>:</td><td>${valOrDots(d.raw?.nib || d.raw?.noDokPendukung)}</td></tr>
+        <tr><td>3. Nomor &amp; Letak Sertipikat HGU</td><td>:</td><td><strong>HGU No. ${lokasiHgu}</strong></td></tr>
+        <tr><td>4. Luas HGU</td><td>:</td><td>± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong></td></tr>
+        <tr><td>5. Komoditas Awal (sesuai SK/Perizinan)</td><td>:</td><td>........................................</td></tr>
+        <tr><td>6. Komoditas Baru yang Dimohon</td><td>:</td><td><strong>${valOrDots(d.raw?.penggunaan)}</strong></td></tr>
+        <tr><td>7. Alasan Teknis / Ekonomis Perubahan</td><td>:</td><td>........................................</td></tr>
+      </table>
+      <p style="text-align:justify;">
+        Persetujuan perubahan komoditas ini akan kami lampirkan sebagai kelengkapan permohonan Perpanjangan / Pembaruan Hak Guna Usaha pada Kantor Pertanahan Kota Bitung / Kantor Wilayah BPN Provinsi Sulawesi Utara. Atas perhatian dan persetujuannya, kami ucapkan terima kasih.
+      </p>
+      <table style="width:100%;margin-top:20px;">
+        <tr>
+          <td style="width:48%;"></td>
+          <td style="width:52%;text-align:center;">
+            Hormat kami,<br/>
+            Pemohon / Direksi ${valOrDots(d.raw?.namaBH || d.raw?.nama, '............................')},<br/>
+            <span style="font-size:8.5pt;font-style:italic;">(Cap Perusahaan &amp; Tanda Tangan)</span><br/><br/><br/>
+            <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong><br/>
+            <span style="font-size:9pt;">${valOrDots(d.raw?.jabatan, 'Direktur / Kuasa')}</span>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderPernyataanHgbMbrBh(d: TemplateData): string {
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">PP No. 64 Tahun 2016 jo. Pasal 12 ayat (1) huruf c Permen ATR/BPN No. 9 Tahun 2025</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        SURAT PERNYATAAN PERUNTUKAN PEMBANGUNAN RUMAH<br/>BAGI MASYARAKAT BERPENGHASILAN RENDAH (MBR)
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:14px;">
+        (PP No. 64 Tahun 2016 jo. Pasal 12 ayat (1) huruf c Permen ATR/BPN No. 9 Tahun 2025)
+      </div>
+      <p style="text-align:justify;">
+        Yang bertanda tangan di bawah ini <strong>${valOrDots(d.raw?.nama)}</strong>, jabatan <strong>${valOrDots(d.raw?.jabatan, 'Direktur / Kuasa')}</strong>, NIK <strong>${valOrDots(d.raw?.nik)}</strong>, bertindak untuk dan atas nama Badan Hukum <strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong>, berkedudukan di ${valOrDots(d.raw?.alamat)}, dalam rangka permohonan Pemberian Hak Guna Bangunan (HGB) atas bidang tanah seluas ± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong> yang terletak di ${valOrDots(d.raw?.letak, '........................')}, Desa/Kelurahan <strong>${valOrDots(d.raw?.kel, '....................')}</strong>, Kecamatan <strong>${valOrDots(d.raw?.kec, '....................')}</strong>, Kota Bitung, dengan ini menyatakan dengan sesungguhnya bahwa:
+      </p>
+      <ol style="text-align:justify;padding-left:22px;margin:8px 0 12px 0;">
+        <li style="margin-bottom:6px;">Bidang tanah yang dimohon seluruhnya diperuntukkan bagi pembangunan <strong>Perumahan Masyarakat Berpenghasilan Rendah (MBR)</strong> sebagaimana dimaksud dalam PP No. 64 Tahun 2016;</li>
+        <li style="margin-bottom:6px;">Lokasi bidang tanah merupakan 1 (satu) hamparan lokasi sesuai proposal pembangunan perumahan MBR dan pengesahan <em>site plan</em> yang diajukan/diterbitkan instansi berwenang;</li>
+        <li style="margin-bottom:6px;">Kami sanggup mematuhi ketentuan batasan harga jual, luas lantai, serta kriteria penerima manfaat MBR sesuai Permen PKP No. 5 Tahun 2025 jo. Permen PKP No. 11 Tahun 2025 jo. Permen PKP No. 1 Tahun 2026;</li>
+        <li style="margin-bottom:6px;">Pernyataan ini dibuat sebagai dasar penentuan <strong>kewenangan Kepala Kantor Pertanahan Kota Bitung tanpa batas luas</strong> sesuai Pasal 12 ayat (1) huruf c Permen ATR/BPN No. 9 Tahun 2025.</li>
+      </ol>
+      <p style="text-align:justify;">
+        Demikian Surat Pernyataan ini dibuat dengan sebenarnya di atas meterai cukup. Apabila di kemudian hari peruntukannya menyimpang dari pembangunan rumah MBR, kami bersedia menerima sanksi dan pembatalan sesuai ketentuan peraturan perundang-undangan.
+      </p>
+      <table style="width:100%;margin-top:20px;">
+        <tr>
+          <td style="width:46%;"></td>
+          <td style="width:54%;text-align:center;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Yang Membuat Pernyataan,<br/>
+            Direksi / Pengembang ${valOrDots(d.raw?.namaBH || d.raw?.nama, '............................')},<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000 &amp; Cap Perusahaan</div><br/>
+            <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong><br/>
+            <span style="font-size:9pt;">${valOrDots(d.raw?.jabatan, 'Direktur / Kuasa')}</span>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
 const PATCH_RENDER_MAP: Record<string, (d: TemplateData) => string> = {
   pernyataan_pertanian_99: renderPernyataanPertanian99,
   pernyataan_perkara_126: renderPernyataanPerkara126,
@@ -2651,6 +2832,11 @@ const PATCH_RENDER_MAP: Record<string, (d: TemplateData) => string> = {
   permohonan_ubah_batal_pbt: renderPermohonanUbahBatalPbt,
   permohonan_izin_menteri_wna: renderPermohonanIzinMenteriWna,
   permohonan_izin_wakaf_pasal5: renderPermohonanIzinWakafPasal5,
+  // Upgrade Gelombang 2 v2.13.0-wave2-addon (+4 templates -> 61 total)
+  pernyataan_csr_tjsl: renderPernyataanCsrTjsl,
+  pernyataan_pulau_kecil_17: renderPernyataanPulauKecil17,
+  permohonan_ubah_komoditas_hgu: renderPermohonanUbahKomoditasHgu,
+  pernyataan_hgb_mbr_bh: renderPernyataanHgbMbrBh,
 };
 
 // --- PRIMARY DOCUMENT RENDERERS ---
