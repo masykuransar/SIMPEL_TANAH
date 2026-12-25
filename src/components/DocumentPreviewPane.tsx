@@ -33,6 +33,7 @@ import type {
 } from '../types';
 import { COMPANION_CATALOG } from '../data/companionCatalog';
 import {
+  isLandscapeCompanion,
   renderCeklisLoketHTML,
   renderCompanionDocHTML,
   renderSuratPermohonanHTML,
@@ -152,6 +153,9 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
     deferredState.activeCompanionKey && companions.includes(deferredState.activeCompanionKey)
       ? deferredState.activeCompanionKey
       : companions[0] || 'keaslian';
+
+  const isCurrentDocLandscape =
+    deferredState.activeSubTab === 'sub-pendamping' && isLandscapeCompanion(activeCompKey);
 
   const previewHtml = useMemo(() => {
     if (deferredState.activeSubTab === 'sub-ceklis') {
@@ -927,10 +931,20 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
       </div>
 
       {/* Live Paper Preview Canvas */}
-      <div className="workspace-scroll flex-1 p-3 pb-24 sm:p-4 lg:overflow-y-auto lg:pb-6">
+      <div className="workspace-scroll flex-1 overflow-x-auto p-3 pb-24 sm:p-4 lg:overflow-y-auto lg:pb-6">
+        {isCurrentDocLandscape && (
+          <div className="no-print mx-auto mb-2.5 flex max-w-3xl items-center gap-2 rounded-md border border-sky-200 bg-sky-50 px-3 py-1.5 text-[11.5px] text-sky-900 hc-alert">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-sky-700" />
+            <span>
+              <strong>Format Kertas Landscape ({state.paperSize.toUpperCase()} Mendatar)</strong> —
+              formulir ini memakai tabel lebar agar seluruh kolom terbaca rapi. Geser ke samping di
+              layar kecil; hasil Cetak, PDF, dan Word otomatis Landscape.
+            </span>
+          </div>
+        )}
         <div
           key={`${state.sketch.basemap}-${sketchOpts.includeBasemap ? 'bm' : 'plain'}-${sketchOpts.labelScale}-${sketchOpts.labelOffset}-${sketchOpts.showSideLengths ? 1 : 0}${sketchOpts.showEdgeBoundaries ? 1 : 0}${sketchOpts.showVertexLabels ? 1 : 0}-${basemapReloadNonce}`}
-          className="mx-auto"
+          className={isCurrentDocLandscape ? 'mx-auto w-max min-w-full' : 'mx-auto'}
           dangerouslySetInnerHTML={{ __html: previewHtml }}
         />
       </div>

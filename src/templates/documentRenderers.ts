@@ -858,22 +858,24 @@ function renderPermohonanPnbp25(d: TemplateData): string {
         <tr><td>6.</td><td>Pemohon Termasuk Pihak Tertentu ***)</td><td>:</td><td><strong>${d.kategoriPihakTertentu || '............................................'}</strong></td></tr>
       </table>
       <p style="font-weight:bold;margin:8px 0 4px 0;">B. MENGENAI JENIS PELAYANAN DAN BESARAN TARIF ****)</p>
-      <table class="doc-border-table" style="width:100%;border-collapse:collapse;font-size:9.5pt;margin-bottom:10px;">
-        <thead>
-          <tr style="background:#f2f2f2;">
-            <th style="padding:5px;width:6%;">No.</th>
-            <th style="padding:5px;text-align:left;">Jenis Pelayanan</th>
-            <th style="padding:5px;width:30%;text-align:left;">Besaran Tarif</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td style="padding:5px;text-align:center;vertical-align:top;">1.</td><td style="padding:5px;">a. Pengukuran dan Pemetaan Batas Bidang Tanah<br/>b. Pemeriksaan Tanah oleh Panitia A / Petugas Konstatasi<br/>c. Pendaftaran Tanah untuk Pertama Kali</td><td style="padding:5px;">Tarif Rp0,00 (nol rupiah)<br/>Tarif Rp0,00 (nol rupiah)<br/>Tarif Rp0,00 (nol rupiah)</td></tr>
-          <tr><td style="padding:5px;text-align:center;vertical-align:top;">2.</td><td style="padding:5px;">Pendaftaran Hak Tanggungan / APHT Program Perumahan Sederhana (nilai HT s.d. Rp250.000.000,-)</td><td style="padding:5px;">Tarif Rp0,00 (nol rupiah)</td></tr>
-          <tr><td style="padding:5px;text-align:center;vertical-align:top;">3.</td><td style="padding:5px;">Pelayanan Informasi Pertanahan (Instansi Pemerintah penyusun RTR)</td><td style="padding:5px;">Tarif Rp0,00 (nol rupiah)</td></tr>
-          <tr><td style="padding:5px;text-align:center;vertical-align:top;">4.</td><td style="padding:5px;">a. Pengukuran dan Pemetaan Batas Bidang Tanah<br/>b. Pemeriksaan Tanah oleh Panitia A / Petugas Konstatasi<br/>c. Pendaftaran Tanah untuk Pertama Kali</td><td style="padding:5px;">Tarif 50% dari tarif PNBP<br/>Tarif 50% dari tarif PNBP<br/>Tarif 50% dari tarif PNBP</td></tr>
-          <tr><td style="padding:5px;text-align:center;vertical-align:top;">5.</td><td style="padding:5px;">a. Pemeliharaan Data Pendaftaran Tanah (Instansi Pemerintah)<br/>b. Pelayanan Informasi Pertanahan (Instansi Pemerintah)<br/>c. Penetapan Tanah Objek P3MB / Prk.5 Tahun 1965</td><td style="padding:5px;">Tarif Rp0,00 (nol rupiah)<br/>Tarif Rp0,00 (nol rupiah)<br/>Tarif Rp0,00 (nol rupiah)</td></tr>
-        </tbody>
-      </table>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table doc-table-cols-4" style="width:100%;border-collapse:collapse;font-size:9.5pt;">
+          <thead>
+            <tr style="background:#f2f2f2;">
+              <th style="padding:5px;width:7%;">No.</th>
+              <th style="padding:5px;text-align:left;width:63%;">Jenis Pelayanan</th>
+              <th style="padding:5px;width:30%;text-align:left;">Besaran Tarif</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td style="padding:5px;text-align:center;vertical-align:top;">1.</td><td style="padding:5px;">a. Pengukuran dan Pemetaan Batas Bidang Tanah<br/>b. Pemeriksaan Tanah oleh Panitia A / Petugas Konstatasi<br/>c. Pendaftaran Tanah untuk Pertama Kali</td><td style="padding:5px;">Tarif Rp0,00 (nol rupiah)<br/>Tarif Rp0,00 (nol rupiah)<br/>Tarif Rp0,00 (nol rupiah)</td></tr>
+            <tr><td style="padding:5px;text-align:center;vertical-align:top;">2.</td><td style="padding:5px;">Pendaftaran Hak Tanggungan / APHT Program Perumahan Sederhana (nilai HT s.d. Rp250.000.000,-)</td><td style="padding:5px;">Tarif Rp0,00 (nol rupiah)</td></tr>
+            <tr><td style="padding:5px;text-align:center;vertical-align:top;">3.</td><td style="padding:5px;">Pelayanan Informasi Pertanahan (Instansi Pemerintah penyusun RTR)</td><td style="padding:5px;">Tarif Rp0,00 (nol rupiah)</td></tr>
+            <tr><td style="padding:5px;text-align:center;vertical-align:top;">4.</td><td style="padding:5px;">a. Pengukuran dan Pemetaan Batas Bidang Tanah<br/>b. Pemeriksaan Tanah oleh Panitia A / Petugas Konstatasi<br/>c. Pendaftaran Tanah untuk Pertama Kali</td><td style="padding:5px;">Tarif 50% dari tarif PNBP<br/>Tarif 50% dari tarif PNBP<br/>Tarif 50% dari tarif PNBP</td></tr>
+            <tr><td style="padding:5px;text-align:center;vertical-align:top;">5.</td><td style="padding:5px;">a. Pemeliharaan Data Pendaftaran Tanah (Instansi Pemerintah)<br/>b. Pelayanan Informasi Pertanahan (Instansi Pemerintah)<br/>c. Penetapan Tanah Objek P3MB / Prk.5 Tahun 1965</td><td style="padding:5px;">Tarif Rp0,00 (nol rupiah)<br/>Tarif Rp0,00 (nol rupiah)<br/>Tarif Rp0,00 (nol rupiah)</td></tr>
+          </tbody>
+        </table>
+      </div>
       <p style="font-weight:bold;margin:8px 0 4px 0;">C. PERSYARATAN YANG DILAMPIRKAN</p>
       <ol style="padding-left:22px;margin:0 0 10px 0;">
         <li>Fotokopi kartu identitas (KTP);</li>
@@ -903,23 +905,25 @@ function renderPermohonanPnbp25(d: TemplateData): string {
         <p style="text-align:justify;font-size:9pt;margin-bottom:8px;">
           Tarif atas jenis Penerimaan Negara Bukan Pajak sesuai dengan Pasal 22, Pasal 24, dan Pasal 25 Peraturan Pemerintah Nomor 128 Tahun 2015 tentang Jenis dan Tarif Atas Jenis Penerimaan Negara Bukan Pajak yang Berlaku pada Kementerian ATR/BPN terhadap Pihak Tertentu:
         </p>
-        <table class="doc-border-table" style="width:100%;border-collapse:collapse;font-size:8.5pt;">
-          <thead>
-            <tr style="background:#f2f2f2;">
-              <th style="padding:4px;width:5%;">No</th>
-              <th style="padding:4px;width:33%;text-align:left;">Jenis Layanan</th>
-              <th style="padding:4px;width:16%;text-align:left;">Besaran Tarif</th>
-              <th style="padding:4px;text-align:left;">Pihak Tertentu ***)</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td style="padding:4px;text-align:center;">1.</td><td style="padding:4px;">a. Pengukuran &amp; Pemetaan Batas Bidang Tanah<br/>b. Pemeriksaan Tanah Panitia A / Konstatasi<br/>c. Pendaftaran Tanah Pertama Kali</td><td style="padding:4px;">Tarif Rp0,00 (nol rupiah)</td><td style="padding:4px;">a. Masyarakat tidak mampu; b. Peserta Program Pemerintah Perumahan Sederhana; c. Badan hukum keagamaan &amp; sosial (ibadah, pesantren, panti, cagar budaya, situs ziarah maks. 500 m²); d. Veteran, Pensiunan PNS, Purnawirawan TNI/POLRI &amp; Suami/Istri/Janda/Dudanya; e. Instansi Pemerintah &amp; Pemda (tugas non-profit); f. Wakif; g. Masyarakat Hukum Adat.</td></tr>
-            <tr><td style="padding:4px;text-align:center;">2.</td><td style="padding:4px;">Pendaftaran Hak Tanggungan / APHT (nilai HT s.d. Rp250.000.000,-)</td><td style="padding:4px;">Tarif Rp0,00 (nol rupiah)</td><td style="padding:4px;">Masyarakat yang termasuk dalam Program Pemerintah Bidang Perumahan Sederhana.</td></tr>
-            <tr><td style="padding:4px;text-align:center;">3.</td><td style="padding:4px;">Pelayanan Informasi Pertanahan</td><td style="padding:4px;">Tarif Rp0,00 (nol rupiah)</td><td style="padding:4px;">Instansi Pemerintah dan Pemerintah Daerah dalam rangka menyusun Rencana Tata Ruang (RTR).</td></tr>
-            <tr><td style="padding:4px;text-align:center;">4.</td><td style="padding:4px;">a. Pengukuran &amp; Pemetaan Batas Bidang Tanah<br/>b. Pemeriksaan Tanah Panitia A / Konstatasi<br/>c. Pendaftaran Tanah Pertama Kali</td><td style="padding:4px;">50% dari tarif PNBP</td><td style="padding:4px;">a. PNS, Prajurit TNI, Anggota POLRI &amp; Suami/Istri; b. BUMN/BUMD; c. Badan penugasan khusus dari Pemerintah; d. Badan hukum swasta pengelola/pengguna Kawasan Industri atau KEK (mis. KEK Bitung).</td></tr>
-            <tr><td style="padding:4px;text-align:center;">5.</td><td style="padding:4px;">a. Pemeliharaan Data Pendaftaran Tanah<br/>b. Pelayanan Informasi Pertanahan<br/>c. Penetapan Objek P3MB / Prk.5 Tahun 1965</td><td style="padding:4px;">Tarif Rp0,00 (nol rupiah)</td><td style="padding:4px;">Instansi Pemerintah (Pasal 8 Permen 25/2016).</td></tr>
-          </tbody>
-        </table>
+        <div class="doc-table-scroll">
+          <table class="doc-border-table doc-table-cols-4" style="width:100%;border-collapse:collapse;font-size:8.5pt;">
+            <thead>
+              <tr style="background:#f2f2f2;">
+                <th style="padding:4px;width:6%;">No</th>
+                <th style="padding:4px;width:30%;text-align:left;">Jenis Layanan</th>
+                <th style="padding:4px;width:18%;text-align:left;">Besaran Tarif</th>
+                <th style="padding:4px;width:46%;text-align:left;">Pihak Tertentu ***)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td style="padding:4px;text-align:center;">1.</td><td style="padding:4px;">a. Pengukuran &amp; Pemetaan Batas Bidang Tanah<br/>b. Pemeriksaan Tanah Panitia A / Konstatasi<br/>c. Pendaftaran Tanah Pertama Kali</td><td style="padding:4px;">Tarif Rp0,00 (nol rupiah)</td><td style="padding:4px;">a. Masyarakat tidak mampu; b. Peserta Program Pemerintah Perumahan Sederhana; c. Badan hukum keagamaan &amp; sosial (ibadah, pesantren, panti, cagar budaya, situs ziarah maks. 500 m²); d. Veteran, Pensiunan PNS, Purnawirawan TNI/POLRI &amp; Suami/Istri/Janda/Dudanya; e. Instansi Pemerintah &amp; Pemda (tugas non-profit); f. Wakif; g. Masyarakat Hukum Adat.</td></tr>
+              <tr><td style="padding:4px;text-align:center;">2.</td><td style="padding:4px;">Pendaftaran Hak Tanggungan / APHT (nilai HT s.d. Rp250.000.000,-)</td><td style="padding:4px;">Tarif Rp0,00 (nol rupiah)</td><td style="padding:4px;">Masyarakat yang termasuk dalam Program Pemerintah Bidang Perumahan Sederhana.</td></tr>
+              <tr><td style="padding:4px;text-align:center;">3.</td><td style="padding:4px;">Pelayanan Informasi Pertanahan</td><td style="padding:4px;">Tarif Rp0,00 (nol rupiah)</td><td style="padding:4px;">Instansi Pemerintah dan Pemerintah Daerah dalam rangka menyusun Rencana Tata Ruang (RTR).</td></tr>
+              <tr><td style="padding:4px;text-align:center;">4.</td><td style="padding:4px;">a. Pengukuran &amp; Pemetaan Batas Bidang Tanah<br/>b. Pemeriksaan Tanah Panitia A / Konstatasi<br/>c. Pendaftaran Tanah Pertama Kali</td><td style="padding:4px;">50% dari tarif PNBP</td><td style="padding:4px;">a. PNS, Prajurit TNI, Anggota POLRI &amp; Suami/Istri; b. BUMN/BUMD; c. Badan penugasan khusus dari Pemerintah; d. Badan hukum swasta pengelola/pengguna Kawasan Industri atau KEK (mis. KEK Bitung).</td></tr>
+              <tr><td style="padding:4px;text-align:center;">5.</td><td style="padding:4px;">a. Pemeliharaan Data Pendaftaran Tanah<br/>b. Pelayanan Informasi Pertanahan<br/>c. Penetapan Objek P3MB / Prk.5 Tahun 1965</td><td style="padding:4px;">Tarif Rp0,00 (nol rupiah)</td><td style="padding:4px;">Instansi Pemerintah (Pasal 8 Permen 25/2016).</td></tr>
+            </tbody>
+          </table>
+        </div>
         <p style="font-size:8.5pt;margin-top:6px;"><strong>Catatan Pasal 10 Permen 25/2016:</strong> Pengenaan tarif Rp0 atau 50% untuk Pengukuran dan Pemeriksaan Tanah tidak termasuk biaya transportasi, akomodasi, dan konsumsi petugas (dibebankan kepada wajib bayar).</p>
       </div>
     </div>
@@ -1204,14 +1208,16 @@ function renderPernyataanMerger(d: TemplateData): string {
       <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:4px;">SURAT PERNYATAAN PENGGABUNGAN (MERGER) BIDANG TANAH</div>
       <div style="text-align:center;font-size:9.5pt;margin-bottom:16px;">(Sesuai Pasal 50 PP Nomor 24 Tahun 1997 jo. Pasal 42 Permen ATR/BPN Nomor 16 Tahun 2021)</div>
       <p>Yang bertanda tangan di bawah ini: <strong>${d.nama || '....................................'}</strong> (NIK: ${d.nik || '........................'}), Alamat: ${d.alamat || '....................................'}, dengan ini menyatakan mengajukan penggabungan atas bidang-bidang tanah yang <strong>berbatasan langsung dan terdaftar atas nama pemegang hak yang sama</strong> di Kel. <strong>${d.kelurahan || '....................'}</strong>, Kec. <strong>${d.kecamatan || '....................'}</strong>, Kota Bitung:</p>
-      <table class="doc-border-table" style="width:100%;border-collapse:collapse;font-size:9.5pt;margin:10px 0;">
-        <thead><tr style="background:#f2f2f2;"><th style="padding:5px;width:8%;">No</th><th style="padding:5px;">Jenis &amp; Nomor Hak</th><th style="padding:5px;">NIB / Surat Ukur</th><th style="padding:5px;">Luas (m&sup2;)</th></tr></thead>
-        <tbody>
-          <tr><td style="padding:5px;text-align:center;">1.</td><td style="padding:5px;">${d.jenisHak || 'HM/HGB/HP'} No. ${d.noHak || '............'}</td><td style="padding:5px;">${d.nib || '............'}</td><td style="padding:5px;">${d.luas || '............'}</td></tr>
-          <tr><td style="padding:5px;text-align:center;">2.</td><td style="padding:5px;">............................................</td><td style="padding:5px;">........................</td><td style="padding:5px;">............</td></tr>
-          <tr><td style="padding:5px;text-align:center;">3.</td><td style="padding:5px;">............................................</td><td style="padding:5px;">........................</td><td style="padding:5px;">............</td></tr>
-        </tbody>
-      </table>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table doc-table-cols-4" style="width:100%;border-collapse:collapse;font-size:9.5pt;">
+          <thead><tr style="background:#f2f2f2;"><th style="padding:5px;width:8%;">No</th><th style="padding:5px;width:38%;">Jenis &amp; Nomor Hak</th><th style="padding:5px;width:32%;">NIB / Surat Ukur</th><th style="padding:5px;width:22%;">Luas (m&sup2;)</th></tr></thead>
+          <tbody>
+            <tr><td style="padding:5px;text-align:center;">1.</td><td style="padding:5px;">${d.jenisHak || 'HM/HGB/HP'} No. ${d.noHak || '............'}</td><td style="padding:5px;">${d.nib || '............'}</td><td style="padding:5px;">${d.luas || '............'}</td></tr>
+            <tr><td style="padding:5px;text-align:center;">2.</td><td style="padding:5px;">............................................</td><td style="padding:5px;">........................</td><td style="padding:5px;">............</td></tr>
+            <tr><td style="padding:5px;text-align:center;">3.</td><td style="padding:5px;">............................................</td><td style="padding:5px;">........................</td><td style="padding:5px;">............</td></tr>
+          </tbody>
+        </table>
+      </div>
       <ol style="text-align:justify;padding-left:22px;margin-bottom:12px;">
         <li style="margin-bottom:5px;">Seluruh bidang tanah yang digabung berbatasan langsung, memiliki jenis hak, pemegang hak, dan sisa jangka waktu yang sama, serta tidak dibebani Hak Tanggungan/sita/blokir yang berbeda;</li>
         <li style="margin-bottom:5px;">Alasan penggabungan adalah untuk kepentingan pemanfaatan/pengelolaan tanah yang terpadu dan sesuai tata ruang;</li>
@@ -1575,23 +1581,25 @@ function renderDaftarPengeluaranRiilTak(d: TemplateData): string {
       <p style="text-align:justify;font-size:9.5pt;margin-bottom:6px;">
         Menyatakan dengan sesungguhnya bahwa biaya Transportasi, Akomodasi, dan Konsumsi (TAK) di bawah ini adalah pengeluaran riil lapangan di luar tarif PNBP (Pasal 21 PP 128/2015) yang <em>tidak disediakan langsung dalam bentuk natura oleh pemohon</em> dan/atau tidak dapat diperoleh bukti pengeluaran formalnya (sesuai prinsip Pasal 34 ayat (3) PMK 113/2012 jo. Pasal 36D PMK 119/2023):
       </p>
-      <table class="doc-border-table" style="width:100%;border-collapse:collapse;font-size:9.5pt;margin-bottom:10px;">
-        <thead>
-          <tr style="background:#f0f0f0;">
-            <th style="width:6%;text-align:center;">No.</th>
-            <th style="width:42%;text-align:left;">Uraian Komponen TAK</th>
-            <th style="width:24%;text-align:right;">Acuan / Biaya Riil</th>
-            <th style="width:28%;text-align:left;">Bukti / Keterangan</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td style="text-align:center;">1.</td><td>Transportasi (PP / Sewa / Perahu Laut)</td><td style="text-align:right;">${fmt(ts.transpor)}</td><td>Kuitansi / Nota / Tanpa Nota*</td></tr>
-          <tr><td style="text-align:center;">2.</td><td>Uang Harian Lapangan (makan, transpor lokal, saku)</td><td style="text-align:right;">${fmt(ts.uangHarian)}</td><td>PMK 32/2025 (bila &gt;8 jam / luar kota)</td></tr>
-          <tr><td style="text-align:center;">3.</td><td>Akomodasi / Penginapan (Riil hotel / 30% tanpa hotel)</td><td style="text-align:right;">${fmt(ts.penginapan)}</td><td>Bill hotel / Lumpsum 30%</td></tr>
-          <tr><td style="text-align:center;">4.</td><td>Konsumsi Rapat / Sidang Panitia (jika ada)</td><td style="text-align:right;">${fmt(ts.konsumsiRapat)}</td><td>Nota makan/kudapan</td></tr>
-          <tr style="font-weight:bold;background:#fafafa;"><td colspan="2" style="text-align:right;">TOTAL PEMBANDING / BIAYA RIIL</td><td style="text-align:right;">${totalTxt}</td><td>Nominal diminta: ${fmt(ts.diminta)}</td></tr>
-        </tbody>
-      </table>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table doc-table-cols-4" style="width:100%;border-collapse:collapse;font-size:9.5pt;">
+          <thead>
+            <tr style="background:#f0f0f0;">
+              <th style="width:7%;text-align:center;">No.</th>
+              <th style="width:41%;text-align:left;">Uraian Komponen TAK</th>
+              <th style="width:24%;text-align:right;">Acuan / Biaya Riil</th>
+              <th style="width:28%;text-align:left;">Bukti / Keterangan</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td style="text-align:center;">1.</td><td>Transportasi (PP / Sewa / Perahu Laut)</td><td style="text-align:right;">${fmt(ts.transpor)}</td><td>Kuitansi / Nota / Tanpa Nota*</td></tr>
+            <tr><td style="text-align:center;">2.</td><td>Uang Harian Lapangan (makan, transpor lokal, saku)</td><td style="text-align:right;">${fmt(ts.uangHarian)}</td><td>PMK 32/2025 (bila &gt;8 jam / luar kota)</td></tr>
+            <tr><td style="text-align:center;">3.</td><td>Akomodasi / Penginapan (Riil hotel / 30% tanpa hotel)</td><td style="text-align:right;">${fmt(ts.penginapan)}</td><td>Bill hotel / Lumpsum 30%</td></tr>
+            <tr><td style="text-align:center;">4.</td><td>Konsumsi Rapat / Sidang Panitia (jika ada)</td><td style="text-align:right;">${fmt(ts.konsumsiRapat)}</td><td>Nota makan/kudapan</td></tr>
+            <tr style="font-weight:bold;background:#fafafa;"><td colspan="2" style="text-align:right;">TOTAL PEMBANDING / BIAYA RIIL</td><td style="text-align:right;">${totalTxt}</td><td>Nominal diminta: ${fmt(ts.diminta)}</td></tr>
+          </tbody>
+        </table>
+      </div>
       <p style="text-align:justify;font-size:9pt;margin-bottom:10px;">
         <strong>Pernyataan Akuntabilitas (merujuk Pasal 36 PMK 113/2012):</strong> Kami tidak melakukan pemalsuan dokumen, penggelembungan harga (<em>mark up</em>), maupun pembebanan ganda atas biaya yang sudah dibiayai DIPA/APBN atau disediakan langsung oleh pemohon. Apabila terdapat indikasi pungutan tidak wajar di luar ketentuan, pemohon berhak melaporkan melalui WA Pengaduan ATR/BPN <strong>0811-1068-0000</strong>, SP4N-LAPOR! (<strong>lapor.go.id</strong>), atau WBS.
       </p>
@@ -1708,38 +1716,40 @@ function renderDaftarPerolehan18(d: TemplateData): string {
       <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Lampiran I.A Peraturan Menteri ATR/Kepala BPN Nomor 18 Tahun 2021 (Pasal 18 ayat (1))</div>
       <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">DAFTAR PEROLEHAN TANAH</div>
       <div style="text-align:center;font-size:9pt;margin-bottom:12px;">(Lampiran I.A Permen ATR/Kepala BPN Nomor 18 Tahun 2021 — Perolehan &gt; 5 Bidang)</div>
-      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;font-size:9.5pt;">
-        <tr><td style="width:30%;">Nama Pemohon / Badan Hukum</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong></td></tr>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:8px;font-size:9.5pt;">
+        <tr><td style="width:22%;">Nama Pemohon / Badan Hukum</td><td style="width:2%;">:</td><td><strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong></td></tr>
         <tr><td>NPWP / NIK</td><td>:</td><td>${valOrDots(d.raw?.npwp || d.raw?.nik)}</td></tr>
         <tr><td>Lokasi Permohonan</td><td>:</td><td>${lokasiText}</td></tr>
       </table>
-      <table class="doc-border-table" style="width:100%;border-collapse:collapse;font-size:7.6pt;margin-bottom:10px;">
-        <thead>
-          <tr style="background:#f0f0f0;text-align:center;">
-            <th style="width:4%;">1. No.</th>
-            <th style="width:12%;">2. Nama Pemilik / Yang Melepaskan Hak</th>
-            <th style="width:10%;">3. Status Tanah (TN / Bekas Milik Adat / Tanah Hak / Lainnya)</th>
-            <th style="width:8%;">4. Desa / Kel.</th>
-            <th style="width:8%;">5. Kec.</th>
-            <th style="width:8%;">6. Kab. / Kota</th>
-            <th style="width:8%;">7. Provinsi</th>
-            <th style="width:8%;">8. Luas Alas Hak (m&sup2;/ha)</th>
-            <th style="width:8%;">9. Luas Pelepasan (m&sup2;/ha)</th>
-            <th style="width:8%;">10. Luas Hasil Ukur Kadastral (m&sup2;/ha)</th>
-            <th style="width:18%;">11. Dasar Perolehan Tanah / Pelepasan Hak (Tgl, No., Pejabat)</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rowsHtml}
-          <tr style="font-weight:bold;background:#fafafa;">
-            <td colspan="7" style="text-align:right;">JUMLAH TOTAL LUAS PEROLEHAN</td>
-            <td style="text-align:right;">${d.luas || '......'}</td>
-            <td style="text-align:right;">......</td>
-            <td style="text-align:right;">......</td>
-            <td>Total ...... bidang</td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table doc-table-cols-11" style="width:100%;border-collapse:collapse;font-size:8.5pt;">
+          <thead>
+            <tr style="background:#f0f0f0;text-align:center;">
+              <th style="width:4%;">1.<br/>No.</th>
+              <th style="width:13%;">2. Nama Pemilik / Yang Melepaskan Hak</th>
+              <th style="width:11%;">3. Status Tanah (TN / Adat / Hak / Lainnya)</th>
+              <th style="width:8%;">4. Desa / Kel.</th>
+              <th style="width:7.5%;">5. Kec.</th>
+              <th style="width:8%;">6. Kab. / Kota</th>
+              <th style="width:7.5%;">7. Provinsi</th>
+              <th style="width:7.5%;">8. Luas Alas Hak (m&sup2;/ha)</th>
+              <th style="width:7.5%;">9. Luas Pelepasan (m&sup2;/ha)</th>
+              <th style="width:8.5%;">10. Luas Ukur Kadastral (m&sup2;/ha)</th>
+              <th style="width:17.5%;">11. Dasar Perolehan Tanah / Pelepasan Hak (Tgl, No., Pejabat)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+            <tr style="font-weight:bold;background:#fafafa;">
+              <td colspan="7" style="text-align:right;">JUMLAH TOTAL LUAS PEROLEHAN</td>
+              <td style="text-align:right;">${d.luas || '......'}</td>
+              <td style="text-align:right;">......</td>
+              <td style="text-align:right;">......</td>
+              <td>Total ...... bidang</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <div style="font-size:8.5pt;border:1px dashed #666;padding:6px 8px;margin-bottom:12px;">
         <strong>Catatan Lampiran I.A:</strong>
         <ul style="margin:3px 0 0 16px;padding:0;">
@@ -2051,18 +2061,20 @@ function renderPersetujuanRoyaParsial(d: TemplateData): string {
         <tr><td>Sertipikat Induk / Objek Utama</td><td>:</td><td>${valOrDots(d.raw?.jenisHak, 'HM/HGB/HP')} No. ${valOrDots(d.raw?.noHak, '..........')} (Kel. ${valOrDots(d.raw?.kel, '........')}, Kec. ${valOrDots(d.raw?.kec, '........')})</td></tr>
       </table>
       <p style="margin-bottom:6px;"><strong>Daftar Bidang / Unit yang Dihapus dari Pembebanan Hak Tanggungan:</strong></p>
-      <table class="doc-border-table" style="width:100%;border-collapse:collapse;font-size:9pt;margin-bottom:10px;">
-        <thead>
-          <tr style="background:#f0f0f0;text-align:center;">
-            <th style="width:7%;">No.</th>
-            <th style="width:28%;">Jenis &amp; Nomor Hak</th>
-            <th style="width:20%;">Nomor SU / NIB</th>
-            <th style="width:14%;">Luas (m&sup2;)</th>
-            <th style="width:31%;">Keterangan Status Penghapusan HT</th>
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table doc-table-cols-5" style="width:100%;border-collapse:collapse;font-size:9pt;">
+          <thead>
+            <tr style="background:#f0f0f0;text-align:center;">
+              <th style="width:7%;">No.</th>
+              <th style="width:28%;">Jenis &amp; Nomor Hak</th>
+              <th style="width:20%;">Nomor SU / NIB</th>
+              <th style="width:14%;">Luas (m&sup2;)</th>
+              <th style="width:31%;">Keterangan Status Penghapusan HT</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
       <ol style="text-align:justify;padding-left:22px;margin:0 0 12px 0;font-size:9.8pt;">
         <li style="margin-bottom:5px;">Menyatakan bahwa berdasarkan pelunasan sebagian utang yang dijamin, Kreditur menyetujui penghapusan (<strong>Roya Parsial</strong>) Hak Tanggungan atas bidang/unit sebagaimana tercantum dalam tabel di atas, sedangkan sisa objek lainnya tetap terikat sebagai jaminan Hak Tanggungan.</li>
         <li style="margin-bottom:5px;">Tarif PNBP pencatatan Roya Parsial mengacu PP No. 128 Tahun 2015 (<strong>Rp50.000 per Sertipikat Hak Tanggungan</strong>).</li>
@@ -2121,18 +2133,20 @@ function renderAktaPembagianWaris111(d: TemplateData): string {
         Pada hari ini ................ tanggal <strong>${d.tanggal || '............................ 2026'}</strong>, kami para ahli waris yang sah dari almarhum/almarhumah <strong>${valOrDots(d.raw?.pihakLain, '....................................')}</strong> (Pewaris), sepakat melakukan pembagian harta warisan berupa sebidang tanah Sertipikat <strong>${valOrDots(d.raw?.jenisHak, 'HM/HGB/HP')} Nomor ${valOrDots(d.raw?.noHak, '..........')}</strong>, NIB <strong>${valOrDots(d.raw?.nib, '............')}</strong>, seluas ± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong>, terletak di ${valOrDots(d.raw?.letak, '........................')}, Kel. <strong>${valOrDots(d.raw?.kel, '....................')}</strong>, Kec. <strong>${valOrDots(d.raw?.kec, '....................')}</strong>, Kota Bitung.
       </p>
       <p style="margin-bottom:5px;"><strong>Daftar Para Ahli Waris yang Menyepakati Pembagian:</strong></p>
-      <table class="doc-border-table" style="width:100%;border-collapse:collapse;font-size:9pt;margin-bottom:10px;">
-        <thead>
-          <tr style="background:#f0f0f0;text-align:center;">
-            <th style="width:7%;">No.</th>
-            <th style="width:30%;">Nama Ahli Waris</th>
-            <th style="width:23%;">NIK</th>
-            <th style="width:22%;">Hubungan dengan Pewaris</th>
-            <th style="width:18%;">Tanda Tangan</th>
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table doc-table-cols-5" style="width:100%;border-collapse:collapse;font-size:9pt;">
+          <thead>
+            <tr style="background:#f0f0f0;text-align:center;">
+              <th style="width:7%;">No.</th>
+              <th style="width:30%;">Nama Ahli Waris</th>
+              <th style="width:23%;">NIK</th>
+              <th style="width:22%;">Hubungan dengan Pewaris</th>
+              <th style="width:18%;">Tanda Tangan</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
       <ol style="text-align:justify;padding-left:22px;margin:0 0 12px 0;">
         <li style="margin-bottom:5px;">Seluruh ahli waris sepakat bahwa bidang tanah tersebut di atas jatuh dan diserahkan sepenuhnya kepada 1 (satu) penerima warisan tertentu atas nama <strong>${valOrDots(d.raw?.nama)}</strong> (NIK: ${valOrDots(d.raw?.nik)}) untuk didaftarkan peralihan haknya pada Kantor Pertanahan Kota Bitung.</li>
         <li style="margin-bottom:5px;">Kesepakatan ini dibuat dengan sadar tanpa paksaan pihak mana pun dan kami bertanggung jawab penuh secara perdata dan pidana.</li>
@@ -2200,19 +2214,21 @@ function renderPernyataanAhliWaris111(d: TemplateData): string {
       <p style="text-align:justify;">
         Kami yang bertanda tangan di bawah ini adalah para ahli waris yang sah dari almarhum/almarhumah <strong>${valOrDots(d.raw?.pihakLain, '....................................')}</strong> yang telah meninggal dunia pada tanggal ................ sebagaimana Surat Keterangan Kematian Nomor <strong>${valOrDots(d.raw?.noDokPendukung, '........................')}</strong>, bertempat tinggal terakhir di ${valOrDots(d.raw?.alamat)}.
       </p>
-      <table class="doc-border-table" style="width:100%;border-collapse:collapse;font-size:8.5pt;margin:8px 0 10px 0;">
-        <thead>
-          <tr style="background:#f0f0f0;text-align:center;">
-            <th style="width:5%;">No.</th>
-            <th style="width:22%;">Nama Ahli Waris</th>
-            <th style="width:20%;">Tempat/Tgl Lahir &amp; NIK</th>
-            <th style="width:14%;">Status Hubungan</th>
-            <th style="width:25%;">Alamat</th>
-            <th style="width:14%;">TTD</th>
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table doc-table-cols-6" style="width:100%;border-collapse:collapse;font-size:8.5pt;">
+          <thead>
+            <tr style="background:#f0f0f0;text-align:center;">
+              <th style="width:6%;">No.</th>
+              <th style="width:21%;">Nama Ahli Waris</th>
+              <th style="width:22%;">Tempat/Tgl Lahir &amp; NIK</th>
+              <th style="width:14%;">Status Hubungan</th>
+              <th style="width:24%;">Alamat</th>
+              <th style="width:13%;">TTD</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
       <ol style="text-align:justify;padding-left:22px;margin:0 0 10px 0;font-size:9.5pt;">
         <li style="margin-bottom:4px;">Bahwa selain nama-nama tersebut di atas tidak ada lagi ahli waris lain dari almarhum/almarhumah.</li>
         <li style="margin-bottom:4px;">Surat pernyataan ini dibuat untuk keperluan pendaftaran peralihan hak karena pewarisan / peningkatan hak sekaligus balik nama ahli waris atas bidang tanah <strong>${valOrDots(d.raw?.jenisHak, 'HGB/HP/HM')} Nomor ${valOrDots(d.raw?.noHak, '..........')}</strong> seluas ± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong> di ${valOrDots(d.raw?.letak, '..................')}, Kel. ${valOrDots(d.raw?.kel, '............')}, Kec. ${valOrDots(d.raw?.kec, '............')}, Kota Bitung.</li>
@@ -2948,17 +2964,19 @@ export function renderCeklisLoketHTML(state: AppState): string {
         <tr><td>Letak Bidang</td><td>: Kel./Desa ${valOrDots(f.kel)}, Kec. ${valOrDots(f.kec)}, ${esc(loc.kabKotaLabel)}${loc.provinsi ? `, ${esc(loc.provinsi)}` : ''}</td></tr>
         <tr><td>Standar Waktu (SLA)</td><td>: ${esc(cfg.sla)} · Dasar: ${esc(cfg.service.dasar)}</td></tr>
       </table>
-      <table class="doc-border-table">
-        <thead>
-          <tr style="background:#f0f0f0;">
-            <th style="width:7%; text-align:center;">No</th>
-            <th style="width:55%;">Uraian Persyaratan Berkas</th>
-            <th style="width:18%; text-align:center;">Status</th>
-            <th style="width:20%;">Catatan Loket</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table doc-table-cols-4" style="font-size:9.5pt;">
+          <thead>
+            <tr style="background:#f0f0f0;">
+              <th style="width:7%; text-align:center;">No</th>
+              <th style="width:55%;">Uraian Persyaratan Berkas</th>
+              <th style="width:18%; text-align:center;">Status</th>
+              <th style="width:20%;">Catatan Loket</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
       <table style="margin-top:20pt;">
         <tr>
           <td style="width:50%; text-align:center;">Pemohon / Pembawa Berkas,<br/><br/><br/><br/>( ${valOrDots(f.nama, '..........................')} )</td>
@@ -2984,6 +3002,14 @@ export function renderCompanionDocHTML(
   return localizeInstitutionalText(renderCompanionDocHTMLRaw(state, key, opts), loc, esc);
 }
 
+export const LANDSCAPE_COMPANION_KEYS = new Set<string>([
+  'daftar_perolehan_18',
+]);
+
+export function isLandscapeCompanion(key: string): boolean {
+  return LANDSCAPE_COMPANION_KEYS.has(key);
+}
+
 function renderCompanionDocHTMLRaw(
   state: AppState,
   key: string,
@@ -2998,7 +3024,8 @@ function renderCompanionDocHTMLRaw(
 
   if (PATCH_RENDER_MAP[key]) {
     const d = buildTemplateData(state);
-    return `<div class="paper-sheet size-${state.paperSize}">${PATCH_RENDER_MAP[key](d)}</div>`;
+    const isLandscape = isLandscapeCompanion(key);
+    return `<div class="paper-sheet size-${state.paperSize}${isLandscape ? ' is-landscape' : ''}" data-orientation="${isLandscape ? 'landscape' : 'portrait'}">${PATCH_RENDER_MAP[key](d)}</div>`;
   }
 
   if (key === 'tandabatas16') {
