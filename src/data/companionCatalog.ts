@@ -113,8 +113,8 @@ export const COMPANION_CATALOG: Record<string, CompanionMeta> = {
     reg: 'PP No. 24 Tahun 1997 Pasal 59',
   },
   kuasa: {
-    title: 'Surat Kuasa Pengurusan Berkas Pertanahan',
-    reg: 'PMNA/Ka.BPN No. 3 Tahun 1997',
+    title: 'Surat Kuasa Khusus Pengurusan Berkas Pertanahan',
+    reg: 'KUHPerdata Pasal 1792–1819 jo. PMNA/Ka.BPN No. 3/1997 & Inmendagri No. 14/1982',
   },
   pernyataan_merger: {
     title: 'Surat Pernyataan Penggabungan (Merger) Bidang Tanah',

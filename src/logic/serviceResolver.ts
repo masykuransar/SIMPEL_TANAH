@@ -63,6 +63,18 @@ export function createDefaultForm(): FormDataState {
     statusPerkawinan: '',
     email: '',
     noKkprl: '',
+    noSuratKuasa: '',
+    tglSuratKuasa: '',
+    kuasaNama: '',
+    kuasaNik: '',
+    kuasaTtl: '',
+    kuasaPekerjaan: '',
+    kuasaAlamat: '',
+    kuasaHp: '',
+    kuasaHubungan: '',
+    kuasaDasarBH: '',
+    kuasaMasaBerlaku: '',
+    kuasaHakSubstitusi: 'tanpa',
   };
 }
 

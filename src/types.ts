@@ -51,6 +51,18 @@ export interface FormDataState {
   statusPerkawinan?: string;
   email?: string;
   noKkprl?: string;
+  noSuratKuasa?: string;
+  tglSuratKuasa?: string;
+  kuasaNama?: string;
+  kuasaNik?: string;
+  kuasaTtl?: string;
+  kuasaPekerjaan?: string;
+  kuasaAlamat?: string;
+  kuasaHp?: string;
+  kuasaHubungan?: string;
+  kuasaDasarBH?: string;
+  kuasaMasaBerlaku?: string;
+  kuasaHakSubstitusi?: 'tanpa' | 'dengan';
 }
 
 export interface SketchPoint {
