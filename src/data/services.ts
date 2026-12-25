@@ -3,7 +3,7 @@ import { MapServiceProfile, PnbpRule, ServiceDef, ServiceGroup, ServiceSchemeDef
 export const SERVICE_GROUPS: ServiceGroup[] = [
   { id: 'g1', name: '1. Peralihan Hak (Balik Nama)' },
   { id: 'g2', name: '2. Mutasi Bidang Tanah' },
-  { id: 'g3', name: '3. Konversi, Pengakuan & Wakaf' },
+  { id: 'g3', name: '3. Konversi, Pengakuan, Wakaf & PTSL' },
   { id: 'g4', name: '4. Pemberian Hak Atas Tanah' },
   { id: 'g5', name: '5. Perpanjangan & Pembaruan Hak' },
   { id: 'g6', name: '6. Perubahan Hak Atas Tanah' },
@@ -12,7 +12,7 @@ export const SERVICE_GROUPS: ServiceGroup[] = [
   { id: 'g9', name: '9. Pengukuran & Pemetaan' },
   { id: 'g10', name: '10. Informasi, Pengecekan & Pengaduan' },
   { id: 'g11', name: '11. Blokir, Sita, PPJB & Catatan' },
-  { id: 'g12', name: '12. Pertimbangan Teknis (PTP) & LSD' },
+  { id: 'g12', name: '12. Pertimbangan Teknis (PTP), LSD & KKPR' },
   { id: 'g13', name: '13. Rumah Susun (HMSRS)' },
   { id: 'g14', name: '14. PERINTIS, Ulayat, Musnah & PNBP' },
 ];
@@ -120,6 +120,98 @@ export const SERVICES: ServiceDef[] = [
   { id: 's66', group: 'g14', name: 'Pendaftaran HPL Tanah Ulayat / HM Kelompok Masyarakat Hukum Adat (MHA)', sla: '57 Hari Kerja', dasar: 'Permen ATR/BPN 14/2024 Pasal 1–28 & Lampiran I, III, V', baseReqs: ['Perda / SK Pengakuan & Penetapan Keberadaan MHA dari Pemerintah Daerah', 'Identitas Ketua Adat / Pengurus / Pemohon MHA (dan Surat Kuasa bila dikuasakan)', 'Peta Bidang Tanah (PBT) / Peta Wilayah Tanah Ulayat'] },
   { id: 's67', group: 'g14', name: 'Penetapan Tanah Musnah & Pernyataan Rekonstruksi / Reklamasi', sla: '30 Hari Kerja (Rekonstruksi maks. 1 Tahun)', dasar: 'Permen ATR/BPN 17/2021 Pasal 11–18 & Lamp. VI jo. Permen ATR/BPN 3/2024; Permen ATR/BPN 11/2026 (Penilai Kerohiman)', baseReqs: ['Formulir Permohonan / Tanggapan Pengumuman Tanah Musnah', 'Fotokopi KTP & Bukti Hak / Sertipikat Asli', 'Surat Pernyataan Melaksanakan Rekonstruksi atau Reklamasi sesuai format Lampiran VI Permen ATR/BPN 17/2021: WAJIB disampaikan selama masa pengumuman 14 (empat belas) hari kalender', 'Rencana pelaksanaan rekonstruksi/reklamasi (jangka waktu penyelesaian paling lama 1 tahun; jika belum selesai ditetapkan sebagai Tanah Musnah)'] },
   { id: 's68', group: 'g14', name: 'Permohonan Keringanan / Pembebasan Tarif PNBP Pihak Tertentu (Rp 0 / 50%)', sla: '5 Hari Kerja', dasar: 'PP 44/2025 Pasal 17 & 25; PP 128/2015 Pasal 21, 22, 24, 25 jo. Permen ATR/BPN 25/2016', baseReqs: ['Surat Permohonan Pengenaan Tarif PNBP Terhadap Pihak Tertentu (Format Tabel Resmi Lampiran Permen 25/2016)', 'Fotokopi KTP Pemohon (dan Salinan Akta Pendirian Badan Hukum dilegalisir apabila Badan Hukum)'] },
+
+  // Upgrade Juknis & SE Aktif (v3.0.0-juknis-se-upgrade: +6 Sub-Layanan s69-s74 -> 79 Total)
+  {
+    id: 's69',
+    group: 'g12',
+    name: 'Perpanjangan & Pemutakhiran KKPR Secara Non-Elektronik',
+    sla: '20 Hari Kerja (sejak berkas lengkap & PNBP terbayar)',
+    dasar: 'SE Menteri ATR/BPN No. 3/SE-PF.01/I/2025 (mencabut SE 5/2024); PP 34/2026',
+    baseReqs: [
+      'Surat Permohonan Perpanjangan / Pemutakhiran KKPR Secara Non-Elektronik (Otomatis dibuat — [KKPR-03A])',
+      'Dokumen KKPR (KKKPR / PKKPR / RKKPR) yang dimohonkan perpanjangan atau pemutakhiran',
+      'Tabel Daftar Bukti Pemilikan/Penguasaan Tanah dilampiri peta (Otomatis dibuat — [KKPR-03C] Lampiran VI SE 3/2025)',
+      'Koordinat lokasi poligon tanah yang sudah dimiliki/dikuasai format .shp dengan standar atribut Lampiran VI',
+      'SPTJM Kebenaran Data & Informasi bermeterai Rp10.000 (Otomatis dibuat — [KKPR-03B])',
+      'Dokumen rencana pengadaan tanah (khusus kegiatan Nonberusaha/PSN apabila tersedia)',
+    ],
+  },
+  {
+    id: 's70',
+    group: 'g12',
+    name: 'Permohonan KKPR Kegiatan Nonberusaha Secara Non-Elektronik',
+    sla: '20 Hari Kerja (Kewenangan Daerah / Pusat)',
+    dasar: 'Petunjuk Teknis No. 13/Juknis-PF.01/XII/2023 jo. SE No. 4/SE-PF.01/III/2021; PP 34/2026',
+    baseReqs: [
+      'Surat Permohonan KKPR untuk Kegiatan Nonberusaha sesuai Lampiran I Juknis 13/2023 (Otomatis dibuat — [KKPR-13])',
+      '1. Koordinat lokasi poligon rencana kegiatan (format .shp / polygon)',
+      '2. Kebutuhan luas lahan kegiatan pemanfaatan ruang (m² atau ha)',
+      '3. Informasi penguasaan tanah beserta bukti kepemilikan/penguasaan',
+      '4. Informasi jenis kegiatan pemanfaatan ruang (rumah tinggal, sosial, ibadah, infrastruktur pemerintah)',
+      '5. Rencana jumlah lantai bangunan',
+      '6. Rencana luas lantai bangunan',
+      '7. Rencana teknis bangunan dan/atau rencana induk kawasan (RIK)',
+    ],
+  },
+  {
+    id: 's71',
+    group: 'g9',
+    name: 'Pelayanan Permohonan Langsung Pengukuran Kadaster oleh KJSB',
+    sla: 'Sesuai Kesepakatan SLA KJSB & Pemohon',
+    dasar: 'SE Dirjen SPPR No. 17/SE-PU.04.01/VIII/2022 jo. Permen ATR/BPN No. 9/2021 & No. 8/2022',
+    baseReqs: [
+      'Service Level Agreement (SLA) ditandatangani Surveyor Berlisensi dan Pemohon memuat waktu, biaya, & ketelitian (Otomatis dibuat — [KJSB-17])',
+      'Identitas Pemohon (KTP/KK atau Akta Pendirian & NIB jika Badan Hukum)',
+      'Alas hak / bukti kepemilikan atau penguasaan tanah yang sah',
+      'SPPT PBB tahun berjalan dan/atau bukti BPHTB',
+      'Foto tanda batas/patok terpasang ber-geotagging & Surat Pernyataan Pemasangan Tanda Batas (Otomatis dibuat)',
+      'Siteplan / rencana tapak (wajib apabila pemohon Badan Hukum / pengembang)',
+    ],
+  },
+  {
+    id: 's72',
+    group: 'g10',
+    name: 'Surat Keterangan Tidak Berada di Lahan HGU (Program PSR)',
+    sla: '5 Hari Kerja (Klarifikasi / Penerbitan Surat Keterangan)',
+    dasar: 'SE Dirjen SPPR No. 2/SE-300.UK.05/III/2023 (mencabut SE 396/2022)',
+    baseReqs: [
+      'Surat Permohonan dari Ketua Kelembagaan Pekebun (Koperasi / Poktan / Gapoktan) kepada Kepala Kantah (Otomatis dibuat — [PSR-02])',
+      'File data titik koordinat / poligon lahan calon PSR dalam format .shp',
+      'Bukti hasil pengecekan mandiri pada laman bhumi.atrbpn.go.id (mencantumkan tanggal & pukul pengecekan)',
+      'Daftar nama anggota pekebun, identitas (KTP), dan bukti penguasaan/kepemilikan lahan calon PSR',
+    ],
+  },
+  {
+    id: 's73',
+    group: 'g4',
+    name: 'Pemberian HGB untuk Persekutuan Komanditer (CV)',
+    sla: '49 Hari Kerja',
+    dasar: 'SE Menteri ATR/BPN No. 2/SE-HT.02.01/VI/2019; Permen ATR/BPN 18/2021; Permen 9/2025',
+    baseReqs: [
+      'Formulir Permohonan Pemberian HGB atas nama seluruh pesero komplementer / pesero yang ditunjuk bertindak untuk & atas nama CV',
+      'Akta Pendirian CV & perubahannya yang telah didaftarkan di Sistem Administrasi Badan Usaha (SABU) Kemenkumham (Kementerian Hukum)',
+      'Surat Keterangan Terdaftar (SKT) SABU, NPWP CV, NIB OSS, & KTP seluruh pesero komplementer (pengurus)',
+      'KKPR / Persetujuan Kesesuaian Kegiatan Pemanfaatan Ruang & DP3T',
+      'Bukti perolehan tanah / pelepasan hak & Peta Bidang Tanah (PBT)',
+    ],
+  },
+  {
+    id: 's74',
+    group: 'g3',
+    name: 'Pendaftaran Tanah Sistematis Lengkap (PTSL) & Lintas Sektor',
+    sla: 'Sesuai Jadwal Panitia Ajudikasi PTSL Tahun Berjalan',
+    dasar: 'Petunjuk Teknis No. 3/Juknis-HK.02/III/2023; Juknis No. 6/Juknis-HR.01/XI/2022; SKB 3 Menteri No. 25/SKB/V/2017',
+    baseReqs: [
+      'Formulir Pendaftaran PTSL (Konversi / Penegasan / Pengakuan / Pemberian Hak) (Otomatis dibuat — [PTSL-01])',
+      'Fotokopi KTP dan Fotokopi Kartu Keluarga (KK) Pemohon',
+      'Alas hak (Akta/Surat Jual Beli, Surat Keterangan, atau bukti penguasaan tanah lainnya)',
+      'SPPT PBB tahun berjalan',
+      'Bukti Pembayaran BPHTB/PPh ATAU Surat Pernyataan BPHTB/PPh Terutang (Otomatis dibuat — [TORA-2])',
+      'Berita Acara Pemasangan & Persetujuan Tanda Batas GEMAPATAS (Otomatis dibuat — [PTSL-02])',
+      'Surat Pernyataan Penguasaan Fisik Bidang Tanah Mode PTSL (Otomatis dibuat — SPPFBT Juknis 3/2023)',
+    ],
+  },
 ];
 
 export const PNBP_PERMEN25_RULES: Record<string, PnbpRule> = {
@@ -688,6 +780,43 @@ export const SERVICE_SCHEMES: Record<string, ServiceSchemeDef> = {
       { id: 'kek_bitung', label: 'Tarif 50%: Pengelola / Pengguna Kawasan Industri atau KEK (Pasal 6)', extraDocs: ['Surat keterangan dari pimpinan instansi yang bersangkutan atau pejabat yang ditunjuk (Pasal 7 ayat (1) huruf d Permen 25/2016)', 'Salinan akta pendirian badan hukum yang dilegalisir (Lampiran C.2)'], note: 'Tarif 50% untuk Pengukuran, Pemeriksaan Tanah, dan Pendaftaran Pertama Kali (Pasal 6 & Pasal 7 Permen 25/2016).' },
     ],
   },
+  s69: {
+    title: 'Pilih Jenis & Kategori Usulan KKPR Non-Elektronik (SE 3/SE-PF.01/I/2025)',
+    items: [
+      {
+        id: 'kkpr_perpanjangan',
+        label: 'Perpanjangan Masa Berlaku KKPR (Berusaha / Nonberusaha / PSN)',
+        extraDocs: ['Bukti perolehan tanah ≥ 30% dari total luas KKPR sebelumnya (sesuai kriteria SE 3/2025)'],
+        note: 'Perbaikan berkas akibat Surat Tanggapan 1A hanya diperkenankan maksimal 1 (satu) kali sesuai SE Menteri ATR/BPN No. 3/SE-PF.01/I/2025.',
+        autoCompanions: ['permohonan_perpanjangan_pemutakhiran_kkpr', 'sptjm_kkpr_3_2025', 'daftar_bukti_tanah_kkpr_vi'],
+      },
+      {
+        id: 'kkpr_pemutakhiran',
+        label: 'Pemutakhiran KKPR (Perubahan Luas / Koordinat / Data Pemegang)',
+        extraDocs: ['Uraian alasan & rincian perubahan data/poligon pemutakhiran KKPR beserta file .shp terbaru'],
+        note: 'Wajib menyertakan Tabel Daftar Bukti Pemilikan/Penguasaan Tanah dan spesifikasi atribut SHP sesuai Lampiran VI SE 3/2025.',
+        autoCompanions: ['permohonan_perpanjangan_pemutakhiran_kkpr', 'sptjm_kkpr_3_2025', 'daftar_bukti_tanah_kkpr_vi'],
+      },
+    ],
+  },
+  s74: {
+    title: 'Pilih Jalur Pelaksanaan PTSL (Juknis 3/2023 & Juknis 6/2022)',
+    items: [
+      {
+        id: 'ptsl_reguler',
+        label: 'PTSL Reguler (Konversi / Penegasan / Pengakuan / Pemberian Hak — Juknis 3/2023)',
+        note: 'Biaya persiapan PTSL diatur SKB 3 Menteri No. 25/SKB/V/2017 (wilayah Sulawesi Utara masuk Kategori III maks. Rp200.000; bukan PNBP BPN).',
+        autoCompanions: ['formulir_pendaftaran_ptsl', 'ba_tandabatas_gemapatas', 'sppfbt16'],
+      },
+      {
+        id: 'ptsl_lintas_sektor',
+        label: 'Pendaftaran Tanah Lintas Sektor (UMKM / Nelayan / Pertanian / Transmigrasi — Juknis 6/2022)',
+        extraDocs: ['SK Penetapan Calon Peserta dan Calon Lokasi (CPCL) dari Dinas/OPD terkait (Lampiran I–II Juknis No. 6/Juknis-HR.01/XI/2022)'],
+        note: 'Wajib melampirkan SK Penetapan CPCL dari OPD pembina (Dinas Koperasi/UMKM, Perikanan/Kelautan, Pertanian, atau Transmigrasi).',
+        autoCompanions: ['formulir_pendaftaran_ptsl', 'ba_tandabatas_gemapatas', 'sppfbt16'],
+      },
+    ],
+  },
 };
 
 export const MAP_SERVICE_PROFILES: Record<string, MapServiceProfile> = {
@@ -740,12 +869,18 @@ export const MAP_SERVICE_PROFILES: Record<string, MapServiceProfile> = {
   s65: { label: 'Plot Lokasi Pengadaan Tanah', tabPreset: { includeBasemap: true, showCoordTable: true } },
   s66: { label: 'Plot Wilayah Tanah Ulayat MHA', tabPreset: { showEdgeBoundaries: true, showCoordTable: true } },
   s67: { label: 'Plot Lokasi Tanah Musnah', tabPreset: { includeBasemap: true, showCoordTable: true } },
+  s69: { label: 'Plot Poligon & Atribut SHP KKPR', tabPreset: { includeBasemap: true, showCoordTable: true } },
+  s70: { label: 'Plot Poligon KKPR Nonberusaha', tabPreset: { includeBasemap: true, showCoordTable: true } },
+  s71: { label: 'Plot Bidang & Foto Patok KJSB', tabPreset: { includeBasemap: true, showEdgeBoundaries: true, showSideLengths: true } },
+  s72: { label: 'Plot Poligon Lahan PSR (Cek HGU Bhumi)', tabPreset: { includeBasemap: true, showCoordTable: true } },
+  s73: { label: 'Plot Bidang HGB CV & Cek Luas', tabPreset: { showEdgeBoundaries: true, showSideLengths: true } },
+  s74: { label: 'Plot Patok GEMAPATAS & Bidang PTSL', tabPreset: { includeBasemap: true, showEdgeBoundaries: true, showSideLengths: true } },
 };
 
 export const TAK_FIELD_SERVICES = [
   's12', 's13', 's14', 's15', 's16', 's17', 's18', 's19', 's20', 's21',
   's22', 's23', 's24', 's25', 's26', 's27', 's28', 's44', 's45', 's46',
-  's59', 's60', 's68',
+  's59', 's60', 's68', 's73',
 ];
 
 export const GLOSSARY: [string, string][] = [

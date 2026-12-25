@@ -167,6 +167,42 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
     return validateWnaHunian(formLuasM2, wnaBidangCount, Boolean(state.dynState.cond_wna_perwakilan));
   }, [srv.id, formLuasM2, wnaBidangCount, state.dynState.cond_wna_perwakilan]);
 
+  // Validation Rule: Batas Usia Dewasa (SE Menteri ATR/BPN No. 4/SE/I/2015)
+  const detectedAge = useMemo(() => {
+    const now = new Date();
+    if (f.tanggalLahir) {
+      const dob = new Date(f.tanggalLahir);
+      if (!Number.isNaN(dob.getTime())) {
+        let age = now.getFullYear() - dob.getFullYear();
+        const m = now.getMonth() - dob.getMonth();
+        if (m < 0 || (m === 0 && now.getDate() < dob.getDate())) age -= 1;
+        return age >= 0 && age <= 120 ? age : null;
+      }
+    }
+    if (nikClean.length === 16) {
+      let dd = parseInt(nikClean.slice(6, 8), 10);
+      const mm = parseInt(nikClean.slice(8, 10), 10);
+      const yy = parseInt(nikClean.slice(10, 12), 10);
+      if (dd > 40) dd -= 40;
+      if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12) {
+        const currentTwoDigit = now.getFullYear() % 100;
+        const fullYear = yy <= currentTwoDigit ? 2000 + yy : 1900 + yy;
+        let age = now.getFullYear() - fullYear;
+        const mDiff = now.getMonth() + 1 - mm;
+        if (mDiff < 0 || (mDiff === 0 && now.getDate() < dd)) age -= 1;
+        if (age >= 0 && age <= 120) return age;
+      }
+    }
+    const umurNum = parseInt(String(f.umur || '').replace(/\D/g, ''), 10);
+    if (Number.isFinite(umurNum) && umurNum > 0 && umurNum <= 120) return umurNum;
+    return null;
+  }, [f.tanggalLahir, nikClean, f.umur]);
+
+  const showUnderageWarning =
+    detectedAge !== null && detectedAge < 18 && f.statusPerkawinan !== 'Kawin';
+  const showSps3HariBanner = ['s49', 's50', 's51'].includes(srv.id);
+  const showPtslTarifBanner = srv.id === 's74';
+
   return (
     <section className="workspace-scroll h-full overflow-y-auto bg-[#f8f9fb] p-4 pb-24 lg:pb-6 hc-surface">
       <div className="mx-auto max-w-3xl space-y-4">
@@ -375,6 +411,49 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
               </label>
             </div>
             <p className="mt-1 leading-relaxed">{wnaValidation.message}</p>
+          </div>
+        )}
+
+        {/* Validation Rule Banners: SE 4/2015, Juknis 3/2022 SPS 3 HK, SKB 25/2017 PTSL */}
+        {showUnderageWarning && (
+          <div className={`flex items-start gap-2.5 rounded-lg border p-3.5 text-xs hc-alert ${ALERT_STYLES.warning}`}>
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+            <div>
+              <strong className="font-bold">
+                Peringatan Usia Dewasa Pemohon ({detectedAge} Tahun · SE Menteri ATR/BPN No. 4/SE/I/2015)
+              </strong>
+              <p className="mt-0.5 leading-relaxed">
+                Berdasarkan SE Menteri ATR/BPN No. 4/SE/I/2015, batas usia dewasa pelayanan pertanahan adalah minimal 18 tahun atau sudah kawin. Pemohon di bawah umur wajib diwakili wali/orang tua yang sah.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {showSps3HariBanner && (
+          <div className={`flex items-start gap-2.5 rounded-lg border p-3.5 text-xs hc-alert ${ALERT_STYLES.info}`}>
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+            <div>
+              <strong className="font-bold">
+                Masa Berlaku SPS Layanan Elektronik Maks. 3 Hari Kalender (Juknis No. 3/Juknis-HK.02/IV/2022)
+              </strong>
+              <p className="mt-0.5 leading-relaxed">
+                Surat Perintah Setor (SPS) layanan elektronik wajib dibayar maksimal 3 (tiga) hari kalender sejak terbit; jika melewati batas waktu, berkas dibatalkan otomatis oleh sistem.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {showPtslTarifBanner && (
+          <div className={`flex items-start gap-2.5 rounded-lg border p-3.5 text-xs hc-alert ${ALERT_STYLES.info}`}>
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+            <div>
+              <strong className="font-bold">
+                Biaya Persiapan PTSL Kategori III — Sulawesi Utara / Kota Bitung (SKB 3 Menteri No. 25/SKB/V/2017)
+              </strong>
+              <p className="mt-0.5 leading-relaxed">
+                Tarif persiapan PTSL wilayah Sulawesi Utara (Kota Bitung) masuk Kategori III: maksimal Rp200.000 (untuk patok, meterai, penggandaan, dan operasional kelurahan; bukan PNBP BPN).
+              </p>
+            </div>
           </div>
         )}
 
@@ -690,6 +769,32 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 placeholder="Contoh: 42 Tahun"
                 className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                Tanggal Lahir &amp; Status Perkawinan (Cek Usia SE 4/2015)
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="date"
+                  value={f.tanggalLahir || ''}
+                  onChange={(e) => onFormChange('tanggalLahir', e.target.value)}
+                  aria-label="Tanggal lahir pemohon"
+                  className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-2.5 text-sm focus:border-[#183a63]"
+                />
+                <select
+                  value={f.statusPerkawinan || ''}
+                  onChange={(e) => onFormChange('statusPerkawinan', e.target.value)}
+                  aria-label="Status perkawinan pemohon"
+                  className="h-11 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm focus:border-[#183a63]"
+                >
+                  <option value="">Status...</option>
+                  <option value="Belum Kawin">Belum Kawin</option>
+                  <option value="Kawin">Kawin</option>
+                  <option value="Cerai Hidup">Cerai Hidup</option>
+                  <option value="Cerai Mati">Cerai Mati</option>
+                </select>
+              </div>
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-800">Agama</label>
@@ -1175,13 +1280,37 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
               </div>
               <div className="sm:col-span-2">
                 <label className="mb-1.5 block text-sm font-semibold text-slate-800">
-                  Nomor Dokumen Pendukung (Akta / SK / Putusan / Laporan Polisi / AIW)
+                  Nomor Dokumen Pendukung (Akta / SK / Putusan / Laporan Polisi / AIW / KKPR)
                 </label>
                 <input
                   type="text"
                   value={f.noDokPendukung}
                   onChange={(e) => onFormChange('noDokPendukung', e.target.value)}
-                  placeholder="Contoh: AJB No. 12/2026 tanggal 10 Maret 2026"
+                  placeholder="Contoh: AJB No. 12/2026 atau KKPR No. 0123/2025 tanggal 10 Maret 2025"
+                  className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                  Alamat E-mail Pemohon (KKPR / Ukur Terjadwal)
+                </label>
+                <input
+                  type="email"
+                  value={f.email || ''}
+                  onChange={(e) => onFormChange('email', e.target.value)}
+                  placeholder="nama@contoh.id"
+                  className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                  No. &amp; Tgl KKPRL / Izin Ruang Laut KKP (SE HT.03/757/VI/2022)
+                </label>
+                <input
+                  type="text"
+                  value={f.noKkprl || ''}
+                  onChange={(e) => onFormChange('noKkprl', e.target.value)}
+                  placeholder="Contoh: KKPRL No. B.123/KKP/2026 tgl 12 Jan 2026"
                   className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
                 />
               </div>

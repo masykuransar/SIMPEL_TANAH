@@ -1,6 +1,6 @@
 {
   "name": "Sahabat Tanah",
-  "description": "Aplikasi asisten layanan pertanahan seluruh Indonesia dengan 73 layanan, 61 templat surat resmi, kalkulator PNBP/Pajak/TAK, dan pemetaan sketsa bidang interaktif.",
+  "description": "Aplikasi asisten layanan pertanahan seluruh Indonesia dengan 79 layanan, 72 templat surat resmi, kalkulator PNBP/Pajak/TAK, dan pemetaan sketsa bidang interaktif.",
   "requestFramePermissions": [
     "geolocation"
   ],

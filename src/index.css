@@ -232,6 +232,12 @@
 .paper-sheet .doc-border-table.doc-table-cols-6 {
   min-width: 620px;
 }
+.paper-sheet .doc-border-table.doc-table-cols-7 {
+  min-width: 720px;
+}
+.paper-sheet .doc-border-table.doc-table-cols-8 {
+  min-width: 820px;
+}
 .paper-sheet .doc-border-table.doc-table-cols-11 {
   min-width: 960px;
 }

@@ -1,0 +1,706 @@
+{
+  "meta": {
+    "appName": "BERKASMU Kota Bitung (SIMPEL PERTANAHAN)",
+    "schemaVersion": "3.0.0-juknis-se-upgrade",
+    "auditDate": "2026-12-25",
+    "jurisdiction": "Kantor Pertanahan Kota Bitung, Provinsi Sulawesi Utara",
+    "baselineInventory": {
+      "groups": 14,
+      "subServices": 73,
+      "existingCompanionTemplates": 57
+    },
+    "targetFiles": [
+      "src/data/companionCatalog.ts",
+      "src/templates/documentRenderers.ts",
+      "src/data/services.ts",
+      "src/components/SmartFormPane.tsx"
+    ],
+    "summary": "Upgrade regulasi berbasis 19 SE/SKB baru (2014-2025) dan 9 Juknis aktif (2021-2026): 11 template formulir resmi baru, 4 inline enhancement pada template existing, 6 sub-layanan baru (s69-s74), dan pembaruan aturan validasi layanan."
+  },
+  "newCompanionCatalog": {
+    "permohonan_kkpr_nonberusaha": {
+      "title": "[KKPR-13] Surat Permohonan KKPR untuk Kegiatan Nonberusaha (Kewenangan Daerah/Pusat)",
+      "reg": "Lampiran I Petunjuk Teknis No. 13/Juknis-PF.01/XII/2023 (hal. 116-117)"
+    },
+    "permohonan_perpanjangan_pemutakhiran_kkpr": {
+      "title": "[KKPR-03A] Surat Permohonan Perpanjangan / Pemutakhiran KKPR Secara Non-Elektronik",
+      "reg": "Lampiran II SE Menteri ATR/BPN No. 3/SE-PF.01/I/2025 (hal. 28-33)"
+    },
+    "sptjm_kkpr_3_2025": {
+      "title": "[KKPR-03B] SPTJM Kebenaran Data & Informasi Usulan Perpanjangan/Pemutakhiran KKPR",
+      "reg": "Lampiran II SE Menteri ATR/BPN No. 3/SE-PF.01/I/2025 (hal. 28-33)"
+    },
+    "daftar_bukti_tanah_kkpr_vi": {
+      "title": "[KKPR-03C] Tabel Daftar Bukti Pemilikan/Penguasaan Tanah & Spesifikasi Atribut SHP KKPR",
+      "reg": "Lampiran VI SE Menteri ATR/BPN No. 3/SE-PF.01/I/2025 (hal. 44-45)"
+    },
+    "sla_kjsb_17_2022": {
+      "title": "[KJSB-17] Service Level Agreement (SLA) Surveyor Berlisensi dan Pemohon",
+      "reg": "Lampiran I SE Dirjen SPPR No. 17/SE-PU.04.01/VIII/2022 (hal. 5)"
+    },
+    "surat_ket_psr_non_hgu": {
+      "title": "[PSR-02] Permohonan & Konsep Surat Keterangan Tidak Berada di Lahan HGU (Program PSR)",
+      "reg": "Lampiran I SE Dirjen SPPR No. 2/SE-300.UK.05/III/2023 (hal. 2-3)"
+    },
+    "formulir_pendaftaran_ptsl": {
+      "title": "[PTSL-01] Formulir Pendaftaran PTSL (Konversi/Penegasan/Pengakuan/Pemberian Hak)",
+      "reg": "Petunjuk Teknis No. 3/Juknis-HK.02/III/2023 (hal. 95)"
+    },
+    "ba_tandabatas_gemapatas": {
+      "title": "[PTSL-02] Berita Acara Pemasangan dan Persetujuan Tanda Batas (GEMAPATAS)",
+      "reg": "Lampiran 5 Petunjuk Teknis No. 3/Juknis-HK.02/III/2023 (hal. 86)"
+    },
+    "sanggahan_pengumuman_ptsl": {
+      "title": "[PTSL-03] Surat Sanggahan / Keberatan atas Pengumuman Data Fisik & Yuridis",
+      "reg": "Petunjuk Teknis No. 3/Juknis-HK.02/III/2023 (hal. 103)"
+    },
+    "pernyataan_penggunaan_info_el": {
+      "title": "[INFO-05] Surat Pernyataan Penggunaan Informasi Pertanahan / Nilai Tanah Elektronik",
+      "reg": "Petunjuk Teknis No. 5/Juknis-100.HK.02/VIII/2021 (hal. 27)"
+    },
+    "ba_alih_media_warkah": {
+      "title": "[WRK-05] Berita Acara Alih Media Warkah & Daftar Arsip Alih Media (Internal Kantah)",
+      "reg": "Lampiran III & IV SE No. 5/SE-100.TU.02.01/VIII/2019 (hal. 10-11)"
+    }
+  },
+  "templateSpecs": {
+    "permohonan_kkpr_nonberusaha": {
+      "docTitle": "SURAT PERMOHONAN KKPR UNTUK KEGIATAN NONBERUSAHA",
+      "subtitle": "Lampiran I Petunjuk Teknis No. 13/Juknis-PF.01/XII/2023 (Kewenangan Daerah / Pusat)",
+      "orientation": "portrait_f4",
+      "recipientDefault": "Yth. Kepala Daerah Cq. Kepala OPD yang membidangi urusan penanaman modal dan investasi (Tembusan: Kepala OPD Tata Ruang)",
+      "headerFields": [
+        {
+          "label": "Nomor / Perihal",
+          "bind": "noSurat || 'Permohonan KKPR Kegiatan Nonberusaha'"
+        },
+        {
+          "label": "Nama Pemohon",
+          "bind": "namaBH || nama"
+        },
+        {
+          "label": "Bukti Identitas Pemohon (NIK/KTP)",
+          "bind": "nik"
+        },
+        {
+          "label": "NPWP",
+          "bind": "npwp"
+        },
+        {
+          "label": "Nomor Telepon",
+          "bind": "noHp"
+        },
+        {
+          "label": "Alamat",
+          "bind": "alamat"
+        },
+        {
+          "label": "Alamat E-mail",
+          "bind": "email"
+        },
+        {
+          "label": "Rencana Kegiatan",
+          "bind": "rencanaPenggunaan || peruntukan"
+        }
+      ],
+      "requiredAttachmentsChecklist": [
+        "1. Koordinat lokasi (SHP/polygon)",
+        "2. Kebutuhan luas lahan kegiatan pemanfaatan ruang (m2 atau ha)",
+        "3. Informasi penguasaan tanah",
+        "4. Informasi jenis kegiatan",
+        "5. Rencana jumlah lantai bangunan",
+        "6. Rencana luas lantai bangunan",
+        "7. Rencana teknis bangunan dan/atau rencana induk kawasan (RIK)",
+        "Tautan unduh dokumen persyaratan (https://...)"
+      ],
+      "declarationClause": "Dengan ini menyatakan bahwa seluruh persyaratan data dan dokumen yang kami berikan adalah benar.",
+      "signatures": [
+        "Jabatan Pemohon / Nama Lengkap Pemohon"
+      ]
+    },
+    "permohonan_perpanjangan_pemutakhiran_kkpr": {
+      "docTitle": "SURAT PERMOHONAN PERPANJANGAN / PEMUTAKHIRAN KKPR",
+      "subtitle": "Lampiran II SE Menteri ATR/BPN No. 3/SE-PF.01/I/2025 (Kegiatan Berusaha / Nonberusaha / PSN)",
+      "orientation": "portrait_f4",
+      "headerFields": [
+        {
+          "label": "Jenis Permohonan",
+          "bind": "jenisPermohonanKkpr || 'Perpanjangan KKPR / Pemutakhiran KKPR'"
+        },
+        {
+          "label": "Kategori Kegiatan",
+          "bind": "kategoriKkpr || 'Berusaha / Nonberusaha / PSN'"
+        },
+        {
+          "label": "Nomor & Tanggal KKPR Sebelumnya",
+          "bind": "noKkprLama"
+        },
+        {
+          "label": "Alasan Permohonan (Sesuai Kriteria SE 3/2025)",
+          "bind": "alasanKkpr"
+        },
+        {
+          "label": "Nama Pemegang KKPR",
+          "bind": "namaBH || nama"
+        },
+        {
+          "label": "Total Luas Tanah Sudah Diperoleh / Dimohonkan",
+          "bind": "luas"
+        }
+      ],
+      "requiredAttachmentsChecklist": [
+        "Dokumen KKPR yang dimohonkan perpanjangan/pemutakhiran",
+        "Bukti pemilikan/penguasaan tanah dilampiri peta (format Lampiran VI)",
+        "Koordinat lokasi tanah yang sudah dimiliki/dikuasai format .shp",
+        "Dokumen rencana pengadaan tanah (untuk Nonberusaha/PSN jika tersedia)",
+        "SPTJM kebenaran data dan informasi (bermeterai)",
+        "Surat kuasa (apabila dikuasakan)"
+      ],
+      "signatures": [
+        "Pemegang KKPR / Kuasa"
+      ]
+    },
+    "sptjm_kkpr_3_2025": {
+      "docTitle": "SURAT PERNYATAAN TANGGUNG JAWAB MUTLAK (SPTJM)",
+      "subtitle": "Lampiran II SE Menteri ATR/BPN No. 3/SE-PF.01/I/2025 — Kebenaran Data Usulan Perpanjangan/Pemutakhiran KKPR",
+      "orientation": "portrait_f4",
+      "headerFields": [
+        {
+          "label": "Nama Pemohon / Pimpinan Badan Hukum",
+          "bind": "nama"
+        },
+        {
+          "label": "Jabatan / Badan Hukum",
+          "bind": "namaBH"
+        },
+        {
+          "label": "NIK / NPWP",
+          "bind": "nik || npwp"
+        },
+        {
+          "label": "Nomor KKPR yang Dimohonkan",
+          "bind": "noKkprLama"
+        },
+        {
+          "label": "Lokasi Kegiatan",
+          "bind": "kelurahan, kecamatan, kabKota"
+        }
+      ],
+      "clauses": [
+        "Seluruh data, koordinat lokasi (.shp), daftar bukti pemilikan/penguasaan tanah, dan dokumen pendukung usulan perpanjangan/pemutakhiran KKPR yang disampaikan adalah benar dan sesuai kondisi faktual di lapangan.",
+        "Bertanggung jawab penuh secara hukum apabila di kemudian hari ditemukan ketidaksesuaian data, tumpang tindih penguasaan, atau dokumen yang tidak sah, serta bersedia menerima pembatalan KKPR."
+      ],
+      "stampDuty": "Meterai Rp10.000",
+      "signatures": [
+        "Yang Membuat Pernyataan (Pemegang KKPR)"
+      ]
+    },
+    "daftar_bukti_tanah_kkpr_vi": {
+      "docTitle": "TABEL DAFTAR BUKTI PEMILIKAN / PENGUASAAN TANAH",
+      "subtitle": "Lampiran VI SE Menteri ATR/BPN No. 3/SE-PF.01/I/2025 (Beserta Standar Atribut SHP)",
+      "orientation": "landscape_or_wide_table",
+      "headerFields": [
+        {
+          "label": "Nama Pelaku Usaha / Pemegang KKPR",
+          "bind": "namaBH || nama"
+        },
+        {
+          "label": "Nomor KKPR",
+          "bind": "noKkprLama"
+        },
+        {
+          "label": "Tanggal Penerbitan KKPR",
+          "bind": "tglKkprLama"
+        }
+      ],
+      "tableColumns": [
+        "1. No",
+        "2. Asal Pemilikan/Penguasaan",
+        "3. Bukti Pemilikan/Penguasaan (HAT/Non-HAT/AJB/PPJB)",
+        "4. NIB",
+        "5. Desa/Kelurahan",
+        "6. Kecamatan",
+        "7. Luas (Ha)",
+        "8. Keterangan"
+      ],
+      "shpAttributeSpec": [
+        "FID",
+        "No",
+        "Asal_Penguasaan",
+        "Pemilikan",
+        "Tanda_Bukti",
+        "NIB",
+        "Desa",
+        "Kecamatan",
+        "Luas",
+        "HAT",
+        "Non_HAT",
+        "AJB_PPJB_Lainnya",
+        "Nilai",
+        "Keterangan"
+      ],
+      "defaultRows": 5,
+      "signatures": [
+        "Pemegang KKPR / Kuasa"
+      ]
+    },
+    "sla_kjsb_17_2022": {
+      "docTitle": "SERVICE LEVEL AGREEMENT (SLA) SURVEYOR BERLISENSI DAN PEMOHON",
+      "subtitle": "Lampiran I SE Dirjen SPPR No. 17/SE-PU.04.01/VIII/2022 (Pelayanan Permohonan Langsung KJSB)",
+      "orientation": "portrait_f4",
+      "headerFields": [
+        {
+          "label": "Jenis Permohonan",
+          "bind": "'Pengukuran bidang tanah'"
+        },
+        {
+          "label": "Nama KJSB & Alamat KJSB",
+          "bind": "namaKjsb"
+        },
+        {
+          "label": "Nama Surveyor Berlisensi & Nomor Lisensi",
+          "bind": "namaSurveyor, noLisensi"
+        },
+        {
+          "label": "Nama Pemohon, NIK & Alamat",
+          "bind": "nama, nik, alamat"
+        },
+        {
+          "label": "Letak Tanah (Alamat, Desa/Kel, Kec, Kab/Kota)",
+          "bind": "lokasiTanah, kelurahan, kecamatan, kabKota"
+        }
+      ],
+      "agreementSections": [
+        {
+          "section": "I. WAKTU",
+          "field": "Waktu Pekerjaan: ....... Hari (disepakati Surveyor Berlisensi & Pemohon)"
+        },
+        {
+          "section": "II. BIAYA",
+          "field": "Biaya Pekerjaan: Rp ....... (disepakati Surveyor Berlisensi & Pemohon)"
+        },
+        {
+          "section": "III. KETELITIAN HASIL AKHIR",
+          "field": "Ketelitian Titik Hasil Ukur: ....... cm/m (disepakati Surveyor Berlisensi & Pemohon)"
+        },
+        {
+          "section": "IV. CATATAN",
+          "field": "Catatan tambahan sesuai kebutuhan pekerjaan"
+        }
+      ],
+      "signatures": [
+        "Surveyor Berlisensi (Nama & Nomor Lisensi)",
+        "Pemohon (Nama)"
+      ]
+    },
+    "surat_ket_psr_non_hgu": {
+      "docTitle": "PERMOHONAN & KONSEP SURAT KETERANGAN TIDAK BERADA DI LAHAN HGU (PROGRAM PSR)",
+      "subtitle": "Lampiran I SE Dirjen SPPR No. 2/SE-300.UK.05/III/2023",
+      "orientation": "portrait_f4",
+      "headerFields": [
+        {
+          "label": "Nama Kelembagaan Pekebun (Koperasi/Poktan/Gapoktan)",
+          "bind": "namaBH || nama"
+        },
+        {
+          "label": "Nomor & Tanggal Surat Permohonan Kelembagaan",
+          "bind": "noSurat"
+        },
+        {
+          "label": "Tanggal & Pukul Pengecekan pada bhumi.atrbpn.go.id",
+          "bind": "tglCekBhumi"
+        },
+        {
+          "label": "Tahun Anggaran Program PSR",
+          "bind": "tahunAnggaran || '2026'"
+        },
+        {
+          "label": "Lokasi Lahan & File Poligon (.shp)",
+          "bind": "kelurahan, kecamatan, kabKota"
+        }
+      ],
+      "clauses": [
+        "1. Hasil telaah file data titik koordinat lahan (.shp) terhadap laman bhumi.atrbpn.go.id menyatakan status lahan Kelembagaan Pekebun untuk PSR berada di luar Hak Guna Usaha (HGU).",
+        "2. Hasil pengecekan semata-mata dipergunakan untuk Program Peremajaan Sawit Rakyat (PSR) Tahun Anggaran berjalan.",
+        "3. Apabila terdapat perbedaan pada hasil pengecekan akan dilakukan klarifikasi bersama-sama.",
+        "4. Hasil pengecekan bukan merupakan tanda bukti hak atas tanah dan tidak dapat dijadikan dasar perolehan maupun penguasaan hak atas tanah."
+      ],
+      "signatures": [
+        "Ketua Kelembagaan Pekebun (pada Surat Permohonan)",
+        "Kepala Kantor Pertanahan Kota Bitung (pada Konsep Surat Keterangan)"
+      ]
+    },
+    "formulir_pendaftaran_ptsl": {
+      "docTitle": "FORMULIR PENDAFTARAN (PTSL)",
+      "subtitle": "Petunjuk Teknis No. 3/Juknis-HK.02/III/2023 (hal. 95) — Konversi / Penegasan / Pengakuan / Pemberian Hak",
+      "orientation": "portrait_f4",
+      "headerFields": [
+        {
+          "label": "Nama, TTL, Nomor Identitas (KTP/SIM), Alamat, No. Telepon Pemohon",
+          "bind": "nama, ttl, nik, alamat, noHp"
+        },
+        {
+          "label": "Identitas Kuasa & No./Tgl Surat Kuasa (jika dikuasakan)",
+          "bind": "namaKuasa, noSuratKuasa"
+        },
+        {
+          "label": "Jenis Permohonan",
+          "bind": "jenisPtsl || 'Konversi Penegasan Hak / Pengakuan Hak / Pemberian Hak'"
+        },
+        {
+          "label": "Letak Bidang Tanah (Jalan, Kelurahan, Kecamatan, Kab/Kota)",
+          "bind": "lokasiTanah, kelurahan, kecamatan, kabKota"
+        }
+      ],
+      "requiredAttachmentsChecklist": [
+        "1. Fotokopi KTP",
+        "2. Fotokopi KK",
+        "3. Alas hak (Akta/Surat Jual Beli, Surat Keterangan, atau alas hak lainnya)",
+        "4. SPPT PBB Tahun berjalan",
+        "5. Bukti Pembayaran BPHTB atau Surat Pernyataan BPHTB Terutang",
+        "6. Bukti Pembayaran PPh atau Surat Pernyataan PPh Terutang",
+        "7. Surat Pernyataan Penguasaan Fisik Bidang Tanah (SPPFBT PTSL)"
+      ],
+      "signatures": [
+        "Pemohon / Kuasa"
+      ]
+    },
+    "ba_tandabatas_gemapatas": {
+      "docTitle": "BERITA ACARA PEMASANGAN DAN PERSETUJUAN TANDA BATAS (GEMAPATAS)",
+      "subtitle": "Lampiran 5 Petunjuk Teknis No. 3/Juknis-HK.02/III/2023 (hal. 86)",
+      "orientation": "portrait_f4",
+      "headerFields": [
+        {
+          "label": "Nomor Berita Acara",
+          "bind": "noBa"
+        },
+        {
+          "label": "Hari / Tanggal / Bulan / Tahun",
+          "bind": "tanggalSurat"
+        },
+        {
+          "label": "Lokasi PTSL (Desa/Kelurahan, Kecamatan, Kab/Kota)",
+          "bind": "kelurahan, kecamatan, kabKota"
+        }
+      ],
+      "clauses": [
+        "1. Telah dilakukan pemasangan patok batas pada lokasi PTSL melalui Gerakan Bersama Pemasangan Tanda Batas (GEMAPATAS).",
+        "2. Terhadap tanda batas yang dipasang tersebut sudah disetujui batas-batasnya oleh tetangga berbatasan dan tidak ada pihak yang berkeberatan."
+      ],
+      "signatures": [
+        "Masyarakat Pengumpul Data Fisik (1, 2, 3, dst.)",
+        "Kepala Desa / Lurah",
+        "Mengetahui: Wakil Ketua Bidang Fisik Panitia Ajudikasi PTSL"
+      ]
+    },
+    "sanggahan_pengumuman_ptsl": {
+      "docTitle": "SURAT SANGGAHAN / KEBERATAN ATAS PENGUMUMAN",
+      "subtitle": "Petunjuk Teknis No. 3/Juknis-HK.02/III/2023 (hal. 103)",
+      "orientation": "portrait_f4",
+      "recipientDefault": "Kepada Yth. Kepala Kantor Pertanahan Kota Bitung Cq. Ketua Panitia Ajudikasi",
+      "headerFields": [
+        {
+          "label": "Identitas Penyanggah (Nama, TTL, KTP/SIM, Alamat, No. Telp)",
+          "bind": "nama, ttl, nik, alamat, noHp"
+        },
+        {
+          "label": "Identitas Kuasa & Nomor Surat Kuasa (jika ada)",
+          "bind": "namaKuasa, noSuratKuasa"
+        },
+        {
+          "label": "Nomor & Tanggal Pengumuman yang Disanggah",
+          "bind": "noPengumuman, tglPengumuman"
+        },
+        {
+          "label": "Nama Terdaftar pada Pengumuman & Objek Sanggahan (Batas / Pemilikan)",
+          "bind": "pihakLain, objekSanggahan"
+        },
+        {
+          "label": "Letak Bidang Tanah (Jalan, Kelurahan, Kecamatan)",
+          "bind": "lokasiTanah, kelurahan, kecamatan"
+        }
+      ],
+      "signatures": [
+        "Penyanggah / Kuasa"
+      ]
+    },
+    "pernyataan_penggunaan_info_el": {
+      "docTitle": "SURAT PERNYATAAN PENGGUNAAN INFORMASI PERTANAHAN / NILAI TANAH ELEKTRONIK",
+      "subtitle": "Petunjuk Teknis No. 5/Juknis-100.HK.02/VIII/2021 (hal. 27) — Pemohon Bukan Pemegang Sertipikat",
+      "orientation": "portrait_f4",
+      "headerFields": [
+        {
+          "label": "Nama Pemohon & NIK",
+          "bind": "nama, nik"
+        },
+        {
+          "label": "Alamat & Nomor Telepon",
+          "bind": "alamat, noHp"
+        },
+        {
+          "label": "Objek Informasi (NIB / Titik Koordinat / Cek Plot)",
+          "bind": "nib || koordinat"
+        },
+        {
+          "label": "Tujuan Permohonan Layanan Informasi Nilai Tanah / Pertanahan",
+          "bind": "keperluan"
+        }
+      ],
+      "clauses": [
+        "Informasi pertanahan / nilai tanah yang diperoleh melalui layanan elektronik hanya digunakan sesuai tujuan permohonan yang dinyatakan.",
+        "Dilarang menyebarluaskan, menggandakan kepada pihak yang tidak berhak, atau memanipulasi dokumen elektronik hasil layanan sesuai ketentuan Pasal 263 KUHP dan UU ITE."
+      ],
+      "signatures": [
+        "Pemohon"
+      ]
+    },
+    "ba_alih_media_warkah": {
+      "docTitle": "BERITA ACARA ALIH MEDIA WARKAH & DAFTAR ARSIP ALIH MEDIA",
+      "subtitle": "Lampiran III & IV SE No. 5/SE-100.TU.02.01/VIII/2019 (hal. 10-11) — Internal Kantah",
+      "orientation": "portrait_f4",
+      "headerFields": [
+        {
+          "label": "Nomor Berita Acara & Tanggal Pelaksanaan",
+          "bind": "noBa, tanggalSurat"
+        },
+        {
+          "label": "Unit Kerja / Seksi Pelaksana",
+          "bind": "unitKerja || 'Seksi Penetapan Hak dan Pendaftaran'"
+        },
+        {
+          "label": "Standar Penamaan File Digital",
+          "bind": "'BT / SU / GU / SK / DI208 sesuai SE 5/2019'"
+        }
+      ],
+      "tableColumns": [
+        "1. No",
+        "2. Jenis Warkah (BT/SU/GU/SK/DI208)",
+        "3. Nomor Hak / Nomor DI 208",
+        "4. Desa/Kelurahan & Kecamatan",
+        "5. Jumlah Halaman",
+        "6. Nama File Digital",
+        "7. Keterangan Validasi"
+      ],
+      "defaultRows": 5,
+      "signatures": [
+        "Petugas Pelaksana Alih Media",
+        "Mengetahui: Pejabat Pengawas / Kepala Seksi"
+      ]
+    }
+  },
+  "inlineEnhancements": [
+    {
+      "targetCompanionKey": "pernyataan_bo_hgu",
+      "sourceRegulation": "SE Menteri ATR/BPN No. 6/SE-HM.01/IX/2019 (Lampiran hal. 5)",
+      "instruction": "Tambahkan Tabel 2 'Perusahaan Terafiliasi' serta rincian kolom 'Tanah Terdaftar (No Hak, Luas, Lokasi)' dan 'Tanah Belum Terdaftar' pada Tabel 1 & Tabel 2. Perluas pemicu agar otomatis aktif pula untuk pemohon Badan Hukum pada layanan Peralihan Hak (s1, s3, s6, s8)."
+    },
+    {
+      "targetCompanionKey": "sppfbt16",
+      "sourceRegulation": "Petunjuk Teknis No. 3/Juknis-HK.02/III/2023 (hal. 96-97)",
+      "instruction": "Tambahkan opsi mode 'PTSL (Juknis 3/2023)' dengan butir pernyataan 8-11 dan catatan kaki resmi 4 kondisi pengecualian meterai Rp10.000 (tidak bersedia terutang BPHTB/PPh, objek berada di areal PIPPIB, tidak bersedia diterbitkan sertipikat, atau ketersediaan anggaran hanya sampai puldatan)."
+    },
+    {
+      "targetCompanionKey": "kesediaan_serah_20persen_hgu",
+      "sourceRegulation": "SE Menteri ATR/BPN No. 11/SE-HK.02.02/VIII/2020",
+      "instruction": "Tambahkan toggle varian klausul: (a) Penyerahan min. 20% HGU akibat Revisi RTR (Pasal 165 Permen 18/2021) vs (b) Kewajiban Fasilitasi Pembangunan Kebun Masyarakat Sekitar (Plasma) min. 20% beserta rencana/perjanjian kemitraan (SE 11/2020)."
+    },
+    {
+      "targetCompanionKey": "pernyataan_perairan_198",
+      "sourceRegulation": "SE Menteri ATR/BPN No. HT.03/757/VI/2022",
+      "instruction": "Tambahkan field input Nomor & Tanggal KKPRL (Kesesuaian Kegiatan Pemanfaatan Ruang Laut) / izin pemanfaatan ruang laut dari KKP serta keterangan kesesuaian zonasi wilayah perairan."
+    }
+  ],
+  "newServices": [
+    {
+      "id": "s69",
+      "groupId": "g12",
+      "name": "Perpanjangan & Pemutakhiran KKPR Secara Non-Elektronik",
+      "shortDesc": "Pengajuan perpanjangan masa berlaku atau pemutakhiran KKPR Berusaha, Nonberusaha, dan PSN secara non-elektronik.",
+      "sourceRegulation": "SE Menteri ATR/BPN No. 3/SE-PF.01/I/2025 (mencabut SE 5/2024)",
+      "companionKeys": [
+        "permohonan_perpanjangan_pemutakhiran_kkpr",
+        "sptjm_kkpr_3_2025",
+        "daftar_bukti_tanah_kkpr_vi",
+        "kuasa"
+      ],
+      "specialNotes": "Wajib melampirkan koordinat poligon tanah sudah diperoleh dalam format .shp dengan atribut Lampiran VI. Perbaikan berkas akibat Surat Tanggapan 1A hanya diperkenankan maksimal 1 kali."
+    },
+    {
+      "id": "s70",
+      "groupId": "g12",
+      "name": "Permohonan KKPR Kegiatan Nonberusaha Secara Non-Elektronik",
+      "shortDesc": "Permohonan KKKPR/PKKPR untuk kegiatan nonberusaha (rumah tinggal, sosial, ibadah, infrastruktur pemerintah) kewenangan Daerah/Pusat.",
+      "sourceRegulation": "Petunjuk Teknis No. 13/Juknis-PF.01/XII/2023 jo. SE No. 4/SE-PF.01/III/2021",
+      "companionKeys": [
+        "permohonan_kkpr_nonberusaha",
+        "kuasa"
+      ],
+      "specialNotes": "Wajib melampirkan 7 dokumen usulan: koordinat lokasi, kebutuhan luas lahan, informasi penguasaan tanah, jenis kegiatan, rencana jumlah lantai, luas lantai, serta rencana teknis bangunan / RIK."
+    },
+    {
+      "id": "s71",
+      "groupId": "g9",
+      "name": "Pelayanan Permohonan Langsung Pengukuran Kadaster oleh KJSB",
+      "shortDesc": "Pengajuan survei, pengukuran, dan pemetaan bidang tanah langsung oleh masyarakat melalui Kantor Jasa Surveyor Berlisensi (KJSB).",
+      "sourceRegulation": "SE Dirjen SPPR No. 17/SE-PU.04.01/VIII/2022 jo. Permen ATR/BPN No. 9/2021 & No. 8/2022",
+      "companionKeys": [
+        "sla_kjsb_17_2022",
+        "sppfbt16",
+        "tandabatas16"
+      ],
+      "specialNotes": "Pemohon dan Surveyor Berlisensi wajib menandatangani SLA (waktu, biaya, ketelitian). Wajib melampirkan foto geo-tagging tanda batas, bukti kepemilikan, PBB/BPHTB, dan siteplan (jika badan hukum). PBT disahkan TTE Pemimpin KJSB dan diunggah ke KKP dengan QR Code."
+    },
+    {
+      "id": "s72",
+      "groupId": "g10",
+      "name": "Surat Keterangan Tidak Berada di Lahan HGU (Program PSR)",
+      "shortDesc": "Pemberian keterangan status lahan calon Peremajaan Sawit Rakyat (PSR) tidak berada dalam kawasan HGU bagi Kelembagaan Pekebun.",
+      "sourceRegulation": "SE Dirjen SPPR No. 2/SE-300.UK.05/III/2023 (mencabut SE 396/2022)",
+      "companionKeys": [
+        "surat_ket_psr_non_hgu"
+      ],
+      "specialNotes": "Kelembagaan Pekebun wajib cek mandiri poligon .shp di bhumi.atrbpn.go.id. Permohonan ke Kantah diajukan apabila terdapat indikasi tumpang tindih dengan HGU atau memerlukan surat keterangan resmi Lampiran I."
+    },
+    {
+      "id": "s73",
+      "groupId": "g4",
+      "name": "Pemberian HGB untuk Persekutuan Komanditer (CV)",
+      "shortDesc": "Permohonan pemberian dan pendaftaran Hak Guna Bangunan atas nama Persekutuan Komanditer (CV).",
+      "sourceRegulation": "SE Menteri ATR/BPN No. 2/SE-HT.02.01/VI/2019",
+      "companionKeys": [
+        "sppfbt",
+        "draft_akta_sppfbt_bh",
+        "pernyataan_bo_hgu",
+        "kuasa"
+      ],
+      "specialNotes": "Pencatatan pemegang hak dilakukan atas nama seluruh pesero komplementer (pengurus) atau pesero yang ditunjuk bertindak untuk dan atas nama CV sesuai akta pendirian yang telah didaftarkan di Sistem Administrasi Badan Usaha (SABU) Kemenkumham."
+    },
+    {
+      "id": "s74",
+      "groupId": "g3",
+      "name": "Pendaftaran Tanah Sistematis Lengkap (PTSL) & Lintas Sektor",
+      "shortDesc": "Pendaftaran tanah pertama kali secara sistematis (PTSL) serta fasilitasi Lintas Sektor (UMKM, Nelayan, Pertanian, Transmigrasi).",
+      "sourceRegulation": "Petunjuk Teknis No. 3/Juknis-HK.02/III/2023, Juknis No. 6/Juknis-HR.01/XI/2022, SKB No. 25/SKB/V/2017",
+      "companionKeys": [
+        "formulir_pendaftaran_ptsl",
+        "ba_tandabatas_gemapatas",
+        "sppfbt16",
+        "sanggahan_pengumuman_ptsl",
+        "bphtb_terutang_tora"
+      ],
+      "specialNotes": "Untuk wilayah Sulawesi Utara (Kota Bitung), biaya persiapan PTSL masuk Kategori III maksimal Rp200.000 (SKB 3 Menteri No. 25/SKB/V/2017). Untuk Lintas Sektor wajib melampirkan SK Penetapan CPCL dari OPD terkait."
+    }
+  ],
+  "existingServiceUpgrades": [
+    {
+      "serviceIds": [
+        "s49",
+        "s50"
+      ],
+      "regulation": "Juknis No. 3/Juknis-HK.02/IV/2022",
+      "update": "Tambahkan peringatan masa berlaku SPS maksimal 3 hari kalender (lewat otomatis batal) dan prasyarat validasi Buku Tanah, Surat Ukur, dan persil sebelum hasil elektronik TTE diterbitkan."
+    },
+    {
+      "serviceIds": [
+        "s51",
+        "s52"
+      ],
+      "regulation": "Juknis No. 5/Juknis-100.HK.02/VIII/2021",
+      "update": "Tambahkan SLA Informasi Nilai Tanah maksimal 3 hari kerja dan tautkan template 'pernyataan_penggunaan_info_el' khusus bagi pemohon non-pemegang sertipikat."
+    },
+    {
+      "serviceIds": [
+        "s44",
+        "s45",
+        "s46",
+        "s47",
+        "s48"
+      ],
+      "regulation": "SE No. 11/SE-UK.01/VI/2022, SE No. 12/SE-UK.01/VI/2022, SE No. 16/SE-UK.01/VIII/2022",
+      "update": "Tambahkan catatan standar output pengukuran (SE 11/2022), Berita Acara K4 untuk penanganan anomali bidang tanah (SE 12/2022), serta ketentuan pelimpahan kewenangan ukur & Berita Acara Ekspos (SE 16/2022)."
+    },
+    {
+      "serviceIds": [
+        "s29",
+        "s30",
+        "s31",
+        "s32",
+        "s33",
+        "s34"
+      ],
+      "regulation": "Petunjuk Teknis No. 1 Tahun 2026 (Identifikasi & Penelitian HAT Berakhir Jangka Waktu)",
+      "update": "Tambahkan catatan pengecekan status HAT yang telah berakhir jangka waktu dan hasil inventarisasi/rekomendasi pengendalian sebelum pembaruan hak."
+    },
+    {
+      "serviceIds": [
+        "s53"
+      ],
+      "regulation": "SE No. 5/SE-100.TU.02.01/VIII/2019",
+      "update": "Tambahkan referensi standar digitalisasi warkah (penamaan BT/SU/GU/SK/DI208) dan template internal 'ba_alih_media_warkah'."
+    },
+    {
+      "serviceIds": [
+        "s14",
+        "s15",
+        "s16",
+        "s17",
+        "s18",
+        "s59"
+      ],
+      "regulation": "SE No. 5/SE/VI/2014 & SE No. 4/SE-100.PG.01.01/II/2022",
+      "update": "Tambahkan checklist ketentuan teknis penetapan hak (legalisir fotokopi, PTP, CSR) dan pembatasan penatagunaan tanah di kawasan lindung."
+    }
+  ],
+  "validationRules": [
+    {
+      "ruleId": "val_usia_dewasa_2015",
+      "field": "tanggalLahir || nik",
+      "condition": "age < 18 && statusPerkawinan !== 'Kawin'",
+      "severity": "warning",
+      "message": "Berdasarkan SE Menteri ATR/BPN No. 4/SE/I/2015, batas usia dewasa pelayanan pertanahan adalah minimal 18 tahun atau sudah kawin. Pemohon di bawah umur wajib diwakili wali/orang tua yang sah.",
+      "sourceRegulation": "SE Menteri ATR/BPN No. 4/SE/I/2015"
+    },
+    {
+      "ruleId": "val_sps_3_hari_kalender",
+      "serviceIds": [
+        "s49",
+        "s50",
+        "s51"
+      ],
+      "severity": "info",
+      "message": "Surat Perintah Setor (SPS) layanan elektronik wajib dibayar maksimal 3 (tiga) hari kalender sejak terbit; jika melewati batas waktu, berkas dibatalkan otomatis oleh sistem.",
+      "sourceRegulation": "Juknis No. 3/Juknis-HK.02/IV/2022"
+    },
+    {
+      "ruleId": "val_tarif_ptsl_bitung",
+      "serviceIds": [
+        "s74"
+      ],
+      "severity": "info",
+      "message": "Tarif persiapan PTSL wilayah Sulawesi Utara (Kota Bitung) masuk Kategori III: maksimal Rp200.000 (untuk patok, meterai, penggandaan, dan operasional kelurahan; bukan PNBP BPN).",
+      "sourceRegulation": "SKB 3 Menteri No. 25/SKB/V/2017"
+    }
+  ],
+  "regulatoryAuditMatrix": {
+    "scannedSeSkbCount": 19,
+    "scannedJuknisCount": 9,
+    "internalOnlyJuknis": [
+      {
+        "document": "Petunjuk Teknis No. 1 Tahun 2026 (Identifikasi & Penelitian HAT Berakhir Jangka Waktu)",
+        "reason": "Lampiran I-XIV berupa instrumen kerja internal petugas BPN (Surat Tugas, BA Inventarisasi, Daftar Isian Lapang, Rekomendasi)."
+      },
+      {
+        "document": "Petunjuk Teknis No. 5/Juknis-HK.02/VI/2022 (Penyelesaian Ketidaksesuaian LSD)",
+        "reason": "Lampiran F (BA Verifikasi) dan Lampiran G (Pernyataan Kepala Daerah) bersifat koordinasi antar-instansi Pemerintah."
+      },
+      {
+        "document": "Petunjuk Teknis No. 6/Juknis-PF.01/VIII/2023 (PKKPR Berusaha) & No. 3/Juknis-HK.02.02/VII/2025 (FPR Daerah)",
+        "reason": "Lampiran memuat format kajian internal, surat tanggapan, dan konsep penerbitan PKKPR."
+      },
+      {
+        "document": "Petunjuk Teknis No. 6/Juknis-HR.01/XI/2022 (Pendaftaran Tanah Lintas Sektor)",
+        "reason": "Lampiran I-II berupa SK Penetapan CPCL oleh Dinas/OPD terkait."
+      }
+    ]
+  }
+}

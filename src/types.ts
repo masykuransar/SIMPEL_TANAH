@@ -47,6 +47,10 @@ export interface FormDataState {
   pihakLain: string;
   noDokPendukung: string;
   jenisHak: string;
+  tanggalLahir?: string;
+  statusPerkawinan?: string;
+  email?: string;
+  noKkprl?: string;
 }
 
 export interface SketchPoint {

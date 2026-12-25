@@ -260,4 +260,50 @@ export const COMPANION_CATALOG: Record<string, CompanionMeta> = {
     title: '[MBR-BH] Surat Pernyataan Peruntukan Pembangunan Rumah bagi MBR (Badan Hukum / Pengembang)',
     reg: 'PP No. 64/2016 jo. Pasal 12 ayat (1) huruf c Permen ATR/BPN No. 9/2025 (Kewenangan Kepala Kantah tanpa batas luas)',
   },
+
+  // Upgrade Juknis & SE Aktif (v3.0.0-juknis-se-upgrade: +11 Templat -> 72 Total)
+  permohonan_kkpr_nonberusaha: {
+    title: '[KKPR-13] Surat Permohonan KKPR untuk Kegiatan Nonberusaha (Kewenangan Daerah/Pusat)',
+    reg: 'Lampiran I Petunjuk Teknis No. 13/Juknis-PF.01/XII/2023 (hal. 116-117)',
+  },
+  permohonan_perpanjangan_pemutakhiran_kkpr: {
+    title: '[KKPR-03A] Surat Permohonan Perpanjangan / Pemutakhiran KKPR Secara Non-Elektronik',
+    reg: 'Lampiran II SE Menteri ATR/BPN No. 3/SE-PF.01/I/2025 (hal. 28-33)',
+  },
+  sptjm_kkpr_3_2025: {
+    title: '[KKPR-03B] SPTJM Kebenaran Data & Informasi Usulan Perpanjangan/Pemutakhiran KKPR',
+    reg: 'Lampiran II SE Menteri ATR/BPN No. 3/SE-PF.01/I/2025 (hal. 28-33)',
+  },
+  daftar_bukti_tanah_kkpr_vi: {
+    title: '[KKPR-03C] Tabel Daftar Bukti Pemilikan/Penguasaan Tanah & Spesifikasi Atribut SHP KKPR',
+    reg: 'Lampiran VI SE Menteri ATR/BPN No. 3/SE-PF.01/I/2025 (hal. 44-45)',
+  },
+  sla_kjsb_17_2022: {
+    title: '[KJSB-17] Service Level Agreement (SLA) Surveyor Berlisensi dan Pemohon',
+    reg: 'Lampiran I SE Dirjen SPPR No. 17/SE-PU.04.01/VIII/2022 (hal. 5)',
+  },
+  surat_ket_psr_non_hgu: {
+    title: '[PSR-02] Permohonan & Konsep Surat Keterangan Tidak Berada di Lahan HGU (Program PSR)',
+    reg: 'Lampiran I SE Dirjen SPPR No. 2/SE-300.UK.05/III/2023 (hal. 2-3)',
+  },
+  formulir_pendaftaran_ptsl: {
+    title: '[PTSL-01] Formulir Pendaftaran PTSL (Konversi/Penegasan/Pengakuan/Pemberian Hak)',
+    reg: 'Petunjuk Teknis No. 3/Juknis-HK.02/III/2023 (hal. 95)',
+  },
+  ba_tandabatas_gemapatas: {
+    title: '[PTSL-02] Berita Acara Pemasangan dan Persetujuan Tanda Batas (GEMAPATAS)',
+    reg: 'Lampiran 5 Petunjuk Teknis No. 3/Juknis-HK.02/III/2023 (hal. 86)',
+  },
+  sanggahan_pengumuman_ptsl: {
+    title: '[PTSL-03] Surat Sanggahan / Keberatan atas Pengumuman Data Fisik & Yuridis',
+    reg: 'Petunjuk Teknis No. 3/Juknis-HK.02/III/2023 (hal. 103)',
+  },
+  pernyataan_penggunaan_info_el: {
+    title: '[INFO-05] Surat Pernyataan Penggunaan Informasi Pertanahan / Nilai Tanah Elektronik',
+    reg: 'Petunjuk Teknis No. 5/Juknis-100.HK.02/VIII/2021 (hal. 27)',
+  },
+  ba_alih_media_warkah: {
+    title: '[WRK-05] Berita Acara Alih Media Warkah & Daftar Arsip Alih Media (Internal Kantah)',
+    reg: 'Lampiran III & IV SE No. 5/SE-100.TU.02.01/VIII/2019 (hal. 10-11)',
+  },
 };

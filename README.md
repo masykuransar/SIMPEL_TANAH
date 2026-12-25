@@ -1,6 +1,6 @@
 # Sahabat Tanah
 
-Aplikasi web asisten layanan pertanahan untuk seluruh Indonesia dengan 73 layanan, 61 templat surat resmi, kalkulator PNBP/Pajak/TAK, dan pemetaan sketsa bidang interaktif.
+Aplikasi web asisten layanan pertanahan untuk seluruh Indonesia dengan 79 layanan, 72 templat surat resmi, kalkulator PNBP/Pajak/TAK, dan pemetaan sketsa bidang interaktif.
 
 ## Menjalankan Secara Lokal
 

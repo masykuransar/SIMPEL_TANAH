@@ -59,6 +59,10 @@ export function createDefaultForm(): FormDataState {
     pihakLain: '',
     noDokPendukung: '',
     jenisHak: '',
+    tanggalLahir: '',
+    statusPerkawinan: '',
+    email: '',
+    noKkprl: '',
   };
 }
 
@@ -386,6 +390,18 @@ export function resolveServiceConfig(
         text: 'Apabila akta PPAT dibuat berdasarkan PPJB yang dibuat di hadapan Notaris dengan tempat kedudukan TIDAK sesuai dengan letak tanah yang diperjanjikan, PPAT wajib meneliti kelengkapan dokumen dengan menerapkan asas kehati-hatian untuk melindungi pemilik sebenarnya dan mengurangi konflik pertanahan.',
       });
     }
+    if (['s1', 's3', 's6', 's8'].includes(serviceId)) {
+      addToggle(
+        'cond_bh_peralihan',
+        'Pemohon / Penerima Hak adalah Badan Hukum (Wajib Pernyataan Pemilik Manfaat & Perusahaan Terafiliasi — SE 6/SE-HM.01/IX/2019)',
+        'Meliputi Tabel 1 (Tanah Terdaftar & Belum Terdaftar Perusahaan Pemohon) dan Tabel 2 (Perusahaan Terafiliasi) sesuai Lampiran SE 6/2019 hal. 5.'
+      );
+      if (dyn.cond_bh_peralihan || ['s6', 's8'].includes(serviceId)) {
+        addReq(
+          'Surat Pernyataan Pemilik Manfaat (Beneficial Ownership) & Daftar Perusahaan Terafiliasi beserta rincian tanah terdaftar/belum terdaftar (SE Menteri ATR/BPN No. 6/SE-HM.01/IX/2019) (Otomatis dibuat di Surat Pendamping — [B1])'
+        );
+      }
+    }
     addToggle(
       'cond_bphtb_belum_verif',
       'SSPD BPHTB Belum Terverifikasi (SEB 16/SE-HR.01/VIII/2026 angka 9)',
@@ -484,9 +500,28 @@ export function resolveServiceConfig(
     });
   }
 
-  // --- KLASTER B1 (Kelompok 4 & 5: s14..s34) ---
+  if (['s12', 's13', 's45', 's71', 's74'].includes(serviceId)) {
+    addToggle(
+      'cond_sppfbt_mode_ptsl',
+      serviceId === 's74'
+        ? 'Mode SPPFBT PTSL Aktif (Butir 8–11 & 4 Kondisi Pengecualian Meterai — Juknis 3/2023 hal. 96–97)'
+        : 'Gunakan Mode SPPFBT PTSL (Butir 8–11 & 4 Kondisi Pengecualian Meterai — Juknis 3/2023 hal. 96–97)'
+    );
+  }
+  if (['s12', 's13'].includes(serviceId)) {
+    addToggle(
+      'cond_ptsl_formulir',
+      'Lampirkan Formulir Pendaftaran PTSL [PTSL-01] (Juknis No. 3/Juknis-HK.02/III/2023 hal. 95)'
+    );
+    addToggle(
+      'cond_sanggahan_ptsl',
+      'Terdapat Sanggahan / Keberatan atas Pengumuman Data Fisik & Yuridis [PTSL-03] (Juknis 3/2023 hal. 103)'
+    );
+  }
+
+  // --- KLASTER B1 (Kelompok 4 & 5: s14..s34, s73) ---
   const isPemberian = [
-    's14', 's15', 's16', 's17', 's18', 's19', 's20', 's21', 's22', 's23', 's24', 's25', 's26', 's27', 's28',
+    's14', 's15', 's16', 's17', 's18', 's19', 's20', 's21', 's22', 's23', 's24', 's25', 's26', 's27', 's28', 's73',
   ].includes(serviceId);
   const isPerpanjangan = ['s29', 's30', 's31', 's32', 's33', 's34'].includes(serviceId);
 
@@ -513,6 +548,15 @@ export function resolveServiceConfig(
       if (dyn.cond_hgu_ubah_komoditas) {
         addReq('Surat Persetujuan Perubahan Komoditas dari instansi teknis terkait (Draft permohonan otomatis dibuat di Surat Pendamping — [HGU-KMD])');
       }
+    }
+    addToggle(
+      'cond_hgu_plasma_20persen',
+      'Varian Klausul 20%: Kewajiban Fasilitasi Kebun Masyarakat Sekitar (Plasma) Min. 20% & Kemitraan (SE 11/SE-HK.02.02/VIII/2020)'
+    );
+    if (dyn.cond_hgu_plasma_20persen) {
+      addReq(
+        'Surat Pernyataan Kewajiban Fasilitasi Pembangunan Kebun Masyarakat Sekitar (Plasma) min. 20% & Rencana/Perjanjian Kemitraan (SE Menteri ATR/BPN No. 11/SE-HK.02.02/VIII/2020) (Otomatis dibuat di Surat Pendamping — [HGU-165])'
+      );
     }
   }
 
@@ -781,7 +825,14 @@ export function resolveServiceConfig(
         kewenanganNote +=
           'HGB Perorangan di atas TN/HPL ≤10.000 m² menjadi kewenangan Kepala Kantor Pertanahan Kota Bitung (Pasal 12 ayat (1) huruf a Permen 9/2025).';
       }
-    } else if (serviceId === 's17' || serviceId === 's18') {
+    } else if (serviceId === 's17' || serviceId === 's18' || serviceId === 's73') {
+      if (serviceId === 's73') {
+        alerts.push({
+          level: 'info',
+          title: 'Pencatatan HGB Persekutuan Komanditer / CV (SE Menteri ATR/BPN No. 2/SE-HT.02.01/VI/2019)',
+          text: 'Pencatatan pemegang HGB untuk CV dilakukan atas nama seluruh pesero komplementer (pengurus) atau pesero yang ditunjuk bertindak untuk dan atas nama CV sesuai akta pendirian yang telah didaftarkan di Sistem Administrasi Badan Usaha (SABU) Kementerian Hukum (eks Kemenkumham).',
+        });
+      }
       if (serviceId === 's17' && dyn.cond_hgb_bh_mbr) {
         kewenanganNote +=
           'HGB Badan Hukum untuk pembangunan rumah MBR menjadi kewenangan Kepala Kantor Pertanahan Kota Bitung tanpa batas luas (Pasal 12 ayat (1) huruf c Permen 9/2025).';
@@ -909,6 +960,16 @@ export function resolveServiceConfig(
       title: 'Batas & Perpanjangan Pendaftaran SK (Pasal 201 ayat (1)–(3) Permen 18/2021)',
       text: 'Keputusan Pemberian Hak wajib didaftarkan paling lama 6 (enam) bulan sejak tanggal keputusan (atau 3 bulan sesuai diktum SK HGB Lampiran). Bila terkendala keadaan tertentu, pemegang hak dapat mengajukan perpanjangan pendaftaran SK 1 (satu) kali paling lama 6 bulan SEBELUM jangka waktu berakhir.',
     });
+    if (['s14', 's15', 's16', 's17', 's18'].includes(serviceId)) {
+      addReq(
+        'Ketentuan Teknis Penetapan Hak: seluruh fotokopi persyaratan wajib dilegalisir pejabat penerbit/pejabat umum, dilengkapi PTP/CSR bila dipersyaratkan (SE 5/SE/VI/2014), serta tidak melanggar pembatasan kawasan lindung (SE 4/SE-100.PG.01.01/II/2022)'
+      );
+      alerts.push({
+        level: 'info',
+        title: 'Ketentuan Teknis Penetapan Hak & Kawasan Lindung (SE 5/SE/VI/2014 & SE 4/SE-100.PG.01.01/II/2022)',
+        text: 'Pastikan seluruh fotokopi dokumen persyaratan dilegalisir pejabat berwenang, kelengkapan PTP dan CSR (untuk badan hukum SDA) terpenuhi (SE 5/2014), serta objek tanah tidak melanggar pembatasan penatagunaan tanah pada kawasan lindung (SE 4/2022).',
+      });
+    }
   }
 
   if (isPerpanjangan) {
@@ -999,6 +1060,11 @@ export function resolveServiceConfig(
         kwG5 +
         ' Permohonan Pembaruan diajukan paling lama 2 (dua) tahun setelah jangka waktu hak/perpanjangan berakhir (Pasal 79, 95(2), 131). Siklus: HGU 35+25+35 th; HGB/HP 30+20+30 th. Status perkara/sita tidak menghalangi proses; bidang usulan Tanah Telantar tidak dapat diperpanjang/diperbarui (PP 48/2025).',
     });
+    alerts.push({
+      level: 'warning',
+      title: 'Cek Status HAT Berakhir Jangka Waktu & Rekomendasi Pengendalian (Juknis No. 1 Tahun 2026)',
+      text: 'Sebelum pembaruan hak atas HAT yang telah berakhir jangka waktunya, pastikan hasil identifikasi, inventarisasi lapang, penelitian penggunaan/pemanfaatan tanah, dan rekomendasi pengendalian pertanahan sesuai Petunjuk Teknis No. 1 Tahun 2026 telah diverifikasi oleh Kantah/Kanwil.',
+    });
   }
 
   if (serviceId === 's22') {
@@ -1066,9 +1132,18 @@ export function resolveServiceConfig(
 
   if (serviceId === 's37b') {
     addToggle('cond_s41_hgu_revisi_rtr', 'Perubahan HGU disebabkan oleh Revisi Rencana Tata Ruang / RTR (Pasal 165)');
+    addToggle(
+      'cond_hgu_plasma_20persen',
+      'Varian Klausul 20%: Kewajiban Fasilitasi Kebun Masyarakat Sekitar (Plasma) Min. 20% & Kemitraan (SE 11/SE-HK.02.02/VIII/2020)'
+    );
     if (dyn.cond_s41_hgu_revisi_rtr) {
       addReq(
         'Bukti / Surat Pernyataan kesediaan menyerahkan paling sedikit 20% (dua puluh persen) kepada Negara dari luas bidang tanah HGU yang diubah (jika aset BUMN/BUMD mengikuti regulasi pengelolaan aset BUMN/BUMD) (Otomatis dibuat di Surat Pendamping — [HGU-165])'
+      );
+    }
+    if (dyn.cond_hgu_plasma_20persen) {
+      addReq(
+        'Surat Pernyataan Kewajiban Fasilitasi Pembangunan Kebun Masyarakat Sekitar (Plasma) minimal 20% beserta rencana/perjanjian kemitraan (SE 11/SE-HK.02.02/VIII/2020) (Otomatis dibuat di Surat Pendamping — [HGU-165])'
       );
     }
     alerts.push({
@@ -1195,10 +1270,22 @@ export function resolveServiceConfig(
   }
 
   if (serviceId === 's47') {
+    addToggle(
+      'cond_kjsb_sla',
+      'Lampirkan Service Level Agreement (SLA) Surveyor Berlisensi dan Pemohon [KJSB-17] (SE 17/SE-PU.04.01/VIII/2022)'
+    );
     alerts.push({
       level: 'info',
       title: 'Wajib Legalisasi GU oleh Kasi Survei & Pemetaan — Tarif Tsl 30% (Juknis Pengukuran 2021 hal. 10 & 61; PP 128/2015)',
       text: 'Sebelum PBT diterbitkan oleh Surveyor Berlisensi/KJSB (ditandatangani Surveyor Berlisensi & diketahui Pimpinan KJSB), Gambar Ukur WAJIB dilegalisasi terlebih dahulu oleh Kepala Seksi yang membidangi Survei dan Pemetaan / Seksi Wilayah (menyesuaikan transisi OTK Permen ATR/BPN 9/2026) pada Kantah Kota Bitung. Tarif PNBP Legalisasi GU: Tsl = 30% × Tu (simulasi tersedia di Tab 2 Kalkulator). Verifikasi Gambar Kartir/GU produk KJSB mengikuti alur Layanan Pengukuran Terjadwal (B/UK.01.01/40-300.14/III/2026).',
+    });
+  }
+
+  if (['s44', 's45', 's46', 's47', 's48'].includes(serviceId)) {
+    alerts.push({
+      level: 'info',
+      title: 'Standar Output Ukur, Berita Acara K4 & Pelimpahan Kewenangan Ukur (SE 11/2022, SE 12/2022, SE 16/2022)',
+      text: '1) SE No. 11/SE-UK.01/VI/2022: Penuhi standar kelengkapan dan kualitas output pengukuran (GU/PBT/SU). 2) SE No. 12/SE-UK.01/VI/2022: Penanganan anomali bidang tanah (K4) dan peningkatan kualitas data spasial dituangkan dalam Berita Acara K4. 3) SE No. 16/SE-UK.01/VIII/2022: Pelimpahan kewenangan pengukuran dan kegiatan skala luas dilengkapi Berita Acara Ekspos hasil pengukuran.',
     });
   }
 
@@ -1214,6 +1301,13 @@ export function resolveServiceConfig(
       title: 'Penegasan Sertipikat Elektronik (Permen ATR/BPN 3/2023)',
       text: notesMap[serviceId],
     });
+    if (serviceId === 's53') {
+      alerts.push({
+        level: 'info',
+        title: 'Standar Digitalisasi & Penamaan File Warkah Internal Kantah (SE No. 5/SE-100.TU.02.01/VIII/2019)',
+        text: 'Alih media warkah mengikuti standar penamaan file digital BT / SU / GU / SK / DI208 dan didokumentasikan dalam Berita Acara Alih Media Warkah & Daftar Arsip Alih Media (Lampiran III & IV SE 5/2019 — Otomatis tersedia pada Surat Pendamping [WRK-05]).',
+      });
+    }
     if (['s42', 's43'].includes(serviceId)) {
       alerts.push({
         level: 'info',
@@ -1251,9 +1345,31 @@ export function resolveServiceConfig(
       text: 'Hasil Pengecekan Sertipikat berlaku 7 (tujuh) hari kalender (Pasal 11 ayat (3)). Pembayaran PNBP elektronik wajib dilunasi paling lambat 3 (tiga) hari sejak pendaftaran atau harus daftar ulang (Pasal 9 ayat (1)). WNA hanya dapat mengakses SKPT dan Informasi Nilai Tanah (Pasal 4 ayat (3)).',
     });
     alerts.push({
+      level: 'warning',
+      title: 'Batas Pembayaran SPS 3 Hari Kalender & Prasyarat Validasi (Juknis No. 3/Juknis-HK.02/IV/2022)',
+      text: 'Surat Perintah Setor (SPS) layanan elektronik wajib dibayar maksimal 3 (tiga) hari kalender sejak terbit — lewat batas waktu berkas dibatalkan otomatis oleh sistem. Data Buku Tanah, Surat Ukur, dan persil wajib sudah tervalidasi sebelum hasil elektronik ber-TTE diterbitkan.',
+    });
+    alerts.push({
       level: 'info',
       title: 'Segel Elektronik pada Layanan Informasi (Permen ATR/BPN 3/2023 Pasal 4–6 & Pasal 32)',
       text: 'Dokumen elektronik hasil pindai dokumen cetak dan hasil layanan informasi pertanahan dibubuhi Segel Elektronik sebagai alat bukti hukum yang sah serta tidak dicatat pada Buku Tanah Elektronik (BT-el).',
+    });
+  }
+
+  if (['s51', 's52'].includes(serviceId)) {
+    addToggle(
+      'cond_info_non_pemegang',
+      'Pemohon BUKAN Pemegang Sertipikat (Wajib Surat Pernyataan Penggunaan Informasi Elektronik [INFO-05] — Juknis 5/2021 hal. 27)'
+    );
+    if (dyn.cond_info_non_pemegang) {
+      addReq(
+        'Surat Pernyataan Penggunaan Informasi Pertanahan / Nilai Tanah Elektronik (Juknis No. 5/Juknis-100.HK.02/VIII/2021 hal. 27) (Otomatis dibuat di Surat Pendamping — [INFO-05])'
+      );
+    }
+    alerts.push({
+      level: 'info',
+      title: 'SLA Informasi Nilai Tanah Maks. 3 HK & Pernyataan Non-Pemegang Hak (Juknis No. 5/Juknis-100.HK.02/VIII/2021)',
+      text: 'Standar waktu layanan Informasi Nilai Tanah (ZNT) elektronik maksimal 3 (tiga) hari kerja sejak pelunasan SPS. Pemohon bukan pemegang sertipikat wajib melampirkan Surat Pernyataan Penggunaan Informasi Pertanahan/Nilai Tanah Elektronik ([INFO-05]) sesuai Pasal 263 KUHP dan UU ITE.',
     });
   }
 
@@ -1309,6 +1425,16 @@ export function resolveServiceConfig(
       title: 'Pengajuan OSS, Fiktif Positif 10 HK & Sifat PTP (Permen 12/2021; Juknis PTP 2025 hal. 25, 38, 41)',
       text: 'Permohonan PTP.01 (PKKPR Berusaha) melalui OSS. Bila belum terbit dalam 10 HK sejak pendaftaran/pelunasan PNBP, berlaku notifikasi Fiktif Positif pada GISTARU-KKPR (dokumen PTP tetap wajib diterbitkan). Bila bidang melintasi 2+ kab/kota atau 2+ provinsi, Kantah wajib memberitahukan Kanwil/Kementerian maks. 1 HK untuk KKPR (Pasal 15–16 Permen 12/2021). Penyerahan PTP KKPR dapat melalui KKP-web; PTP.04/PTP.05 melalui loket (Pasal 24). Tarif PNBP PTP mengacu PMK 180/PMK.02/2021. PTP BUKAN alas Hak Atas Tanah ataupun izin membuka tanah (Juknis PTP 2025 hal. 38). Bila terjadi keadaan darurat/kahar, Kepala Kantah wajib memberitahukan tertulis sebelum batas 10 HK berakhir (Pasal 23 ayat (6)).',
     });
+    if (serviceId === 's59') {
+      addReq(
+        'Ketentuan Teknis & Kawasan Lindung: fotokopi persyaratan dilegalisir pejabat berwenang (SE 5/SE/VI/2014) serta memperhatikan pembatasan penatagunaan tanah pada kawasan lindung (SE 4/SE-100.PG.01.01/II/2022)'
+      );
+      alerts.push({
+        level: 'info',
+        title: 'Pembatasan Penatagunaan Tanah di Kawasan Lindung (SE 4/SE-100.PG.01.01/II/2022 & SE 5/SE/VI/2014)',
+        text: 'Penatagunaan tanah di kawasan lindung wajib mematuhi pembatasan pemanfaatan ruang sesuai SE 4/2022; kelengkapan legalisir fotokopi, PTP, dan CSR mengikuti SE 5/2014.',
+      });
+    }
     if (serviceId === 's60' || (scheme && scheme.id === 'PTP.04')) {
       alerts.push({
         level: 'warning',
@@ -1454,6 +1580,54 @@ export function resolveServiceConfig(
     });
   }
 
+  // --- Upgrade Juknis & SE Aktif (s69-s74) ---
+  if (serviceId === 's69') {
+    tujuanSurat = 'Menteri ATR/Kepala BPN c.q. Direktur Jenderal Tata Ruang / Kepala OPD Penanaman Modal sesuai kewenangan';
+    tujuanSuratHtml =
+      'Kepada Yth.<br/><strong>Menteri Agraria dan Tata Ruang / Kepala BPN c.q. Dirjen Tata Ruang</strong><br/>atau Kepala OPD Penanaman Modal &amp; Pelayanan Terpadu Satu Pintu<br/>sesuai kewenangan penerbitan KKPR';
+    alerts.push({
+      level: 'warning',
+      title: 'Ketentuan Perpanjangan & Pemutakhiran KKPR Non-Elektronik (SE 3/SE-PF.01/I/2025)',
+      text: 'Wajib melampirkan koordinat poligon tanah yang sudah diperoleh dalam format .shp dengan standar atribut Lampiran VI (FID, No, Asal_Penguasaan, Pemilikan, Tanda_Bukti, NIB, Desa, Kecamatan, Luas, HAT, Non_HAT, AJB_PPJB_Lainnya, Nilai, Keterangan). Perbaikan berkas akibat Surat Tanggapan 1A hanya diperkenankan maksimal 1 (satu) kali. SE ini mencabut SE No. 5/SE-PF.01/II/2024.',
+    });
+  }
+
+  if (serviceId === 's70') {
+    tujuanSurat = 'Kepala Daerah Cq. Kepala OPD Penanaman Modal & Investasi (Tembusan: Kepala OPD Tata Ruang)';
+    tujuanSuratHtml =
+      'Kepada Yth.<br/><strong>Kepala Daerah Cq. Kepala OPD Bidang Penanaman Modal dan Investasi</strong><br/>di – <strong>Bitung</strong><br/><span style="font-size:8.5pt;">Tembusan: Kepala OPD yang membidangi urusan Tata Ruang</span>';
+    alerts.push({
+      level: 'info',
+      title: '7 Dokumen Wajib Usulan KKPR Nonberusaha (Lampiran I Juknis 13/Juknis-PF.01/XII/2023 jo. SE 4/2021)',
+      text: 'Wajib melampirkan 7 dokumen usulan: (1) koordinat lokasi (.shp/polygon), (2) kebutuhan luas lahan, (3) informasi penguasaan tanah, (4) informasi jenis kegiatan, (5) rencana jumlah lantai bangunan, (6) rencana luas lantai bangunan, serta (7) rencana teknis bangunan dan/atau rencana induk kawasan (RIK).',
+    });
+  }
+
+  if (serviceId === 's71') {
+    alerts.push({
+      level: 'info',
+      title: 'Mekanisme Permohonan Langsung KJSB (SE Dirjen SPPR No. 17/SE-PU.04.01/VIII/2022)',
+      text: 'Pemohon dan Surveyor Berlisensi WAJIB menandatangani Service Level Agreement (SLA) yang menyepakati waktu pekerjaan, biaya pekerjaan, dan ketelitian titik hasil ukur ([KJSB-17]). Wajib melampirkan foto geo-tagging tanda batas, bukti kepemilikan, PBB/BPHTB, serta siteplan (jika badan hukum). PBT disahkan TTE Pemimpin KJSB dan diunggah ke KKP dengan QR Code.',
+    });
+  }
+
+  if (serviceId === 's72') {
+    alerts.push({
+      level: 'info',
+      title: 'Pengecekan Mandiri Bhumi & Status Surat Keterangan PSR (SE Dirjen SPPR No. 2/SE-300.UK.05/III/2023)',
+      text: 'Kelembagaan Pekebun (Koperasi/Poktan/Gapoktan) wajib mengecek mandiri poligon .shp lahan calon PSR di bhumi.atrbpn.go.id. Permohonan ke Kantah diajukan bila terdapat indikasi tumpang tindih dengan HGU atau memerlukan surat keterangan resmi Lampiran I. Surat keterangan ini semata-mata untuk Program PSR dan BUKAN tanda bukti hak atas tanah.',
+    });
+  }
+
+  if (serviceId === 's74') {
+    outputBadge = 'PTSL / Lintas Sektor · SKB 25/2017';
+    alerts.push({
+      level: 'info',
+      title: 'Batas Biaya Persiapan PTSL Kategori III & Paket Berkas (SKB 25/SKB/V/2017; Juknis 3/2023)',
+      text: 'Untuk wilayah Sulawesi Utara (Kota Bitung), biaya persiapan PTSL masuk Kategori III maksimal Rp200.000 (untuk patok batas, meterai, penggandaan dokumen, dan operasional kelurahan/desa — bukan PNBP BPN). Khusus Pendaftaran Tanah Lintas Sektor (UMKM/Nelayan/Pertanian/Transmigrasi) wajib melampirkan SK Penetapan CPCL dari Dinas/OPD terkait (Juknis 6/2022).',
+    });
+  }
+
   // --- Patch v2.11: 3 Alert Regulasi Baru (Notebook Penanganan & Penyelesaian Kasus Pertanahan) ---
   if (['s59', 's60', 's61'].includes(serviceId)) {
     alerts.push({
@@ -1535,6 +1709,9 @@ export function resolveCompanionDocs(
     // Pasal 49 ayat (4) Permen 18/2021: Pewarisan (s2) dikecualikan dari persetujuan pemegang HPL
     if (dyn.cond_diatas_hpl_alih && serviceId !== 's2') add('pemberitahuan_persetujuan_hpl');
     if (serviceId === 's2' && dyn.cond_waris_lebih_1) add('akta_pembagian_waris_111');
+    if (['s1', 's3', 's6', 's8'].includes(serviceId) && (dyn.cond_bh_peralihan || ['s6', 's8'].includes(serviceId))) {
+      add('pernyataan_bo_hgu');
+    }
     add('keaslian');
   } else if (['s9', 's10', 's11'].includes(serviceId)) {
     add('tandabatas16');
@@ -1545,21 +1722,30 @@ export function resolveCompanionDocs(
     add('tandabatas16');
     add('sppfbt16');
     if (dyn.cond_mbr_lintas_sektor) add('surat_keterangan_mbr_lurah');
+    if (dyn.cond_ptsl_formulir) add('formulir_pendaftaran_ptsl');
+    if (dyn.cond_sanggahan_ptsl) add('sanggahan_pengumuman_ptsl');
   } else if (serviceId === 's13') {
     add('tandabatas16');
     add('pernyataan_wakaf_nazhir');
+    if (dyn.cond_ptsl_formulir) add('formulir_pendaftaran_ptsl');
+    if (dyn.cond_sanggahan_ptsl) add('sanggahan_pengumuman_ptsl');
   } else if (serviceId === 's13b') {
     if (dyn.cond_wakaf_diatas_hpl_hm) add('pemberitahuan_persetujuan_hpl');
     if (dyn.cond_wakaf_izin_alih) add('permohonan_izin_wakaf_pasal5');
     if (!docs.length) add('keaslian');
   } else if (
-    ['s14', 's15', 's16', 's17', 's18', 's19', 's20', 's21', 's22', 's23', 's24', 's25', 's26', 's27', 's28'].includes(
+    ['s14', 's15', 's16', 's17', 's18', 's19', 's20', 's21', 's22', 's23', 's24', 's25', 's26', 's27', 's28', 's73'].includes(
       serviceId
     )
   ) {
     if (serviceId === 's20') {
       add('pernyataan_bo_hgu');
       add('draft_akta_sppfbt_bh');
+      if (dyn.cond_hgu_plasma_20persen) add('kesediaan_serah_20persen_hgu');
+    } else if (serviceId === 's73') {
+      add('sppfbt');
+      add('draft_akta_sppfbt_bh');
+      add('pernyataan_bo_hgu');
     } else if (serviceId === 's19') {
       add('akta_hgu');
     } else if (serviceId === 's17' || serviceId === 's24') {
@@ -1607,6 +1793,7 @@ export function resolveCompanionDocs(
       add('pernyataan_bo_hgu');
       add('draft_akta_sppfbt_bh');
       if (dyn.cond_hgu_ubah_komoditas) add('permohonan_ubah_komoditas_hgu');
+      if (dyn.cond_hgu_plasma_20persen) add('kesediaan_serah_20persen_hgu');
     } else if (dyn.badanHukum) {
       add('draft_akta_sppfbt_bh');
     } else {
@@ -1628,7 +1815,7 @@ export function resolveCompanionDocs(
     if (dyn.cond_hm_ke_hgb_pelepasan) add('pelepasan_hak_ixf');
     add('keaslian');
   } else if (serviceId === 's37b') {
-    if (dyn.cond_s41_hgu_revisi_rtr) add('kesediaan_serah_20persen_hgu');
+    if (dyn.cond_s41_hgu_revisi_rtr || dyn.cond_hgu_plasma_20persen) add('kesediaan_serah_20persen_hgu');
     add('keaslian');
   } else if (serviceId === 's38') {
     if (!docs.length) add('pernyataan_htel_lamp1');
@@ -1652,10 +1839,15 @@ export function resolveCompanionDocs(
     if (dyn.cond_ubah_batal_pbt) add('permohonan_ubah_batal_pbt');
   } else if (serviceId === 's47') {
     add('tandabatas16');
+    if (dyn.cond_kjsb_sla) add('sla_kjsb_17_2022');
   } else if (serviceId === 's49' || serviceId === 's50') {
     add('keaslian_19');
   } else if (serviceId === 's51' || serviceId === 's52') {
+    if (dyn.cond_info_non_pemegang) add('pernyataan_penggunaan_info_el');
     if (!docs.length) add('keaslian');
+  } else if (serviceId === 's53') {
+    add('keaslian');
+    add('ba_alih_media_warkah');
   } else if (serviceId === 's54') {
     add('blokir13');
   } else if (serviceId === 's58') {
@@ -1677,6 +1869,24 @@ export function resolveCompanionDocs(
     add('pernyataan_rekonstruksi_17');
   } else if (serviceId === 's68') {
     add('permohonan_pnbp_25');
+  } else if (serviceId === 's69') {
+    add('permohonan_perpanjangan_pemutakhiran_kkpr');
+    add('sptjm_kkpr_3_2025');
+    add('daftar_bukti_tanah_kkpr_vi');
+  } else if (serviceId === 's70') {
+    add('permohonan_kkpr_nonberusaha');
+  } else if (serviceId === 's71') {
+    add('sla_kjsb_17_2022');
+    add('sppfbt16');
+    add('tandabatas16');
+  } else if (serviceId === 's72') {
+    add('surat_ket_psr_non_hgu');
+  } else if (serviceId === 's74') {
+    add('formulir_pendaftaran_ptsl');
+    add('ba_tandabatas_gemapatas');
+    add('sppfbt16');
+    add('sanggahan_pengumuman_ptsl');
+    add('bphtb_terutang_tora');
   } else {
     add('keaslian');
   }

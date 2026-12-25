@@ -53,6 +53,7 @@ export function buildDummyDataForService(
   const isBadanHukumService = [
     's8', 's15', 's17', 's18', 's20', 's24', 's25', 's27', 's30', 's32', 's34',
     's38', 's39', 's40', 's41', 's59', 's60', 's61', 's64', 's65', 's65b',
+    's69', 's70', 's72', 's73',
   ].includes(serviceId);
   const isInstansiService = ['s23', 's26', 's65'].includes(serviceId);
   const isWakafService = ['s13', 's13b'].includes(serviceId);
