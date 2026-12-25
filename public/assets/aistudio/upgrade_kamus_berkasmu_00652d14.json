@@ -1,0 +1,1154 @@
+{
+  "meta": {
+    "appName": "BERKASMU Kota Bitung (SIMPEL PERTANAHAN)",
+    "schemaVersion": "3.0.0-kamus-upgrade",
+    "auditDate": "2026-12-25",
+    "baselineCount": 12,
+    "upgradedCount": 65,
+    "newTermsCount": 53,
+    "updatedTermsCount": 12,
+    "categories": [
+      "Catatan Hukum & Kepatuhan",
+      "Hak Atas Tanah",
+      "Layanan Elektronik & Informasi",
+      "Pajak, PNBP & Biaya",
+      "Pendaftaran Tanah & PTSL",
+      "Pengukuran & Pemetaan",
+      "Peralihan & Pembebanan",
+      "Tata Ruang, PTP & LSD"
+    ],
+    "targetFiles": [
+      "src/data/services.ts (export const GLOSSARY: [string, string][])",
+      "src/components/Modals.tsx (GlossaryModal — opsional filter kategori)"
+    ],
+    "sourceArchive": "Folder Google Drive JDIH ATR/BPN (1.083 katalog regulasi aktif, 19 SE/SKB 2014-2025, 9 Juknis 2021-2026)"
+  },
+  "glossaryTuples": [
+    [
+      "HM",
+      "Hak turun-temurun, terkuat, dan terpenuh yang dapat dipunyai orang perorangan WNI atau badan hukum tertentu atas tanah (UU 5/1960 jo. Permen ATR/BPN 18/2021)."
+    ],
+    [
+      "HGB",
+      "Hak untuk mendirikan dan mempunyai bangunan di atas tanah bukan miliknya sendiri (Tanah Negara, HPL, atau HM) untuk jangka waktu paling lama 30 tahun, dapat diperpanjang 20 tahun dan diperbarui 30 tahun (PP 18/2021; Permen 18/2021)."
+    ],
+    [
+      "HGU",
+      "Hak untuk mengusahakan tanah yang dikuasai langsung oleh Negara untuk usaha pertanian, perikanan, atau peternakan paling lama 35 tahun, dapat diperpanjang 25 tahun dan diperbarui 35 tahun (PP 18/2021; Permen 18/2021)."
+    ],
+    [
+      "HP",
+      "Hak untuk menggunakan dan/atau memungut hasil dari Tanah Negara, HPL, atau HM; terdiri atas Hak Pakai dengan jangka waktu (termasuk untuk WNA) dan Hak Pakai selama dipergunakan bagi instansi pemerintah/perwakilan negara asing (PP 18/2021)."
+    ],
+    [
+      "HPL",
+      "Hak menguasai dari Negara yang kewenangan pelaksanaannya sebagian dilimpahkan kepada pemegang HPL (instansi pemerintah, BUMN/BUMD, Badan Bank Tanah, atau badan hukum yang ditunjuk) untuk dikerjasamakan dengan pihak ketiga (PP 18/2021; Permen 18/2021)."
+    ],
+    [
+      "HMSRS",
+      "Hak kepemilikan atas satuan rumah susun yang bersifat perseorangan dan terpisah, meliputi hak bersama atas bagian bersama, benda bersama, dan tanah bersama (PP 18/2021)."
+    ],
+    [
+      "Tanah Ulayat / MHA",
+      "Tanah yang berada di wilayah penguasaan Masyarakat Hukum Adat (MHA) yang dalam kenyataannya masih ada dan tidak dilekati hak atas tanah lain, dapat diadministrasikan dan didaftarkan sebagai HPL atau Hak Komunal (Permen ATR/BPN 14/2024)."
+    ],
+    [
+      "Tanah Musnah",
+      "Tanah yang sudah berubah dari bentuk asalnya karena peristiwa alam sehingga tidak dapat diidentifikasi lagi dan tidak dapat difungsikan kembali; dapat dilakukan rekonstruksi/reklamasi atau ditetapkan hapus haknya (Permen ATR/BPN 17/2021)."
+    ],
+    [
+      "Tanah Telantar",
+      "Tanah hak, HPL, atau tanah yang diperoleh berdasarkan dasar penguasaan yang sengaja tidak diusahakan, tidak dipergunakan, tidak dimanfaatkan, dan/atau tidak dipelihara sehingga dapat ditertibkan oleh Negara (PP 48/2025; Juknis 1/2026)."
+    ],
+    [
+      "Wilayah Perairan / KKPRL",
+      "Pemberian hak atas tanah pada ruang perairan pesisir yang wajib disertai Kesesuaian Kegiatan Pemanfaatan Ruang Laut (KKPRL) / izin pemanfaatan ruang laut dari KKP serta syarat penguasaan turun-temurun min. 20 tahun bagi masyarakat (Pasal 198 Permen 18/2021 jo. SE HT.03/757/VI/2022)."
+    ],
+    [
+      "NIB",
+      "Nomor unik permanen yang diberikan kepada setiap bidang tanah yang telah diukur dan dipetakan dalam sistem pendaftaran tanah ATR/BPN sebagai identitas tunggal bidang tanah."
+    ],
+    [
+      "SPPFBT",
+      "Surat pernyataan pemohon bermeterai dengan 2 saksi yang menyatakan penguasaan fisik tanah secara terus-menerus dan tidak sengketa (Lampiran III Permen 16/2021 untuk sporadik; Juknis 3/2023 hal. 96-97 untuk PTSL dengan 4 kondisi pengecualian meterai)."
+    ],
+    [
+      "PTSL",
+      "Kegiatan pendaftaran tanah pertama kali secara serentak bagi seluruh objek pendaftaran tanah yang belum didaftar dalam satu wilayah desa/kelurahan (Juknis 3/Juknis-HK.02/III/2023)."
+    ],
+    [
+      "GEMAPATAS",
+      "Gerakan bersama pemasangan patok tanda batas bidang tanah oleh pemilik dengan persetujuan tetangga berbatasan sebelum pengukuran PTSL, dituangkan dalam Berita Acara Lampiran 5 Juknis 3/2023."
+    ],
+    [
+      "K1 / K2 / K3 / K4",
+      "Klasifikasi hasil PTSL: K1 (terbit sertipikat), K2 (sengketa/perkara), K3 (subjek/objek belum memenuhi syarat penerbitan sertipikat), dan K4 (bidang sudah bersertipikat yang ditingkatkan kualitas data spasial/yuridisnya sesuai SE 12/SE-UK.01/VI/2022)."
+    ],
+    [
+      "TORA",
+      "Tanah yang dikuasai oleh Negara dan/atau tanah yang telah dimiliki masyarakat untuk diredistribusi atau dilegalisasi dalam rangka penataan aset Reforma Agraria (Perpres 62/2023)."
+    ],
+    [
+      "PERINTIS",
+      "Skema fasilitasi pendaftaran dan redistribusi tanah bagi subjek penerima Reforma Agraria, termasuk pengelolaan surat pernyataan BPHTB terutang dan penunjukan nazhir sementara (Perpres 62/2023)."
+    ],
+    [
+      "Badan Bank Tanah",
+      "Badan khusus yang dibentuk Pemerintah Pusat dengan kewenangan mengelola tanah (HPL) untuk menjamin ketersediaan tanah bagi kepentingan umum, sosial, pembangunan nasional, pemerataan ekonomi, konsolidasi lahan, dan Reforma Agraria."
+    ],
+    [
+      "Lintas Sektor (CPCL)",
+      "Fasilitasi sertipikasi tanah bagi pelaku UMK, nelayan, petani, dan transmigran melalui kerja sama ATR/BPN dengan kementerian/OPD pembina berdasarkan SK Penetapan CPCL (Juknis 6/Juknis-HR.01/XI/2022; SEB 13/SE-HR.01/VII/2026)."
+    ],
+    [
+      "SKB 3 Menteri (PTSL)",
+      "Keputusan Bersama Menteri ATR/BPN, Mendagri, dan Mendes PDTT No. 25/SKB/V/2017 tentang batas maksimal biaya persiapan PTSL (patok, meterai, penggandaan); Provinsi Sulawesi Utara / Kota Bitung masuk Kategori III maksimal Rp200.000."
+    ],
+    [
+      "PBT",
+      "Peta hasil pengukuran kadastral yang menggambarkan satu atau lebih bidang tanah beserta NIB, batas, dan luasnya; menjadi syarat pendaftaran pertama kali maupun mutasi bidang (Permen 16/2021; SE 11/SE-UK.01/VI/2022)."
+    ],
+    [
+      "SU / SU-el",
+      "Dokumen yang memuat data fisik suatu bidang tanah dalam bentuk peta dan uraian batas serta luasnya yang menjadi bagian tak terpisahkan dari Sertipikat / Sertipikat-el (PP 24/1997; Permen 3/2023)."
+    ],
+    [
+      "GU",
+      "Dokumen tempat mencantumkan gambar suatu bidang tanah atau lebih dan situasi sekitarnya serta data hasil pengukuran di lapangan, baik analog maupun elektronik (DI 107)."
+    ],
+    [
+      "KJSB",
+      "Badan usaha berbadan hukum atau perseorangan yang dikelola Surveyor Kadastral berlisensi untuk memberikan layanan survei dan pemetaan pertanahan, termasuk menerima permohonan langsung dari masyarakat (Permen 9/2021 jo. 8/2022; SE 17/2022)."
+    ],
+    [
+      "Surveyor Berlisensi",
+      "Tenaga profesional yang diangkat dan diberi lisensi oleh Menteri ATR/BPN untuk melaksanakan pekerjaan survei dan pemetaan kadastral di bawah KJSB serta membantu pengecekan koordinat (mis. PSR pada bhumi.atrbpn.go.id)."
+    ],
+    [
+      "SLA (KJSB)",
+      "Perjanjian tingkat layanan tertulis antara pemohon dan Surveyor Berlisensi KJSB yang menyepakati waktu pekerjaan, biaya pengukuran, dan ketelitian hasil ukur (Lampiran I SE 17/SE-PU.04.01/VIII/2022)."
+    ],
+    [
+      "Plotting / Validasi Bidang",
+      "Proses memetakan posisi bidang tanah bersertipikat analog (KW4/5/6) ke dalam peta pendaftaran digital KKP agar data spasial dan tekstual valid sebagai syarat layanan elektronik (Juknis 3/2022; SE 12/2022)."
+    ],
+    [
+      "Pengembalian Batas",
+      "Layanan pengukuran untuk merekonstruksi dan menunjukkan kembali letak tanda batas bidang tanah bersertipikat di lapangan sesuai data Surat Ukur/Gambar Ukur yang tersimpan di Kantor Pertanahan."
+    ],
+    [
+      "BHUMI ATR/BPN",
+      "Platform peta interaktif resmi Kementerian ATR/BPN untuk menampilkan bidang tanah terdaftar, ZNT, RTRW/RDTR, dan pengecekan mandiri koordinat poligon (termasuk verifikasi non-HGU program PSR sesuai SE 2/2023)."
+    ],
+    [
+      "AJB",
+      "Akta autentik yang dibuat di hadapan Pejabat Pembuat Akta Tanah (PPAT) sebagai bukti sah terjadinya perbuatan hukum jual beli tanah untuk dasar pendaftaran balik nama sertipikat."
+    ],
+    [
+      "APHB",
+      "Akta PPAT yang memuat kesepakatan para pemegang hak bersama (misalnya ahli waris) untuk mengakhiri kepemilikan bersama dan menyerahkan hak kepada satu atau beberapa orang tertentu tanpa jual beli."
+    ],
+    [
+      "Inbreng",
+      "Perbuatan hukum pengalihan hak atas tanah dari pemilik perorangan atau badan hukum sebagai setoran modal non-tunai ke dalam suatu Perseroan Terbatas berdasarkan akta PPAT."
+    ],
+    [
+      "HT-el",
+      "Pelayanan pembebanan hak jaminan atas tanah (Hak Tanggungan) secara terintegrasi elektronik oleh PPAT dan kreditur perbankan hingga terbit Sertipikat HT-el (UU 4/1996; Permen ATR/BPN 5/2020)."
+    ],
+    [
+      "Roya",
+      "Pencoretan/penghapusan catatan Hak Tanggungan pada buku tanah dan sertipikat setelah utang yang dijamin dilunasi berdasarkan surat keterangan lunas dari kreditur (UU 4/1996; Permen 5/2020)."
+    ],
+    [
+      "Roya Parsial",
+      "Penghapusan Hak Tanggungan hanya terhadap sebagian bidang tanah/unit (misalnya kavling perumahan/HMSRS) yang telah dilunasi sesuai kesepakatan tertulis kreditur dalam APHT (Pasal 2 ayat 2 UUHT)."
+    ],
+    [
+      "PPJB",
+      "Perjanjian pendahuluan antara penjual dan pembeli sebelum penandatanganan AJB yang dapat dicatatkan pada buku tanah/sertipikat untuk memberikan perlindungan hukum kepada calon pembeli (Permen 16/2021)."
+    ],
+    [
+      "Pemilik Manfaat (BO)",
+      "Orang perseorangan yang secara langsung/tidak langsung mengendalikan korporasi atau menerima manfaat dari tanahnya; wajib dinyatakan beserta daftar perusahaan terafiliasi saat penetapan dan peralihan hak badan hukum (Perpres 13/2018; SE 6/SE-HM.01/IX/2019; Permen 18/2021)."
+    ],
+    [
+      "Persekutuan Komanditer (CV)",
+      "Badan usaha bukan badan hukum yang dapat memperoleh HGB dengan pencatatan pemegang hak atas nama seluruh pesero komplementer (pengurus) atau pesero yang ditunjuk bertindak untuk dan atas nama CV yang terdaftar di SABU Kemenkumham (SE 2/SE-HT.02.01/VI/2019)."
+    ],
+    [
+      "KKPR",
+      "Kesesuaian antara rencana kegiatan pemanfaatan ruang dengan RTR sebagai dasar perizinan berusaha/nonberusaha dan perolehan tanah; meliputi KKKPR, PKKPR, dan RKKPR (PP 34/2026 mencabut PP 21/2021)."
+    ],
+    [
+      "KKKPR",
+      "Dokumen pernyataan kesesuaian rencana lokasi kegiatan dengan RDTR yang telah terintegrasi dengan sistem OSS, diterbitkan lebih cepat tanpa kajian mendalam FPR (PP 34/2026; Juknis 13/2023)."
+    ],
+    [
+      "PKKPR",
+      "Dokumen kesesuaian ruang yang diterbitkan berdasarkan kajian RTRW (ketika RDTR belum tersedia/belum terintegrasi OSS) dengan pertimbangan PTP dan/atau Forum Penataan Ruang (Juknis 6/2023; Juknis 13/2023)."
+    ],
+    [
+      "RKKPR",
+      "Dokumen kesesuaian ruang yang diterbitkan Menteri ATR/BPN khusus untuk kegiatan bersifat strategis nasional (PSN) atau belum dimuat dalam RTR (PP 34/2026; SE 3/SE-PF.01/I/2025)."
+    ],
+    [
+      "Perpanjangan & Pemutakhiran KKPR",
+      "Mekanisme perpanjangan masa berlaku atau pemutakhiran data luas/pemegang KKPR secara non-elektronik dengan wajib melampirkan SPTJM bermeterai, daftar bukti penguasaan tanah (Lampiran VI), dan poligon .shp (SE 3/SE-PF.01/I/2025 mencabut SE 5/2024)."
+    ],
+    [
+      "PTP",
+      "Pertimbangan yang memuat hasil analisis teknis penatagunaan tanah meliputi ketentuan penguasaan, pemilikan, penggunaan, dan pemanfaatan tanah sebagai dasar penerbitan KKPR, penegasan status, dan pemberian hak (Permen 12/2021; Juknis PTP 2025/2026)."
+    ],
+    [
+      "LSD",
+      "Lahan sawah yang ditetapkan untuk dilindungi guna ketahanan pangan nasional; perubahan penggunaannya wajib memperoleh Rekomendasi Menteri ATR/BPN beserta komitmen pembangunan maks. 3 tahun (Permen 2/2024 jo. Perpres 4/2026; Juknis 5/2022)."
+    ],
+    [
+      "LP2B",
+      "Bidang lahan pertanian yang ditetapkan dalam RTRW/RDTR untuk dilindungi dan dikembangkan secara konsisten guna menghasilkan pangan pokok; dicantumkan sebagai batasan khusus dalam SKPT dan kajian PTP."
+    ],
+    [
+      "FPR Daerah",
+      "Wadah di tingkat provinsi/kabupaten/kota yang bertugas membantu kepala daerah memberikan pertimbangan dalam penyelenggaraan penataan ruang dan penerbitan KKPR (Juknis 3/Juknis-HK.02.02/VII/2025)."
+    ],
+    [
+      "Sertipikat-el",
+      "Sertipikat hak atas tanah yang diterbitkan melalui sistem elektronik dalam bentuk dokumen elektronik yang disahkan dengan Tanda Tangan Elektronik (TTE) tersertifikasi BSrE (Permen ATR/BPN 3/2023)."
+    ],
+    [
+      "Alih Media",
+      "Proses transformasi sertipikat analog (buku hijau) menjadi Sertipikat-el maupun digitalisasi warkah fisik (BT/SU/GU/SK/DI208) yang dituangkan dalam Berita Acara Alih Media (Permen 3/2023; SE 5/SE-100.TU.02.01/VIII/2019)."
+    ],
+    [
+      "SKPT",
+      "Informasi tertulis/elektronik dari Kantor Pertanahan mengenai data fisik dan yuridis suatu bidang tanah (status sertipikat, HT, blokir/sita, LP2B/RTRW) untuk keperluan lelang atau transaksi; bukan tanda bukti hak (Juknis 3/2022; Juknis 5/2021)."
+    ],
+    [
+      "Pengecekan Sertipikat",
+      "Pemeriksaan kesesuaian data fisik dan yuridis pada sertipikat terhadap pangkalan data Kantor Pertanahan secara elektronik sebelum perbuatan hukum di PPAT; wajib validasi BT/SU/persil terlebih dahulu (Juknis 3/2022)."
+    ],
+    [
+      "ZNT",
+      "Poligon yang menggambarkan nilai tanah relatif sama dari sekumpulan bidang tanah di dalamnya sebagai referensi nilai pasar tanah; layanan Informasi Nilai Tanah elektronik diterbitkan maks. 3 hari kerja dan dapat diajukan keberatan (Permen 3/2026; Juknis 5/2021)."
+    ],
+    [
+      "Warkah & DI 208",
+      "Kumpulan dokumen asli/salinan yang merupakan alat pembuktian data fisik dan yuridis yang telah dipergunakan sebagai dasar pendaftaran bidang tanah, diarsipkan menurut nomor DI 208 dan didigitalisasi sesuai SE 5/2019."
+    ],
+    [
+      "PPID",
+      "Unit layanan di Kantor Pertanahan yang menangani permohonan informasi publik dan informasi tata ruang secara transparan sesuai klasifikasi informasi terbuka/dikecualikan (Permen ATR/BPN 32/2021 jo. 3/2025)."
+    ],
+    [
+      "PSR (Non-HGU)",
+      "Keterangan dari Kantor Pertanahan bagi Kelembagaan Pekebun bahwa poligon calon lahan Program Peremajaan Sawit Rakyat (PSR) berada di luar kawasan HGU berdasarkan telaah pada bhumi.atrbpn.go.id (SE 2/SE-300.UK.05/III/2023)."
+    ],
+    [
+      "BPHTB",
+      "Pajak daerah (maks. 5% di atas NPOPTKP) atas perolehan hak atas tanah/bangunan; dilengkapi mekanisme percepatan billing 1-3 HK dan pernyataan kesediaan kurang bayar (SEB ATR/BPN No. 16/SE-HR.01/VIII/2026 & Mendagri)."
+    ],
+    [
+      "PPh Final",
+      "Pajak pusat (umumnya 2,5% dari nilai bruto pengalihan, atau 1% untuk rumah sederhana/RS) yang wajib dilunasi atau divalidasi (atau dibuatkan pernyataan terutang pada skema PTSL) sebelum pendaftaran peralihan hak."
+    ],
+    [
+      "PNBP",
+      "Tarif resmi layanan pertanahan yang disetorkan langsung ke kas negara melalui kode billing SPS (PP 128/2015; PP 44/2025; keringanan tarif pihak tertentu Rp0 pada Permen 25/2016)."
+    ],
+    [
+      "SPS",
+      "Dokumen tagihan resmi PNBP dari Kantor Pertanahan yang memuat nomor berkas dan kode billing pembayaran bank persepsi; pada layanan elektronik (Pengecekan/SKPT) wajib dibayar maks. 3 hari kalender sebelum batal otomatis (Juknis 3/2022)."
+    ],
+    [
+      "TAK",
+      "Biaya riil dukungan lapangan (di luar PNBP) yang ditanggung pemohon apabila layanan pengukuran atau pemeriksaan panitia memerlukan peninjauan lapangan (Pasal 21 PP 128/2015 jo. Lampiran IX PMK 113/2012 & PMK 119/2023)."
+    ],
+    [
+      "Blokir",
+      "Tindakan administrasi untuk menetapkan keadaan status quo (pembekuan sementara) pada buku tanah agar tidak terjadi peralihan/pembebanan hak; berlaku 30 hari kalender bagi pemohon perorangan/badan hukum dan hapus otomatis jika tidak dilanjutkan gugatan pengadilan (Permen 13/2017)."
+    ],
+    [
+      "Sita",
+      "Pencatatan pembatasan hukum pada buku tanah berdasarkan berita acara penyitaan dari pengadilan, kejaksaan, kepolisian, KPK, atau juru sita pajak sehingga bidang tanah tidak dapat dialihkan selama sita berlangsung (Permen 13/2017)."
+    ],
+    [
+      "Plasma / Kemitraan 20%",
+      "Kewajiban perusahaan pemegang HGU perkebunan untuk memfasilitasi pembangunan kebun masyarakat sekitar paling sedikit 20% dari total luas areal HGU melalui pola kemitraan (SE 11/SE-HK.02.02/VIII/2020; Permen 18/2021)."
+    ],
+    [
+      "MBR",
+      "Masyarakat dengan keterbatasan daya beli yang memperoleh kemudahan dan keringanan biaya/BPHTB perolehan rumah subsidi berdasarkan Surat Keterangan MBR dari Kepala Desa/Lurah (SEB 13/SE-HR.01/VII/2026)."
+    ],
+    [
+      "Usia Dewasa Pertanahan",
+      "Batasan kecakapan bertindak sendiri dalam perbuatan hukum dan permohonan pelayanan pertanahan yaitu telah berumur paling sedikit 18 (delapan belas) tahun atau sudah kawin; di bawah itu wajib diwakili wali/orang tua sah (SE 4/SE/I/2015)."
+    ]
+  ],
+  "glossaryStructured": [
+    {
+      "id": "hm",
+      "term": "HM",
+      "fullName": "Hak Milik",
+      "category": "Hak Atas Tanah",
+      "definition": "Hak turun-temurun, terkuat, dan terpenuh yang dapat dipunyai orang perorangan WNI atau badan hukum tertentu atas tanah (UU 5/1960 jo. Permen ATR/BPN 18/2021).",
+      "legalBasis": "UU No. 5/1960; Permen ATR/BPN No. 18/2021",
+      "relatedServices": [
+        "s12",
+        "s13",
+        "s14",
+        "s35"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "hgb",
+      "term": "HGB",
+      "fullName": "Hak Guna Bangunan",
+      "category": "Hak Atas Tanah",
+      "definition": "Hak untuk mendirikan dan mempunyai bangunan di atas tanah bukan miliknya sendiri (Tanah Negara, HPL, atau HM) untuk jangka waktu paling lama 30 tahun, dapat diperpanjang 20 tahun dan diperbarui 30 tahun (PP 18/2021; Permen 18/2021).",
+      "legalBasis": "PP No. 18/2021; Permen ATR/BPN No. 18/2021",
+      "relatedServices": [
+        "s15",
+        "s16",
+        "s29",
+        "s30",
+        "s73"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "hgu",
+      "term": "HGU",
+      "fullName": "Hak Guna Usaha",
+      "category": "Hak Atas Tanah",
+      "definition": "Hak untuk mengusahakan tanah yang dikuasai langsung oleh Negara untuk usaha pertanian, perikanan, atau peternakan paling lama 35 tahun, dapat diperpanjang 25 tahun dan diperbarui 35 tahun (PP 18/2021; Permen 18/2021).",
+      "legalBasis": "PP No. 18/2021; Permen ATR/BPN No. 18/2021",
+      "relatedServices": [
+        "s17",
+        "s31",
+        "s32"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "hp",
+      "term": "HP",
+      "fullName": "Hak Pakai",
+      "category": "Hak Atas Tanah",
+      "definition": "Hak untuk menggunakan dan/atau memungut hasil dari Tanah Negara, HPL, atau HM; terdiri atas Hak Pakai dengan jangka waktu (termasuk untuk WNA) dan Hak Pakai selama dipergunakan bagi instansi pemerintah/perwakilan negara asing (PP 18/2021).",
+      "legalBasis": "PP No. 18/2021; Permen ATR/BPN No. 18/2021",
+      "relatedServices": [
+        "s18",
+        "s19",
+        "s20",
+        "s33",
+        "s34"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "hpl",
+      "term": "HPL",
+      "fullName": "Hak Pengelolaan",
+      "category": "Hak Atas Tanah",
+      "definition": "Hak menguasai dari Negara yang kewenangan pelaksanaannya sebagian dilimpahkan kepada pemegang HPL (instansi pemerintah, BUMN/BUMD, Badan Bank Tanah, atau badan hukum yang ditunjuk) untuk dikerjasamakan dengan pihak ketiga (PP 18/2021; Permen 18/2021).",
+      "legalBasis": "PP No. 18/2021; Permen ATR/BPN No. 18/2021",
+      "relatedServices": [
+        "s21",
+        "s22",
+        "s23",
+        "s24"
+      ],
+      "status": "updated"
+    },
+    {
+      "id": "hmsrs",
+      "term": "HMSRS",
+      "fullName": "Hak Milik atas Satuan Rumah Susun",
+      "category": "Hak Atas Tanah",
+      "definition": "Hak kepemilikan atas satuan rumah susun yang bersifat perseorangan dan terpisah, meliputi hak bersama atas bagian bersama, benda bersama, dan tanah bersama (PP 18/2021).",
+      "legalBasis": "PP No. 18/2021",
+      "relatedServices": [
+        "s62",
+        "s63",
+        "s64"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "tanah_ulayat",
+      "term": "Tanah Ulayat / MHA",
+      "fullName": "Tanah Ulayat Masyarakat Hukum Adat",
+      "category": "Hak Atas Tanah",
+      "definition": "Tanah yang berada di wilayah penguasaan Masyarakat Hukum Adat (MHA) yang dalam kenyataannya masih ada dan tidak dilekati hak atas tanah lain, dapat diadministrasikan dan didaftarkan sebagai HPL atau Hak Komunal (Permen ATR/BPN 14/2024).",
+      "legalBasis": "Permen ATR/BPN No. 14/2024",
+      "relatedServices": [
+        "s65"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "tanah_musnah",
+      "term": "Tanah Musnah",
+      "fullName": "Penetapan Tanah Musnah",
+      "category": "Hak Atas Tanah",
+      "definition": "Tanah yang sudah berubah dari bentuk asalnya karena peristiwa alam sehingga tidak dapat diidentifikasi lagi dan tidak dapat difungsikan kembali; dapat dilakukan rekonstruksi/reklamasi atau ditetapkan hapus haknya (Permen ATR/BPN 17/2021).",
+      "legalBasis": "Permen ATR/BPN No. 17/2021",
+      "relatedServices": [
+        "s66"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "tanah_telantar",
+      "term": "Tanah Telantar",
+      "fullName": "Penertiban Kawasan dan Tanah Telantar",
+      "category": "Hak Atas Tanah",
+      "definition": "Tanah hak, HPL, atau tanah yang diperoleh berdasarkan dasar penguasaan yang sengaja tidak diusahakan, tidak dipergunakan, tidak dimanfaatkan, dan/atau tidak dipelihara sehingga dapat ditertibkan oleh Negara (PP 48/2025; Juknis 1/2026).",
+      "legalBasis": "PP No. 48/2025; Juknis No. 1/2026",
+      "relatedServices": [
+        "s29",
+        "s31",
+        "s33"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "kkprl",
+      "term": "Wilayah Perairan / KKPRL",
+      "fullName": "Pemberian HAT Wilayah Perairan & KKPRL",
+      "category": "Hak Atas Tanah",
+      "definition": "Pemberian hak atas tanah pada ruang perairan pesisir yang wajib disertai Kesesuaian Kegiatan Pemanfaatan Ruang Laut (KKPRL) / izin pemanfaatan ruang laut dari KKP serta syarat penguasaan turun-temurun min. 20 tahun bagi masyarakat (Pasal 198 Permen 18/2021 jo. SE HT.03/757/VI/2022).",
+      "legalBasis": "Permen ATR/BPN No. 18/2021; SE No. HT.03/757/VI/2022",
+      "relatedServices": [
+        "s14",
+        "s15",
+        "s18"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "nib",
+      "term": "NIB",
+      "fullName": "Nomor Identifikasi Bidang Tanah",
+      "category": "Pendaftaran Tanah & PTSL",
+      "definition": "Nomor unik permanen yang diberikan kepada setiap bidang tanah yang telah diukur dan dipetakan dalam sistem pendaftaran tanah ATR/BPN sebagai identitas tunggal bidang tanah.",
+      "legalBasis": "PP No. 24/1997; Permen ATR/BPN No. 16/2021",
+      "relatedServices": [
+        "s46",
+        "s48",
+        "s53"
+      ],
+      "status": "updated"
+    },
+    {
+      "id": "sppfbt",
+      "term": "SPPFBT",
+      "fullName": "Surat Pernyataan Penguasaan Fisik Bidang Tanah",
+      "category": "Pendaftaran Tanah & PTSL",
+      "definition": "Surat pernyataan pemohon bermeterai dengan 2 saksi yang menyatakan penguasaan fisik tanah secara terus-menerus dan tidak sengketa (Lampiran III Permen 16/2021 untuk sporadik; Juknis 3/2023 hal. 96-97 untuk PTSL dengan 4 kondisi pengecualian meterai).",
+      "legalBasis": "Permen ATR/BPN No. 16/2021; Juknis No. 3/Juknis-HK.02/III/2023",
+      "relatedServices": [
+        "s12",
+        "s13",
+        "s74"
+      ],
+      "status": "updated"
+    },
+    {
+      "id": "ptsl",
+      "term": "PTSL",
+      "fullName": "Pendaftaran Tanah Sistematis Lengkap",
+      "category": "Pendaftaran Tanah & PTSL",
+      "definition": "Kegiatan pendaftaran tanah pertama kali secara serentak bagi seluruh objek pendaftaran tanah yang belum didaftar dalam satu wilayah desa/kelurahan (Juknis 3/Juknis-HK.02/III/2023).",
+      "legalBasis": "Juknis No. 3/Juknis-HK.02/III/2023",
+      "relatedServices": [
+        "s74"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "gemapatas",
+      "term": "GEMAPATAS",
+      "fullName": "Gerakan Masyarakat Pemasangan Tanda Batas",
+      "category": "Pendaftaran Tanah & PTSL",
+      "definition": "Gerakan bersama pemasangan patok tanda batas bidang tanah oleh pemilik dengan persetujuan tetangga berbatasan sebelum pengukuran PTSL, dituangkan dalam Berita Acara Lampiran 5 Juknis 3/2023.",
+      "legalBasis": "Lampiran 5 Juknis No. 3/Juknis-HK.02/III/2023",
+      "relatedServices": [
+        "s74"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "klaster_ptsl",
+      "term": "K1 / K2 / K3 / K4",
+      "fullName": "Klaster Produk PTSL & Peningkatan Kualitas K4",
+      "category": "Pendaftaran Tanah & PTSL",
+      "definition": "Klasifikasi hasil PTSL: K1 (terbit sertipikat), K2 (sengketa/perkara), K3 (subjek/objek belum memenuhi syarat penerbitan sertipikat), dan K4 (bidang sudah bersertipikat yang ditingkatkan kualitas data spasial/yuridisnya sesuai SE 12/SE-UK.01/VI/2022).",
+      "legalBasis": "Juknis No. 3/Juknis-HK.02/III/2023; SE No. 12/SE-UK.01/VI/2022",
+      "relatedServices": [
+        "s48",
+        "s74"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "tora",
+      "term": "TORA",
+      "fullName": "Tanah Objek Reforma Agraria",
+      "category": "Pendaftaran Tanah & PTSL",
+      "definition": "Tanah yang dikuasai oleh Negara dan/atau tanah yang telah dimiliki masyarakat untuk diredistribusi atau dilegalisasi dalam rangka penataan aset Reforma Agraria (Perpres 62/2023).",
+      "legalBasis": "Perpres No. 62/2023",
+      "relatedServices": [
+        "s28",
+        "s64b"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "perintis",
+      "term": "PERINTIS",
+      "fullName": "Pendaftaran Tanah Reforma Agraria / Perintis",
+      "category": "Pendaftaran Tanah & PTSL",
+      "definition": "Skema fasilitasi pendaftaran dan redistribusi tanah bagi subjek penerima Reforma Agraria, termasuk pengelolaan surat pernyataan BPHTB terutang dan penunjukan nazhir sementara (Perpres 62/2023).",
+      "legalBasis": "Perpres No. 62/2023",
+      "relatedServices": [
+        "s64b",
+        "s28"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "bank_tanah",
+      "term": "Badan Bank Tanah",
+      "fullName": "Badan Khusus Pengelola Tanah (Bank Tanah)",
+      "category": "Pendaftaran Tanah & PTSL",
+      "definition": "Badan khusus yang dibentuk Pemerintah Pusat dengan kewenangan mengelola tanah (HPL) untuk menjamin ketersediaan tanah bagi kepentingan umum, sosial, pembangunan nasional, pemerataan ekonomi, konsolidasi lahan, dan Reforma Agraria.",
+      "legalBasis": "PP No. 64/2021; Juklak Penetapan TORA 2026",
+      "relatedServices": [
+        "s21",
+        "s28",
+        "s69"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "lintas_sektor",
+      "term": "Lintas Sektor (CPCL)",
+      "fullName": "Pendaftaran Tanah Lintas Sektor & Calon Penerima/Calon Lokasi",
+      "category": "Pendaftaran Tanah & PTSL",
+      "definition": "Fasilitasi sertipikasi tanah bagi pelaku UMK, nelayan, petani, dan transmigran melalui kerja sama ATR/BPN dengan kementerian/OPD pembina berdasarkan SK Penetapan CPCL (Juknis 6/Juknis-HR.01/XI/2022; SEB 13/SE-HR.01/VII/2026).",
+      "legalBasis": "Juknis No. 6/Juknis-HR.01/XI/2022; SE No. 13/SE-HR.01/VII/2026",
+      "relatedServices": [
+        "s74"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "skb_ptsl",
+      "term": "SKB 3 Menteri (PTSL)",
+      "fullName": "Pembiayaan Persiapan Pendaftaran Tanah Sistematis",
+      "category": "Pendaftaran Tanah & PTSL",
+      "definition": "Keputusan Bersama Menteri ATR/BPN, Mendagri, dan Mendes PDTT No. 25/SKB/V/2017 tentang batas maksimal biaya persiapan PTSL (patok, meterai, penggandaan); Provinsi Sulawesi Utara / Kota Bitung masuk Kategori III maksimal Rp200.000.",
+      "legalBasis": "SKB No. 25/SKB/V/2017",
+      "relatedServices": [
+        "s74"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "pbt",
+      "term": "PBT",
+      "fullName": "Peta Bidang Tanah",
+      "category": "Pengukuran & Pemetaan",
+      "definition": "Peta hasil pengukuran kadastral yang menggambarkan satu atau lebih bidang tanah beserta NIB, batas, dan luasnya; menjadi syarat pendaftaran pertama kali maupun mutasi bidang (Permen 16/2021; SE 11/SE-UK.01/VI/2022).",
+      "legalBasis": "Permen ATR/BPN No. 16/2021; SE No. 11/SE-UK.01/VI/2022",
+      "relatedServices": [
+        "s46",
+        "s47",
+        "s71"
+      ],
+      "status": "updated"
+    },
+    {
+      "id": "su_el",
+      "term": "SU / SU-el",
+      "fullName": "Surat Ukur / Surat Ukur Elektronik",
+      "category": "Pengukuran & Pemetaan",
+      "definition": "Dokumen yang memuat data fisik suatu bidang tanah dalam bentuk peta dan uraian batas serta luasnya yang menjadi bagian tak terpisahkan dari Sertipikat / Sertipikat-el (PP 24/1997; Permen 3/2023).",
+      "legalBasis": "PP No. 24/1997; Permen ATR/BPN No. 3/2023",
+      "relatedServices": [
+        "s46",
+        "s53"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "gu",
+      "term": "GU",
+      "fullName": "Gambar Ukur",
+      "category": "Pengukuran & Pemetaan",
+      "definition": "Dokumen tempat mencantumkan gambar suatu bidang tanah atau lebih dan situasi sekitarnya serta data hasil pengukuran di lapangan, baik analog maupun elektronik (DI 107).",
+      "legalBasis": "Permen ATR/BPN No. 16/2021; SE No. 5/SE-100.TU.02.01/VIII/2019",
+      "relatedServices": [
+        "s44",
+        "s45",
+        "s47"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "kjsb",
+      "term": "KJSB",
+      "fullName": "Kantor Jasa Surveyor Berlisensi",
+      "category": "Pengukuran & Pemetaan",
+      "definition": "Badan usaha berbadan hukum atau perseorangan yang dikelola Surveyor Kadastral berlisensi untuk memberikan layanan survei dan pemetaan pertanahan, termasuk menerima permohonan langsung dari masyarakat (Permen 9/2021 jo. 8/2022; SE 17/2022).",
+      "legalBasis": "Permen ATR/BPN No. 9/2021 jo. 8/2022; SE No. 17/SE-PU.04.01/VIII/2022",
+      "relatedServices": [
+        "s47",
+        "s71"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "surveyor_berlisensi",
+      "term": "Surveyor Berlisensi",
+      "fullName": "Surveyor Kadastral & Asisten Surveyor Kadastral Berlisensi",
+      "category": "Pengukuran & Pemetaan",
+      "definition": "Tenaga profesional yang diangkat dan diberi lisensi oleh Menteri ATR/BPN untuk melaksanakan pekerjaan survei dan pemetaan kadastral di bawah KJSB serta membantu pengecekan koordinat (mis. PSR pada bhumi.atrbpn.go.id).",
+      "legalBasis": "Permen ATR/BPN No. 9/2021 jo. 8/2022; SE No. 2/SE-300.UK.05/III/2023",
+      "relatedServices": [
+        "s47",
+        "s71",
+        "s72"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "sla_kjsb",
+      "term": "SLA (KJSB)",
+      "fullName": "Service Level Agreement Surveyor Berlisensi & Pemohon",
+      "category": "Pengukuran & Pemetaan",
+      "definition": "Perjanjian tingkat layanan tertulis antara pemohon dan Surveyor Berlisensi KJSB yang menyepakati waktu pekerjaan, biaya pengukuran, dan ketelitian hasil ukur (Lampiran I SE 17/SE-PU.04.01/VIII/2022).",
+      "legalBasis": "Lampiran I SE No. 17/SE-PU.04.01/VIII/2022",
+      "relatedServices": [
+        "s71"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "plotting",
+      "term": "Plotting / Validasi Bidang",
+      "category": "Pengukuran & Pemetaan",
+      "fullName": "Plotting Bidang Tanah & Validasi Spasial",
+      "definition": "Proses memetakan posisi bidang tanah bersertipikat analog (KW4/5/6) ke dalam peta pendaftaran digital KKP agar data spasial dan tekstual valid sebagai syarat layanan elektronik (Juknis 3/2022; SE 12/2022).",
+      "legalBasis": "Juknis No. 3/Juknis-HK.02/IV/2022; SE No. 12/SE-UK.01/VI/2022",
+      "relatedServices": [
+        "s48",
+        "s49",
+        "s50",
+        "s53"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "pengembalian_batas",
+      "term": "Pengembalian Batas",
+      "fullName": "Pengukuran Pengembalian Batas Bidang Tanah",
+      "category": "Pengukuran & Pemetaan",
+      "definition": "Layanan pengukuran untuk merekonstruksi dan menunjukkan kembali letak tanda batas bidang tanah bersertipikat di lapangan sesuai data Surat Ukur/Gambar Ukur yang tersimpan di Kantor Pertanahan.",
+      "legalBasis": "Permen ATR/BPN No. 16/2021; SE No. 11/SE-UK.01/VI/2022",
+      "relatedServices": [
+        "s44"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "bhumi",
+      "term": "BHUMI ATR/BPN",
+      "fullName": "Portal Geospasial Terbuka bhumi.atrbpn.go.id",
+      "category": "Pengukuran & Pemetaan",
+      "definition": "Platform peta interaktif resmi Kementerian ATR/BPN untuk menampilkan bidang tanah terdaftar, ZNT, RTRW/RDTR, dan pengecekan mandiri koordinat poligon (termasuk verifikasi non-HGU program PSR sesuai SE 2/2023).",
+      "legalBasis": "SE No. 2/SE-300.UK.05/III/2023",
+      "relatedServices": [
+        "s48",
+        "s51",
+        "s52",
+        "s72"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "ajb",
+      "term": "AJB",
+      "fullName": "Akta Jual Beli PPAT",
+      "category": "Peralihan & Pembebanan",
+      "definition": "Akta autentik yang dibuat di hadapan Pejabat Pembuat Akta Tanah (PPAT) sebagai bukti sah terjadinya perbuatan hukum jual beli tanah untuk dasar pendaftaran balik nama sertipikat.",
+      "legalBasis": "PP No. 24/1997; Permen ATR/BPN No. 16/2021",
+      "relatedServices": [
+        "s1"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "aphb",
+      "term": "APHB",
+      "fullName": "Akta Pembagian Hak Bersama",
+      "category": "Peralihan & Pembebanan",
+      "definition": "Akta PPAT yang memuat kesepakatan para pemegang hak bersama (misalnya ahli waris) untuk mengakhiri kepemilikan bersama dan menyerahkan hak kepada satu atau beberapa orang tertentu tanpa jual beli.",
+      "legalBasis": "PP No. 24/1997; Permen ATR/BPN No. 16/2021",
+      "relatedServices": [
+        "s5"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "inbreng",
+      "term": "Inbreng",
+      "fullName": "Pemasukan Tanah ke dalam Modal Perseroan",
+      "category": "Peralihan & Pembebanan",
+      "definition": "Perbuatan hukum pengalihan hak atas tanah dari pemilik perorangan atau badan hukum sebagai setoran modal non-tunai ke dalam suatu Perseroan Terbatas berdasarkan akta PPAT.",
+      "legalBasis": "PP No. 24/1997; Perkaban No. 1/2010",
+      "relatedServices": [
+        "s6"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "ht_el",
+      "term": "HT-el",
+      "fullName": "Hak Tanggungan Elektronik",
+      "category": "Peralihan & Pembebanan",
+      "definition": "Pelayanan pembebanan hak jaminan atas tanah (Hak Tanggungan) secara terintegrasi elektronik oleh PPAT dan kreditur perbankan hingga terbit Sertipikat HT-el (UU 4/1996; Permen ATR/BPN 5/2020).",
+      "legalBasis": "UU No. 4/1996; Permen ATR/BPN No. 5/2020",
+      "relatedServices": [
+        "s38",
+        "s39",
+        "s40"
+      ],
+      "status": "updated"
+    },
+    {
+      "id": "roya",
+      "term": "Roya",
+      "fullName": "Penghapusan Hak Tanggungan",
+      "category": "Peralihan & Pembebanan",
+      "definition": "Pencoretan/penghapusan catatan Hak Tanggungan pada buku tanah dan sertipikat setelah utang yang dijamin dilunasi berdasarkan surat keterangan lunas dari kreditur (UU 4/1996; Permen 5/2020).",
+      "legalBasis": "UU No. 4/1996; Permen ATR/BPN No. 5/2020",
+      "relatedServices": [
+        "s41"
+      ],
+      "status": "updated"
+    },
+    {
+      "id": "roya_parsial",
+      "term": "Roya Parsial",
+      "fullName": "Penghapusan Sebagian Objek Hak Tanggungan",
+      "category": "Peralihan & Pembebanan",
+      "definition": "Penghapusan Hak Tanggungan hanya terhadap sebagian bidang tanah/unit (misalnya kavling perumahan/HMSRS) yang telah dilunasi sesuai kesepakatan tertulis kreditur dalam APHT (Pasal 2 ayat 2 UUHT).",
+      "legalBasis": "UU No. 4/1996 Pasal 2 ayat (2)",
+      "relatedServices": [
+        "s41"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "ppjb",
+      "term": "PPJB",
+      "fullName": "Perjanjian Pengikatan Jual Beli",
+      "category": "Peralihan & Pembebanan",
+      "definition": "Perjanjian pendahuluan antara penjual dan pembeli sebelum penandatanganan AJB yang dapat dicatatkan pada buku tanah/sertipikat untuk memberikan perlindungan hukum kepada calon pembeli (Permen 16/2021).",
+      "legalBasis": "Permen ATR/BPN No. 16/2021",
+      "relatedServices": [
+        "s57"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "bo",
+      "term": "Pemilik Manfaat (BO)",
+      "fullName": "Beneficial Ownership & Perusahaan Terafiliasi",
+      "category": "Peralihan & Pembebanan",
+      "definition": "Orang perseorangan yang secara langsung/tidak langsung mengendalikan korporasi atau menerima manfaat dari tanahnya; wajib dinyatakan beserta daftar perusahaan terafiliasi saat penetapan dan peralihan hak badan hukum (Perpres 13/2018; SE 6/SE-HM.01/IX/2019; Permen 18/2021).",
+      "legalBasis": "Perpres No. 13/2018; SE No. 6/SE-HM.01/IX/2019; Permen No. 18/2021",
+      "relatedServices": [
+        "s1",
+        "s6",
+        "s8",
+        "s15",
+        "s17",
+        "s73"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "cv",
+      "term": "Persekutuan Komanditer (CV)",
+      "fullName": "Pemberian HGB untuk CV",
+      "category": "Peralihan & Pembebanan",
+      "definition": "Badan usaha bukan badan hukum yang dapat memperoleh HGB dengan pencatatan pemegang hak atas nama seluruh pesero komplementer (pengurus) atau pesero yang ditunjuk bertindak untuk dan atas nama CV yang terdaftar di SABU Kemenkumham (SE 2/SE-HT.02.01/VI/2019).",
+      "legalBasis": "SE No. 2/SE-HT.02.01/VI/2019",
+      "relatedServices": [
+        "s73"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "kkpr",
+      "term": "KKPR",
+      "fullName": "Kesesuaian Kegiatan Pemanfaatan Ruang",
+      "category": "Tata Ruang, PTP & LSD",
+      "definition": "Kesesuaian antara rencana kegiatan pemanfaatan ruang dengan RTR sebagai dasar perizinan berusaha/nonberusaha dan perolehan tanah; meliputi KKKPR, PKKPR, dan RKKPR (PP 34/2026 mencabut PP 21/2021).",
+      "legalBasis": "PP No. 34/2026; SE No. 3/SE-PF.01/I/2025",
+      "relatedServices": [
+        "s59",
+        "s69",
+        "s70"
+      ],
+      "status": "updated"
+    },
+    {
+      "id": "kkkpr",
+      "term": "KKKPR",
+      "fullName": "Konfirmasi Kesesuaian Kegiatan Pemanfaatan Ruang",
+      "category": "Tata Ruang, PTP & LSD",
+      "definition": "Dokumen pernyataan kesesuaian rencana lokasi kegiatan dengan RDTR yang telah terintegrasi dengan sistem OSS, diterbitkan lebih cepat tanpa kajian mendalam FPR (PP 34/2026; Juknis 13/2023).",
+      "legalBasis": "PP No. 34/2026; Juknis No. 13/Juknis-PF.01/XII/2023",
+      "relatedServices": [
+        "s69",
+        "s70"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "pkkpr",
+      "term": "PKKPR",
+      "fullName": "Persetujuan Kesesuaian Kegiatan Pemanfaatan Ruang",
+      "category": "Tata Ruang, PTP & LSD",
+      "definition": "Dokumen kesesuaian ruang yang diterbitkan berdasarkan kajian RTRW (ketika RDTR belum tersedia/belum terintegrasi OSS) dengan pertimbangan PTP dan/atau Forum Penataan Ruang (Juknis 6/2023; Juknis 13/2023).",
+      "legalBasis": "PP No. 34/2026; Juknis No. 6/Juknis-PF.01/VIII/2023",
+      "relatedServices": [
+        "s59",
+        "s69",
+        "s70"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "rkkpr",
+      "term": "RKKPR",
+      "fullName": "Rekomendasi Kesesuaian Kegiatan Pemanfaatan Ruang",
+      "category": "Tata Ruang, PTP & LSD",
+      "definition": "Dokumen kesesuaian ruang yang diterbitkan Menteri ATR/BPN khusus untuk kegiatan bersifat strategis nasional (PSN) atau belum dimuat dalam RTR (PP 34/2026; SE 3/SE-PF.01/I/2025).",
+      "legalBasis": "PP No. 34/2026; SE No. 3/SE-PF.01/I/2025",
+      "relatedServices": [
+        "s69"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "perpanjangan_kkpr",
+      "term": "Perpanjangan & Pemutakhiran KKPR",
+      "fullName": "Perpanjangan & Pemutakhiran KKPR Non-Elektronik",
+      "category": "Tata Ruang, PTP & LSD",
+      "definition": "Mekanisme perpanjangan masa berlaku atau pemutakhiran data luas/pemegang KKPR secara non-elektronik dengan wajib melampirkan SPTJM bermeterai, daftar bukti penguasaan tanah (Lampiran VI), dan poligon .shp (SE 3/SE-PF.01/I/2025 mencabut SE 5/2024).",
+      "legalBasis": "SE No. 3/SE-PF.01/I/2025",
+      "relatedServices": [
+        "s69"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "ptp",
+      "term": "PTP",
+      "fullName": "Pertimbangan Teknis Pertanahan",
+      "category": "Tata Ruang, PTP & LSD",
+      "definition": "Pertimbangan yang memuat hasil analisis teknis penatagunaan tanah meliputi ketentuan penguasaan, pemilikan, penggunaan, dan pemanfaatan tanah sebagai dasar penerbitan KKPR, penegasan status, dan pemberian hak (Permen 12/2021; Juknis PTP 2025/2026).",
+      "legalBasis": "Permen ATR/BPN No. 12/2021; Juknis PTP TA 2025/2026",
+      "relatedServices": [
+        "s59",
+        "s60"
+      ],
+      "status": "updated"
+    },
+    {
+      "id": "lsd",
+      "term": "LSD",
+      "fullName": "Lahan Sawah yang Dilindungi",
+      "category": "Tata Ruang, PTP & LSD",
+      "definition": "Lahan sawah yang ditetapkan untuk dilindungi guna ketahanan pangan nasional; perubahan penggunaannya wajib memperoleh Rekomendasi Menteri ATR/BPN beserta komitmen pembangunan maks. 3 tahun (Permen 2/2024 jo. Perpres 4/2026; Juknis 5/2022).",
+      "legalBasis": "Permen ATR/BPN No. 2/2024; Perpres No. 4/2026; Juknis No. 5/2022",
+      "relatedServices": [
+        "s61"
+      ],
+      "status": "updated"
+    },
+    {
+      "id": "lp2b",
+      "term": "LP2B",
+      "fullName": "Lahan Pertanian Pangan Berkelanjutan",
+      "category": "Tata Ruang, PTP & LSD",
+      "definition": "Bidang lahan pertanian yang ditetapkan dalam RTRW/RDTR untuk dilindungi dan dikembangkan secara konsisten guna menghasilkan pangan pokok; dicantumkan sebagai batasan khusus dalam SKPT dan kajian PTP.",
+      "legalBasis": "Juknis No. 5/Juknis-100.HK.02/VIII/2021; Perpres No. 4/2026",
+      "relatedServices": [
+        "s50",
+        "s59",
+        "s61"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "fpr",
+      "term": "FPR Daerah",
+      "fullName": "Forum Penataan Ruang Daerah",
+      "category": "Tata Ruang, PTP & LSD",
+      "definition": "Wadah di tingkat provinsi/kabupaten/kota yang bertugas membantu kepala daerah memberikan pertimbangan dalam penyelenggaraan penataan ruang dan penerbitan KKPR (Juknis 3/Juknis-HK.02.02/VII/2025).",
+      "legalBasis": "Juknis No. 3/Juknis-HK.02.02/VII/2025",
+      "relatedServices": [
+        "s69",
+        "s70"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "sertipikat_el",
+      "term": "Sertipikat-el",
+      "fullName": "Sertipikat Tanah Elektronik",
+      "category": "Layanan Elektronik & Informasi",
+      "definition": "Sertipikat hak atas tanah yang diterbitkan melalui sistem elektronik dalam bentuk dokumen elektronik yang disahkan dengan Tanda Tangan Elektronik (TTE) tersertifikasi BSrE (Permen ATR/BPN 3/2023).",
+      "legalBasis": "Permen ATR/BPN No. 3/2023",
+      "relatedServices": [
+        "s42",
+        "s43",
+        "s53"
+      ],
+      "status": "updated"
+    },
+    {
+      "id": "alih_media",
+      "term": "Alih Media",
+      "fullName": "Alih Media Sertipikat Analog ke Sertipikat-el & Warkah",
+      "category": "Layanan Elektronik & Informasi",
+      "definition": "Proses transformasi sertipikat analog (buku hijau) menjadi Sertipikat-el maupun digitalisasi warkah fisik (BT/SU/GU/SK/DI208) yang dituangkan dalam Berita Acara Alih Media (Permen 3/2023; SE 5/SE-100.TU.02.01/VIII/2019).",
+      "legalBasis": "Permen ATR/BPN No. 3/2023; SE No. 5/SE-100.TU.02.01/VIII/2019",
+      "relatedServices": [
+        "s53"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "skpt",
+      "term": "SKPT",
+      "fullName": "Surat Keterangan Pendaftaran Tanah",
+      "category": "Layanan Elektronik & Informasi",
+      "definition": "Informasi tertulis/elektronik dari Kantor Pertanahan mengenai data fisik dan yuridis suatu bidang tanah (status sertipikat, HT, blokir/sita, LP2B/RTRW) untuk keperluan lelang atau transaksi; bukan tanda bukti hak (Juknis 3/2022; Juknis 5/2021).",
+      "legalBasis": "Juknis No. 3/Juknis-HK.02/IV/2022; Juknis No. 5/Juknis-100.HK.02/VIII/2021",
+      "relatedServices": [
+        "s50"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "pengecekan",
+      "term": "Pengecekan Sertipikat",
+      "fullName": "Layanan Pengecekan Sertipikat Secara Elektronik",
+      "category": "Layanan Elektronik & Informasi",
+      "definition": "Pemeriksaan kesesuaian data fisik dan yuridis pada sertipikat terhadap pangkalan data Kantor Pertanahan secara elektronik sebelum perbuatan hukum di PPAT; wajib validasi BT/SU/persil terlebih dahulu (Juknis 3/2022).",
+      "legalBasis": "Permen ATR/BPN No. 19/2020; Juknis No. 3/Juknis-HK.02/IV/2022",
+      "relatedServices": [
+        "s49"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "znt",
+      "term": "ZNT",
+      "fullName": "Zona Nilai Tanah",
+      "category": "Layanan Elektronik & Informasi",
+      "definition": "Poligon yang menggambarkan nilai tanah relatif sama dari sekumpulan bidang tanah di dalamnya sebagai referensi nilai pasar tanah; layanan Informasi Nilai Tanah elektronik diterbitkan maks. 3 hari kerja dan dapat diajukan keberatan (Permen 3/2026; Juknis 5/2021).",
+      "legalBasis": "Permen ATR/BPN No. 3/2026; Juknis No. 5/Juknis-100.HK.02/VIII/2021",
+      "relatedServices": [
+        "s51"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "warkah",
+      "term": "Warkah & DI 208",
+      "fullName": "Warkah Pendaftaran Tanah & Daftar Isian 208",
+      "category": "Layanan Elektronik & Informasi",
+      "definition": "Kumpulan dokumen asli/salinan yang merupakan alat pembuktian data fisik dan yuridis yang telah dipergunakan sebagai dasar pendaftaran bidang tanah, diarsipkan menurut nomor DI 208 dan didigitalisasi sesuai SE 5/2019.",
+      "legalBasis": "PP No. 24/1997; SE No. 5/SE-100.TU.02.01/VIII/2019",
+      "relatedServices": [
+        "s53"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "ppid",
+      "term": "PPID",
+      "fullName": "Pejabat Pengelola Informasi dan Dokumentasi",
+      "category": "Layanan Elektronik & Informasi",
+      "definition": "Unit layanan di Kantor Pertanahan yang menangani permohonan informasi publik dan informasi tata ruang secara transparan sesuai klasifikasi informasi terbuka/dikecualikan (Permen ATR/BPN 32/2021 jo. 3/2025).",
+      "legalBasis": "Permen ATR/BPN No. 32/2021 jo. No. 3/2025",
+      "relatedServices": [
+        "s51",
+        "s52"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "psr",
+      "term": "PSR (Non-HGU)",
+      "fullName": "Keterangan Tidak Berada di Lahan HGU untuk Program PSR",
+      "category": "Layanan Elektronik & Informasi",
+      "definition": "Keterangan dari Kantor Pertanahan bagi Kelembagaan Pekebun bahwa poligon calon lahan Program Peremajaan Sawit Rakyat (PSR) berada di luar kawasan HGU berdasarkan telaah pada bhumi.atrbpn.go.id (SE 2/SE-300.UK.05/III/2023).",
+      "legalBasis": "SE No. 2/SE-300.UK.05/III/2023",
+      "relatedServices": [
+        "s72"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "bphtb",
+      "term": "BPHTB",
+      "fullName": "Bea Perolehan Hak atas Tanah dan Bangunan",
+      "category": "Pajak, PNBP & Biaya",
+      "definition": "Pajak daerah (maks. 5% di atas NPOPTKP) atas perolehan hak atas tanah/bangunan; dilengkapi mekanisme percepatan billing 1-3 HK dan pernyataan kesediaan kurang bayar (SEB ATR/BPN No. 16/SE-HR.01/VIII/2026 & Mendagri).",
+      "legalBasis": "SEB No. 16/SE-HR.01/VIII/2026",
+      "relatedServices": [
+        "s1",
+        "s2",
+        "s3",
+        "s12",
+        "s14",
+        "s74"
+      ],
+      "status": "updated"
+    },
+    {
+      "id": "pph_final",
+      "term": "PPh Final",
+      "fullName": "Pajak Penghasilan Final Pengalihan Hak atas Tanah/Bangunan",
+      "category": "Pajak, PNBP & Biaya",
+      "definition": "Pajak pusat (umumnya 2,5% dari nilai bruto pengalihan, atau 1% untuk rumah sederhana/RS) yang wajib dilunasi atau divalidasi (atau dibuatkan pernyataan terutang pada skema PTSL) sebelum pendaftaran peralihan hak.",
+      "legalBasis": "PP No. 34/2016; Juknis No. 3/Juknis-HK.02/III/2023",
+      "relatedServices": [
+        "s1",
+        "s4",
+        "s74"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "pnbp",
+      "term": "PNBP",
+      "fullName": "Penerimaan Negara Bukan Pajak",
+      "category": "Pajak, PNBP & Biaya",
+      "definition": "Tarif resmi layanan pertanahan yang disetorkan langsung ke kas negara melalui kode billing SPS (PP 128/2015; PP 44/2025; keringanan tarif pihak tertentu Rp0 pada Permen 25/2016).",
+      "legalBasis": "PP No. 128/2015; PP No. 44/2025; Permen ATR/BPN No. 25/2016",
+      "relatedServices": [
+        "s68"
+      ],
+      "status": "updated"
+    },
+    {
+      "id": "sps",
+      "term": "SPS",
+      "fullName": "Surat Perintah Setor",
+      "category": "Pajak, PNBP & Biaya",
+      "definition": "Dokumen tagihan resmi PNBP dari Kantor Pertanahan yang memuat nomor berkas dan kode billing pembayaran bank persepsi; pada layanan elektronik (Pengecekan/SKPT) wajib dibayar maks. 3 hari kalender sebelum batal otomatis (Juknis 3/2022).",
+      "legalBasis": "Juknis No. 3/Juknis-HK.02/IV/2022",
+      "relatedServices": [
+        "s49",
+        "s50",
+        "s51"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "tak",
+      "term": "TAK",
+      "fullName": "Transportasi, Akomodasi, dan Konsumsi Petugas Lapangan",
+      "category": "Pajak, PNBP & Biaya",
+      "definition": "Biaya riil dukungan lapangan (di luar PNBP) yang ditanggung pemohon apabila layanan pengukuran atau pemeriksaan panitia memerlukan peninjauan lapangan (Pasal 21 PP 128/2015 jo. Lampiran IX PMK 113/2012 & PMK 119/2023).",
+      "legalBasis": "PP No. 128/2015 Pasal 21; PMK No. 119/2023",
+      "relatedServices": [
+        "s44",
+        "s45",
+        "s46",
+        "s59"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "blokir",
+      "term": "Blokir",
+      "fullName": "Pencatatan Blokir Sertipikat",
+      "category": "Catatan Hukum & Kepatuhan",
+      "definition": "Tindakan administrasi untuk menetapkan keadaan status quo (pembekuan sementara) pada buku tanah agar tidak terjadi peralihan/pembebanan hak; berlaku 30 hari kalender bagi pemohon perorangan/badan hukum dan hapus otomatis jika tidak dilanjutkan gugatan pengadilan (Permen 13/2017).",
+      "legalBasis": "Permen ATR/BPN No. 13/2017",
+      "relatedServices": [
+        "s54"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "sita",
+      "term": "Sita",
+      "fullName": "Pencatatan Sita Jaminan / Eksekusi / Pidana",
+      "category": "Catatan Hukum & Kepatuhan",
+      "definition": "Pencatatan pembatasan hukum pada buku tanah berdasarkan berita acara penyitaan dari pengadilan, kejaksaan, kepolisian, KPK, atau juru sita pajak sehingga bidang tanah tidak dapat dialihkan selama sita berlangsung (Permen 13/2017).",
+      "legalBasis": "Permen ATR/BPN No. 13/2017",
+      "relatedServices": [
+        "s55"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "plasma_20",
+      "term": "Plasma / Kemitraan 20%",
+      "fullName": "Kewajiban Fasilitasi Kebun Masyarakat Sekitar 20%",
+      "category": "Catatan Hukum & Kepatuhan",
+      "definition": "Kewajiban perusahaan pemegang HGU perkebunan untuk memfasilitasi pembangunan kebun masyarakat sekitar paling sedikit 20% dari total luas areal HGU melalui pola kemitraan (SE 11/SE-HK.02.02/VIII/2020; Permen 18/2021).",
+      "legalBasis": "SE No. 11/SE-HK.02.02/VIII/2020; Permen ATR/BPN No. 18/2021",
+      "relatedServices": [
+        "s17",
+        "s31",
+        "s32"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "mbr",
+      "term": "MBR",
+      "fullName": "Masyarakat Berpenghasilan Rendah",
+      "category": "Catatan Hukum & Kepatuhan",
+      "definition": "Masyarakat dengan keterbatasan daya beli yang memperoleh kemudahan dan keringanan biaya/BPHTB perolehan rumah subsidi berdasarkan Surat Keterangan MBR dari Kepala Desa/Lurah (SEB 13/SE-HR.01/VII/2026).",
+      "legalBasis": "SEB No. 13/SE-HR.01/VII/2026",
+      "relatedServices": [
+        "s1",
+        "s35",
+        "s74"
+      ],
+      "status": "new"
+    },
+    {
+      "id": "usia_dewasa",
+      "term": "Usia Dewasa Pertanahan",
+      "fullName": "Batas Usia Dewasa Pelayanan Pertanahan",
+      "category": "Catatan Hukum & Kepatuhan",
+      "definition": "Batasan kecakapan bertindak sendiri dalam perbuatan hukum dan permohonan pelayanan pertanahan yaitu telah berumur paling sedikit 18 (delapan belas) tahun atau sudah kawin; di bawah itu wajib diwakili wali/orang tua sah (SE 4/SE/I/2015).",
+      "legalBasis": "SE Menteri ATR/BPN No. 4/SE/I/2015",
+      "relatedServices": [
+        "s1",
+        "s2",
+        "s3",
+        "s12",
+        "s14"
+      ],
+      "status": "new"
+    }
+  ]
+}

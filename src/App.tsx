@@ -847,7 +847,11 @@ export default function App() {
         onClose={() => setWizardOpen(false)}
         onSelectService={handleSelectService}
       />
-      <GlossaryModal open={glossaryOpen} onClose={() => setGlossaryOpen(false)} />
+      <GlossaryModal
+        open={glossaryOpen}
+        onClose={() => setGlossaryOpen(false)}
+        onSelectService={handleSelectService}
+      />
       <ResetConfirmModal
         open={resetModalOpen}
         applicantName={state.form.nama}

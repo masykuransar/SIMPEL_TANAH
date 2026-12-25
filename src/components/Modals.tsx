@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, ArrowRight, BookOpen, Compass, RotateCcw, X } from 'lucide-react';
-import { getServiceById, GLOSSARY } from '../data/services';
+import {
+  getServiceById,
+  GLOSSARY,
+  GLOSSARY_CATEGORIES,
+  GLOSSARY_STRUCTURED,
+  SERVICES,
+} from '../data/services';
 import { evaluateWizardRecommendation } from '../logic/serviceResolver';
 
 interface WizardModalProps {
@@ -237,10 +243,18 @@ export const WizardModal: React.FC<WizardModalProps> = ({
 interface GlossaryModalProps {
   open: boolean;
   onClose: () => void;
+  onSelectService?: (serviceId: string) => void;
 }
 
-export const GlossaryModal: React.FC<GlossaryModalProps> = ({ open, onClose }) => {
+const SERVICE_BY_ID = new Map(SERVICES.map((s) => [s.id, s]));
+
+export const GlossaryModal: React.FC<GlossaryModalProps> = ({
+  open,
+  onClose,
+  onSelectService,
+}) => {
   const [query, setQuery] = useState('');
+  const [activeCategory, setActiveCategory] = useState<string>('ALL');
 
   useEffect(() => {
     if (!open) return;
@@ -254,11 +268,17 @@ export const GlossaryModal: React.FC<GlossaryModalProps> = ({ open, onClose }) =
   if (!open) return null;
 
   const q = query.trim().toLowerCase();
-  const visibleItems = q
-    ? GLOSSARY.filter(
-        ([term, def]) => term.toLowerCase().includes(q) || def.toLowerCase().includes(q)
-      )
-    : GLOSSARY;
+  const visibleItems = GLOSSARY_STRUCTURED.filter((item) => {
+    if (activeCategory !== 'ALL' && item.category !== activeCategory) return false;
+    if (!q) return true;
+    return (
+      item.term.toLowerCase().includes(q) ||
+      item.fullName.toLowerCase().includes(q) ||
+      item.definition.toLowerCase().includes(q) ||
+      item.legalBasis.toLowerCase().includes(q) ||
+      item.category.toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div
@@ -269,7 +289,7 @@ export const GlossaryModal: React.FC<GlossaryModalProps> = ({ open, onClose }) =
       aria-label="Kamus Istilah Pertanahan"
     >
       <div
-        className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl hc-card"
+        className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl hc-card"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Zone */}
@@ -295,24 +315,119 @@ export const GlossaryModal: React.FC<GlossaryModalProps> = ({ open, onClose }) =
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             aria-label="Cari istilah pertanahan"
-            placeholder="Cari istilah (mis. NIB, BPHTB, SKPT, TAK)..."
+            placeholder="Cari istilah, regulasi, atau singkatan (mis. NIB, BPHTB, SKPT, TAK, KJSB, PTSL, KKPR)..."
             className="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900"
           />
+          <div
+            className="workspace-scroll flex gap-1.5 overflow-x-auto pb-0.5"
+            role="tablist"
+            aria-label="Filter kategori kamus"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeCategory === 'ALL'}
+              onClick={() => setActiveCategory('ALL')}
+              className={`shrink-0 rounded border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                activeCategory === 'ALL'
+                  ? 'border-[var(--action-primary)] bg-[var(--action-primary)] text-white hc-active'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hc-card'
+              }`}
+            >
+              Semua ({GLOSSARY_STRUCTURED.length})
+            </button>
+            {GLOSSARY_CATEGORIES.map((cat) => {
+              const count = GLOSSARY_STRUCTURED.filter((g) => g.category === cat).length;
+              const active = activeCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveCategory(cat)}
+                  className={`shrink-0 rounded border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                    active
+                      ? 'border-[var(--action-primary)] bg-[var(--action-primary)] text-white hc-active'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hc-card'
+                  }`}
+                >
+                  {cat} ({count})
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Body Zone */}
         <div className="workspace-scroll flex-1 divide-y divide-slate-100 overflow-y-auto px-5 py-2">
           {visibleItems.length === 0 ? (
-            <div className="py-8 text-center text-sm text-slate-600">
-              Tidak ada istilah yang cocok dengan &ldquo;{query}&rdquo;.
+            <div className="space-y-2 py-8 text-center text-sm text-slate-600">
+              <div>
+                Tidak ada istilah yang cocok dengan &ldquo;{query}&rdquo;
+                {activeCategory !== 'ALL' ? ` pada kategori ${activeCategory}` : ''}.
+              </div>
+              {(query || activeCategory !== 'ALL') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    setActiveCategory('ALL');
+                  }}
+                  className="inline-flex h-9 items-center rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100 hc-card"
+                >
+                  Reset Pencarian &amp; Filter
+                </button>
+              )}
             </div>
           ) : (
-            visibleItems.map(([term, def], idx) => (
-              <div key={idx} className="py-3">
-                <div className="text-sm font-bold text-[var(--action-primary)]">{term}</div>
-                <p className="mt-1 text-sm leading-relaxed text-slate-700 hc-muted">{def}</p>
-              </div>
-            ))
+            visibleItems.map((item) => {
+              const linkedServices = item.relatedServices
+                .map((sid) => SERVICE_BY_ID.get(sid))
+                .filter((s): s is NonNullable<typeof s> => Boolean(s));
+              return (
+                <div key={item.id} className="py-3.5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <div>
+                      <span className="text-sm font-bold text-[var(--action-primary)]">
+                        {item.term}
+                      </span>
+                      <span className="ml-2 text-xs font-medium text-slate-500 hc-muted">
+                        — {item.fullName}
+                      </span>
+                    </div>
+                    <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-600 hc-card">
+                      {item.category}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-700 hc-muted">
+                    {item.definition}
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 font-medium text-amber-900 hc-alert">
+                      Dasar hukum: {item.legalBasis}
+                    </span>
+                    {onSelectService &&
+                      linkedServices.map((srv) => (
+                        <button
+                          key={srv.id}
+                          type="button"
+                          onClick={() => {
+                            onSelectService(srv.id);
+                            onClose();
+                          }}
+                          title={`Buka layanan ${srv.name}`}
+                          className="inline-flex items-center gap-1 rounded border border-[#183a63]/25 bg-[#183a63]/5 px-2 py-0.5 font-semibold text-[#183a63] hover:bg-[#183a63] hover:text-white hc-card"
+                        >
+                          <span className="font-mono-num uppercase">{srv.id}</span>
+                          <span className="max-w-[180px] truncate">{srv.name}</span>
+                          <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              );
+            })
           )}
         </div>
 
