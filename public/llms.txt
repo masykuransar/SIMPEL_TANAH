@@ -3,7 +3,7 @@
 > Aplikasi web asisten layanan dan berkas pertanahan Indonesia (ATR/BPN).
 
 ## Fitur Utama
-- **Alur 4 Langkah Pemohon**: Pilih dari 73 layanan pertanahan, isi data pemohon & bidang tanah, cek kelengkapan persyaratan, lalu cetak atau ekspor paket berkas (PDF/Word F4 & A4) dari 43 templat surat resmi.
+- **Alur 4 Langkah Pemohon**: Pilih dari 73 layanan pertanahan, isi data pemohon & bidang tanah, cek kelengkapan persyaratan, lalu cetak atau ekspor paket berkas (PDF/Word F4 & A4) dari 61 templat surat resmi.
 - **Kalkulator PNBP, Pajak & TAK**: Simulasi tarif PNBP PP 128/2015, BPHTB, PPh, dan Transport/Akomodasi/Konsumsi (TAK) petugas ukur.
 - **Peta Sketsa Bidang 2D & Survey Pro**: Plotting batas tanah interaktif (Leaflet), konversi TM-3° / UTM / DGN95, overlay Bhumi ATR/BPN, analisis GSB & elevasi kontur, impor/ekspor GPX/KML/DXF/GeoJSON, serta cetak peta kartografi A4.
 - **Visualisasi 3D Bidang**: Render 3D interaktif bidang tanah berbasis Three.js dengan peta dasar satelit HD, kontur elevasi terrain, bangunan sekitar (OSM), dan simulasi massa bangunan GSB.

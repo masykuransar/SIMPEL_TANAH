@@ -15,6 +15,7 @@ import {
   TAK_FIELD_SERVICES,
 } from '../data/services';
 import { localizeInstitutionalText, resolveLocationLabels } from './locationHelper';
+import { sanitizeState } from './sanitizeState';
 
 export const STORAGE_KEY = 'sahabat_tanah_v1';
 const LEGACY_STORAGE_KEYS = [
@@ -118,7 +119,7 @@ export function loadPersistedState(): AppState {
       !mergedForm.luas.trim() &&
       (!Array.isArray(parsed.sketch?.points) || parsed.sketch.points.length === 0);
 
-    return {
+    return sanitizeState({
       ...fallback,
       ...parsed,
       activeServiceId: isUntouchedDefaultS45 ? 's1' : parsed.activeServiceId || fallback.activeServiceId,
@@ -134,7 +135,7 @@ export function loadPersistedState(): AppState {
         opts: { ...fallback.sketch.opts, ...(parsed.sketch?.opts || {}) },
         subParcels: Array.isArray(parsed.sketch?.subParcels) ? parsed.sketch.subParcels : [],
       },
-    };
+    });
   } catch {
     return fallback;
   }
@@ -173,6 +174,7 @@ export function parseLuasToM2(str: string): number {
   const s = String(str).trim().toLowerCase();
   const isHa = /ha|hektar/.test(s);
   const cleaned = s
+    .replace(/±|~|≈|\+\/-/g, '')
     .replace(/m2|m²|ha|hektar/gi, '')
     .replace(/\s+/g, '')
     .replace(/\.(?=\d{3}(?:\D|$))/g, '')
@@ -1492,7 +1494,9 @@ export function resolveServiceConfig(
     service: srv,
     sla: effectiveSla,
     tujuanSurat: locText(tujuanSurat),
-    tujuanSuratHtml: locText(tujuanSuratHtml),
+    tujuanSuratHtml: localizeInstitutionalText(tujuanSuratHtml, loc, (v) =>
+      v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+    ),
     outputBadge,
     scheme,
     toggles: toggles.map((t) => ({

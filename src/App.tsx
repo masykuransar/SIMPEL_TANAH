@@ -21,6 +21,7 @@ import {
   resolveServiceConfig,
   savePersistedState,
 } from './logic/serviceResolver';
+import { sanitizeState } from './logic/sanitizeState';
 import {
   buildDummyDataForService,
   type DummyPresetVariant,
@@ -484,7 +485,7 @@ export default function App() {
             opts: { ...base.sketch.opts, ...(parsed.sketch?.opts || {}) },
           },
         };
-        setState(merged);
+        setState(sanitizeState(merged));
         notify('Cadangan berkas (.json) berhasil dimuat kembali.', 'success');
       } catch {
         notify('File JSON tidak valid atau rusak.', 'danger');
