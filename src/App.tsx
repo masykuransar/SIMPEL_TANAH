@@ -12,7 +12,7 @@ import type {
   TakSnapshot,
   ToastItem,
 } from './types';
-import { getServiceById, MAP_SERVICE_PROFILES } from './data/services';
+import { getServiceById, MAP_SERVICE_PROFILES, SERVICES } from './data/services';
 import {
   createDefaultForm,
   createDefaultState,
@@ -538,7 +538,7 @@ export default function App() {
   }, [notify]);
 
   return (
-    <div className="min-h-screen bg-[#f4f5f7] text-slate-900 hc-surface">
+    <div className="min-h-screen w-full overflow-x-clip bg-[#f4f5f7] text-slate-900 hc-surface">
       <Header
         activeTab={activeTab}
         currentStep={currentStep}
@@ -710,10 +710,10 @@ export default function App() {
           </LazyTabErrorBoundary>
         )}
 
-        {/* TOOL: Full 73-Service Catalog */}
+        {/* TOOL: Full Service Catalog */}
         {activeTab === 'tab-catalog' && (
           <LazyTabErrorBoundary
-            title="Katalog 73 Layanan"
+            title={`Katalog ${SERVICES.length} Layanan`}
             fallbackLabel="Kembali ke Alur Utama"
             onFallback={() => handleSelectStep(returnStep)}
           >
@@ -721,7 +721,7 @@ export default function App() {
               fallback={
                 <div className="flex h-[calc(100vh-112px)] items-center justify-center bg-[#f4f5f7] text-sm font-semibold text-slate-700 hc-surface">
                   <Loader2 className="mr-2 h-5 w-5 animate-spin text-[var(--action-primary)]" aria-hidden="true" />
-                  <span>Menyiapkan Katalog 73 Layanan...</span>
+                  <span>Menyiapkan Katalog {SERVICES.length} Layanan...</span>
                 </div>
               }
             >

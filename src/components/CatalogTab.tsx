@@ -3,12 +3,9 @@ import {
   ArrowRight,
   ChevronDown,
   ChevronRight,
-  ChevronsDownUp,
-  ChevronsUpDown,
   FilterX,
   MapPin,
   Search,
-  Sparkles,
   X,
 } from 'lucide-react';
 import {
@@ -19,7 +16,6 @@ import {
 import {
   getOptimizationsForService,
   NOTEBOOK_OPT_BY_SERVICE,
-  OPTIMASI_REGULASI_V211,
 } from '../data/rulesV211';
 import { PENGERTIAN_UMUM_MAP } from '../data/pengertianUmumV212';
 import { resolveCompanionDocs } from '../logic/serviceResolver';
@@ -37,7 +33,6 @@ export const CatalogTab: React.FC<CatalogTabProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [groupFilter, setGroupFilter] = useState<string>('all');
-  const [onlyV211Opt, setOnlyV211Opt] = useState(false);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
   const groupMap = useMemo(() => {
@@ -52,7 +47,6 @@ export const CatalogTab: React.FC<CatalogTabProps> = ({
     const q = query.trim().toLowerCase();
     return SERVICES.filter((s) => {
       if (groupFilter !== 'all' && s.group !== groupFilter) return false;
-      if (onlyV211Opt && !NOTEBOOK_OPT_BY_SERVICE[s.id]) return false;
       if (!q) return true;
       const optNote = NOTEBOOK_OPT_BY_SERVICE[s.id] || '';
       return (
@@ -64,29 +58,13 @@ export const CatalogTab: React.FC<CatalogTabProps> = ({
         (groupMap[s.group] || '').toLowerCase().includes(q)
       );
     });
-  }, [query, groupFilter, onlyV211Opt, groupMap]);
+  }, [query, groupFilter, groupMap]);
 
-  const allFilteredExpanded =
-    filtered.length > 0 && filtered.every((s) => Boolean(expandedIds[s.id]));
-
-  const hasActiveFilter = query.trim().length > 0 || groupFilter !== 'all' || onlyV211Opt;
-
-  const handleToggleExpandAll = () => {
-    if (allFilteredExpanded) {
-      setExpandedIds({});
-    } else {
-      const next: Record<string, boolean> = {};
-      filtered.forEach((s) => {
-        next[s.id] = true;
-      });
-      setExpandedIds(next);
-    }
-  };
+  const hasActiveFilter = query.trim().length > 0 || groupFilter !== 'all';
 
   const handleResetFilters = () => {
     setQuery('');
     setGroupFilter('all');
-    setOnlyV211Opt(false);
   };
 
   const toggleRow = (id: string) => {
@@ -94,59 +72,21 @@ export const CatalogTab: React.FC<CatalogTabProps> = ({
   };
 
   return (
-    <div className="workspace-scroll h-[calc(100dvh-112px)] overflow-y-auto bg-[#f4f5f7] p-4 pb-24 lg:p-6 lg:pb-8 hc-surface">
-      <div className="mx-auto max-w-6xl space-y-5">
+    <div className="workspace-scroll h-[calc(100dvh-112px)] overflow-x-hidden overflow-y-auto bg-[#f4f5f7] p-4 pb-24 lg:p-6 lg:pb-8 hc-surface">
+      <div className="mx-auto w-full min-w-0 max-w-6xl space-y-5">
         {/* Header */}
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
-              Katalog 73 Layanan Pertanahan (v2.12)
+              Katalog {SERVICES.length} Layanan Pertanahan
             </h1>
             <p className="mt-0.5 text-sm text-slate-600 hc-muted">
-              14 kelompok induk dengan SLA, jumlah templat, dan uraian aturan terbaru 2026.
+              {SERVICE_GROUPS.length} kelompok induk dengan SLA, jumlah templat, dan dasar hukum terbaru.
             </p>
           </div>
           <span className="font-mono-num rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hc-card">
             Menampilkan {filtered.length} dari {SERVICES.length} layanan
           </span>
-        </div>
-
-        {/* 3-Zone Summary Cards for v2.12 Optimizations */}
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          {OPTIMASI_REGULASI_V211.map((opt) => (
-            <div
-              key={opt.id}
-              className="flex flex-col overflow-hidden rounded-lg border border-amber-300 bg-white hc-card"
-            >
-              <div className="flex items-start justify-between gap-2 border-b border-amber-200 bg-amber-50/80 px-3.5 py-2.5 hc-alert">
-                <span className="text-sm font-bold leading-snug text-amber-950">
-                  {opt.judul}
-                </span>
-                <span className="font-mono-num shrink-0 rounded border border-amber-300 bg-white px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-900">
-                  v2.12
-                </span>
-              </div>
-              <div className="flex-1 px-3.5 py-2.5 text-xs leading-relaxed text-slate-700 hc-muted">
-                {opt.regulasi}
-              </div>
-              <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-3.5 py-2 text-xs hc-surface">
-                <span className="font-mono-num truncate font-semibold text-slate-700">
-                  {opt.serviceIds.join(', ')}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setGroupFilter('all');
-                    setOnlyV211Opt(true);
-                    setQuery(opt.serviceIds[0] || '');
-                  }}
-                  className="shrink-0 font-semibold text-[var(--action-primary)] hover:underline"
-                >
-                  Filter
-                </button>
-              </div>
-            </div>
-          ))}
         </div>
 
         {/* Filter & Controls Bar */}
@@ -181,47 +121,17 @@ export const CatalogTab: React.FC<CatalogTabProps> = ({
               value={groupFilter}
               onChange={(e) => setGroupFilter(e.target.value)}
               aria-label="Filter kelompok layanan"
-              className="h-11 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900 sm:w-72"
+              className="h-11 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900 sm:w-80"
             >
-              <option value="all">Semua Kelompok (14 Kelompok, 73 Layanan)</option>
+              <option value="all">
+                Semua Kelompok ({SERVICE_GROUPS.length} Kelompok, {SERVICES.length} Layanan)
+              </option>
               {SERVICE_GROUPS.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}
                 </option>
               ))}
             </select>
-
-            <button
-              type="button"
-              onClick={() => setOnlyV211Opt((v) => !v)}
-              aria-pressed={onlyV211Opt}
-              className={`inline-flex h-11 items-center gap-1.5 rounded-md border px-3.5 text-sm font-semibold transition-colors ${
-                onlyV211Opt
-                  ? 'border-amber-500 bg-amber-100 text-amber-950 hc-active'
-                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 hc-card'
-              }`}
-            >
-              <Sparkles className="h-4 w-4 text-[#b5851d]" aria-hidden="true" />
-              <span>Optimasi v2.12</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleToggleExpandAll}
-              className="inline-flex h-11 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 hc-card"
-            >
-              {allFilteredExpanded ? (
-                <>
-                  <ChevronsDownUp className="h-4 w-4" aria-hidden="true" />
-                  <span>Tutup Semua</span>
-                </>
-              ) : (
-                <>
-                  <ChevronsUpDown className="h-4 w-4" aria-hidden="true" />
-                  <span>Buka Semua</span>
-                </>
-              )}
-            </button>
 
             {hasActiveFilter && (
               <button
@@ -270,11 +180,6 @@ export const CatalogTab: React.FC<CatalogTabProps> = ({
                               {srv.id}
                             </span>
                             <span className="font-bold text-slate-900">{srv.name}</span>
-                            {optShort && (
-                              <span className="font-mono-num rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
-                                v2.12
-                              </span>
-                            )}
                           </div>
                           <div className="mt-1 text-xs font-medium text-slate-700 hc-muted">
                             {groupMap[srv.group] || srv.group}
@@ -383,7 +288,7 @@ export const CatalogTab: React.FC<CatalogTabProps> = ({
                                 )}
                                 {optShort && (
                                   <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-950 hc-alert">
-                                    <div className="font-bold">Optimasi aturan terbaru (v2.12):</div>
+                                    <div className="font-bold">Catatan regulasi terkait:</div>
                                     <p className="mt-0.5">{optShort}</p>
                                     {optDetails.map((od) => (
                                       <p key={od.id} className="mt-1 text-[11px] opacity-90">

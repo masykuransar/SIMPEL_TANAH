@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import type { FlowStep, FontScale, MainTabId } from '../types';
 import type { DummyPresetVariant } from '../logic/dummyData';
+import { SERVICES } from '../data/services';
 
 interface HeaderProps {
   activeTab: MainTabId;
@@ -64,7 +65,7 @@ const TOOL_ITEMS: Array<{
   },
   {
     id: 'tab-catalog',
-    label: 'Katalog 73 Layanan',
+    label: `Katalog ${SERVICES.length} Layanan`,
     desc: 'Tabel lengkap SLA, syarat, dan dasar hukum.',
     icon: FolderSearch,
   },
@@ -158,7 +159,7 @@ export const Header: React.FC<HeaderProps> = ({
             onSelectStep(1);
             setMobileMenuOpen(false);
           }}
-          className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-md text-left xl:gap-2.5"
+          className="flex min-h-[44px] min-w-0 items-center gap-2 rounded-md text-left xl:gap-2.5"
           title="Kembali ke Langkah 1: Pilih Layanan"
         >
           <span
@@ -546,7 +547,7 @@ export const Header: React.FC<HeaderProps> = ({
           onClick={() => setMobileMenuOpen((v) => !v)}
           aria-expanded={mobileMenuOpen}
           aria-label={mobileMenuOpen ? 'Tutup menu' : 'Buka menu'}
-          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 lg:hidden hc-card"
+          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 lg:hidden hc-card"
         >
           {mobileMenuOpen ? (
             <X className="h-5 w-5" aria-hidden="true" />

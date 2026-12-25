@@ -485,13 +485,6 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
             .map((al, origIdx) => ({ al, origIdx }))
             .sort((a, b) => severityRank[a.al.level] - severityRank[b.al.level]);
 
-          const longAlertIndices = sortedAlerts
-            .filter(({ al }) => al.text.length > 140)
-            .map(({ origIdx }) => origIdx);
-          const allLongExpanded =
-            longAlertIndices.length > 0 &&
-            longAlertIndices.every((i) => Boolean(expandedAlerts[i]));
-
           const pickAction = (title: string, text: string) => {
             const hay = `${title} ${text}`.toLowerCase();
             if (isTakService && (hay.includes('tak') || hay.includes('sbm') || hay.includes('lembeh') || hay.includes('transport'))) {
@@ -531,25 +524,6 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                     Urutan prioritas: Wajib, Perhatian, Info, lalu Terpenuhi.
                   </p>
                 </div>
-                {longAlertIndices.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (allLongExpanded) {
-                        setExpandedAlerts({});
-                      } else {
-                        const next: Record<number, boolean> = {};
-                        longAlertIndices.forEach((i) => {
-                          next[i] = true;
-                        });
-                        setExpandedAlerts(next);
-                      }
-                    }}
-                    className="inline-flex min-h-[36px] items-center rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold text-[var(--action-primary)] hover:bg-slate-100 hc-card"
-                  >
-                    {allLongExpanded ? 'Ringkas semua' : 'Buka semua'}
-                  </button>
-                )}
               </div>
 
               {/* Body Zone */}

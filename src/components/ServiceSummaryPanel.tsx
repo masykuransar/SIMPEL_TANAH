@@ -1,7 +1,7 @@
 import React from 'react';
 import { CheckCircle2, ChevronRight, Compass, FileText, MapPin, Search } from 'lucide-react';
 import type { ResolvedServiceConfig } from '../types';
-import { isMapEnabledService, SERVICE_SCHEMES } from '../data/services';
+import { isMapEnabledService, SERVICE_SCHEMES, SERVICES } from '../data/services';
 
 interface ServiceSummaryPanelProps {
   resolved: ResolvedServiceConfig;
@@ -58,7 +58,7 @@ export const ServiceSummaryPanel: React.FC<ServiceSummaryPanelProps> = ({
                 className="mb-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-[var(--action-primary)] bg-white px-4 text-sm font-semibold text-[var(--action-primary)] hover:bg-slate-50 lg:hidden hc-card"
               >
                 <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Cari atau Ganti Layanan (73)</span>
+                <span>Cari atau Ganti Layanan ({SERVICES.length})</span>
               </button>
             )}
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -184,7 +184,7 @@ export const ServiceSummaryPanel: React.FC<ServiceSummaryPanelProps> = ({
         </div>
 
         <p className="text-center text-xs text-slate-600 hc-muted">
-          Anjungan Mandiri 73 Layanan. Sinkronisasi Regulasi ATR/BPN 2026 (v2.12).
+          Anjungan Mandiri {SERVICES.length} Layanan Pertanahan Indonesia.
         </p>
       </div>
     </section>
