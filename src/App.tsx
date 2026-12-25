@@ -45,6 +45,9 @@ const SketchMapTab = React.lazy(() =>
 const FeedbackWallTab = React.lazy(() =>
   import('./components/FeedbackWallTab').then((m) => ({ default: m.FeedbackWallTab }))
 );
+const KamusTab = React.lazy(() =>
+  import('./components/KamusTab').then((m) => ({ default: m.KamusTab }))
+);
 const Parcel3DTab = React.lazy(() => import('./components/Parcel3DTab'));
 
 interface LazyBoundaryProps {
@@ -541,7 +544,7 @@ export default function App() {
         coreFilled={coreFilled}
         onSelectStep={handleSelectStep}
         onOpenTool={handleOpenTool}
-        onOpenGlossary={() => setGlossaryOpen(true)}
+        onOpenGlossary={() => handleOpenTool('tab-kamus')}
         onFillDummy={handleFillDummy}
         onClearFormOnly={handleClearFormOnly}
         fontScale={fontScale}
@@ -781,6 +784,29 @@ export default function App() {
                 onOpen2DMap={() => handleOpenTool('tab-sketch')}
                 onNotify={notify}
               />
+            </Suspense>
+          </LazyTabErrorBoundary>
+        )}
+
+        {/* KAMUS PERTANAHAN (KBBI-style, lazy-loaded DB) */}
+        {activeTab === 'tab-kamus' && (
+          <LazyTabErrorBoundary
+            title="Kamus Pertanahan"
+            fallbackLabel="Kembali ke Alur Utama"
+            onFallback={() => handleSelectStep(returnStep)}
+          >
+            <Suspense
+              fallback={
+                <div className="flex h-[calc(100vh-112px)] items-center justify-center bg-[#f4f5f7] text-sm font-semibold text-slate-700 hc-surface">
+                  <Loader2
+                    className="mr-2 h-5 w-5 animate-spin text-[var(--action-primary)]"
+                    aria-hidden="true"
+                  />
+                  <span>Menyiapkan Kamus Pertanahan...</span>
+                </div>
+              }
+            >
+              <KamusTab onNotify={notify} />
             </Suspense>
           </LazyTabErrorBoundary>
         )}
