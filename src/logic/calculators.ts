@@ -1,4 +1,5 @@
 import type { PnbpRule, TakSnapshot } from '../types';
+import { isProvinceOnPulauJawa } from '../data/indonesiaWilayah';
 import { PNBP_PERMEN25_RULES } from '../data/services';
 
 export function formatRp(n: number): string {
@@ -15,7 +16,12 @@ export type PnbpJenisKey =
   | 'daftar_pertama'
   | 'daftar_pertama_bh'
   | 'balik_nama'
-  | 'perpanjangan';
+  | 'perpanjangan'
+  | 'apht_perumahan_sederhana'
+  | 'ganti_nazhir';
+
+export type PnbpPeruntukanKey = 'rumah_tinggal' | 'pertanian' | 'perkebunan' | 'pedesaan';
+export type PphTarifMode = 'normal_25' | 'rumah_sederhana_1' | 'pengadaan_0' | 'skb_bebas';
 
 export interface PnbpCalcInput {
   jenis: PnbpJenisKey;
@@ -25,16 +31,21 @@ export interface PnbpCalcInput {
   keringananKey: string;
   npop: number;
   npoptkp: number;
+  provinsi?: string;
+  peruntukan?: PnbpPeruntukanKey;
+  pphMode?: PphTarifMode;
 }
 
 export interface PnbpCalcOutput {
   pnbp: number;
   pnbpBase: number;
   effectiveMult: number;
+  effectiveMaxM2: number | null;
   note: string;
   displayNote: string;
   bphtb: number;
   pph: number;
+  pphRateLabel: string;
   rule: PnbpRule;
   scopeMismatch: boolean;
   overLimit: boolean;
@@ -48,11 +59,22 @@ export function calculatePnbpAndTax(input: PnbpCalcInput): PnbpCalcOutput {
   const rule = PNBP_PERMEN25_RULES[katKey] || PNBP_PERMEN25_RULES.normal;
   const npop = Math.max(0, Number(input.npop) || 0);
   const npoptkp = Math.max(0, Number(input.npoptkp) || 0);
+  const onPulauJawa = isProvinceOnPulauJawa(input.provinsi);
+  const peruntukan: PnbpPeruntukanKey = input.peruntukan || 'rumah_tinggal';
+  const pphMode: PphTarifMode = input.pphMode || 'normal_25';
 
   const calcTu = (l: number, h: number) => {
     if (l <= 100000) return (l / 500) * h + 100000;
     if (l <= 10000000) return (l / 4000) * h + 14000000;
     return (l / 10000) * h + 134000000;
+  };
+
+  const calcHtBase = (nilaiHt: number) => {
+    if (nilaiHt <= 250_000_000) return 50_000;
+    if (nilaiHt <= 1_000_000_000) return 200_000;
+    if (nilaiHt <= 10_000_000_000) return 2_500_000;
+    if (nilaiHt <= 1_000_000_000_000) return 25_000_000;
+    return 50_000_000;
   };
 
   let pnbpBase = 0;
@@ -102,7 +124,16 @@ export function calculatePnbpAndTax(input: PnbpCalcInput): PnbpCalcOutput {
     case 'perpanjangan':
       pnbpBase = (2 * npop) / 1000 + 100000;
       note =
-        'Rumus Perpanjangan / Pembaruan HGU, HGB, HP di atas Tanah Negara (Pasal 16 ayat (1) PP 128/2015): (2‰ × Nilai Tanah) + Rp100.000 · Catatan: khusus HGB/HP di atas HPL tarif tetap Rp50.000/bidang (Lamp. II.A.3–4)';
+        'Rumus Perpanjangan / Pembaruan HGU, HGB, HP di atas Tanah Negara — Pendaftaran Pertama Kali (Pasal 15 huruf a jo. Pasal 16 ayat (1) PP 128/2015): (2‰ × Nilai Tanah) + Rp100.000 · Catatan: di atas HPL Rp50.000/bidang';
+      break;
+    case 'apht_perumahan_sederhana':
+      pnbpBase = calcHtBase(npop);
+      note =
+        'Tarif Pelayanan Pendaftaran Hak Tanggungan / APHT (Lampiran II.B PP 128/2015; Rp0 s.d. nilai HT Rp250.000.000 bagi Peserta Program Perumahan Sederhana — Pasal 3 ayat (3) Permen 25/2016)';
+      break;
+    case 'ganti_nazhir':
+      pnbpBase = 0;
+      note = 'Tarif Pelayanan Pendaftaran Penggantian Nazhir Tanah Wakaf (Pasal 23 PP 128/2015): Rp0,00 (nol rupiah)';
       break;
     default:
       pnbpBase = npop / 1000 + 50000;
@@ -110,23 +141,66 @@ export function calculatePnbpAndTax(input: PnbpCalcInput): PnbpCalcOutput {
       break;
   }
 
+  // Pasal 2 & Pasal 6 Permen 25/2016 jo. Pasal 15 huruf a PP 128/2015:
+  // Berlaku untuk Pengukuran & Pemetaan Batas, Pemeriksaan Tanah (Panitia A / Konstatasi), dan Pendaftaran Tanah Pertama Kali (termasuk Perpanjangan Hak).
+  // Pengukuran Massal (sudah diskon 75%) dan Legalisasi GU KJSB (30% Tu) tidak termasuk objek pembebasan Pasal 2/6.
   const isFirstTimeOps = [
     'ukur',
-    'ukur_massal',
-    'legalisasi_gu',
     'panitia_a',
     'konstatasi',
     'daftar_pertama',
     'daftar_pertama_bh',
+    'perpanjangan',
   ].includes(input.jenis);
-  const scopeMismatch = katKey !== 'normal' && katKey !== 'instansi_pasal8' && !isFirstTimeOps;
+
+  let scopeMismatch = false;
+  if (input.jenis === 'ganti_nazhir') {
+    scopeMismatch = false;
+  } else if (input.jenis === 'apht_perumahan_sederhana') {
+    scopeMismatch =
+      katKey !== 'normal' && !(katKey === 'perumahan_sederhana' && npop <= 250_000_000);
+  } else if (katKey === 'instansi_pasal8') {
+    // Pasal 8 Permen 25/2016 hanya membebaskan Pemeliharaan Data Pendaftaran Tanah, Informasi Pertanahan, & P3MB/Prk.5
+    scopeMismatch = !['balik_nama', 'ganti_nazhir'].includes(input.jenis);
+  } else if (katKey !== 'normal') {
+    scopeMismatch = !isFirstTimeOps;
+  }
+
+  // Batas maksimum luas dinamis sesuai Pasal 4 Permen ATR/BPN 25/2016:
+  // Pasal 4 huruf a membedakan "di Pulau Jawa" vs "di luar Pulau Jawa" (Provinsi Bali berada di luar Pulau Jawa -> 600 m²!).
+  let effectiveMaxM2: number | null = rule.maxM2;
+  if (katKey === 'tidak_mampu') {
+    if (peruntukan === 'pertanian') {
+      effectiveMaxM2 = onPulauJawa ? 10_000 : 20_000;
+    } else if (peruntukan === 'perkebunan') {
+      effectiveMaxM2 = onPulauJawa ? 20_000 : 40_000;
+    } else {
+      effectiveMaxM2 = onPulauJawa ? 200 : 600;
+    }
+  } else if (katKey === 'veteran_pensiunan') {
+    effectiveMaxM2 = peruntukan === 'pedesaan' ? 2_000 : 600;
+  }
+
   const effectiveMult = scopeMismatch ? 1 : rule.mult;
-  const pnbp = pnbpBase * effectiveMult;
+  const pnbp = input.jenis === 'ganti_nazhir' ? 0 : pnbpBase * effectiveMult;
   const bphtb = Math.max(0, (npop - npoptkp) * 0.05);
-  const pph = npop * 0.025;
-  const overLimit = Boolean(rule.maxM2 && luas > rule.maxM2);
+
+  let pph = npop * 0.025;
+  let pphRateLabel = '2,5% (Umum — PP 34/2016)';
+  if (pphMode === 'rumah_sederhana_1') {
+    pph = npop * 0.01;
+    pphRateLabel = '1% (Rumah Sederhana / Rusun Sederhana — PP 34/2016)';
+  } else if (pphMode === 'pengadaan_0') {
+    pph = 0;
+    pphRateLabel = '0% (Pengadaan Tanah Kepentingan Umum — PP 34/2016)';
+  } else if (pphMode === 'skb_bebas') {
+    pph = 0;
+    pphRateLabel = 'Rp0 / Dikecualikan (Waris / Hibah Sedarah / SKB — PP 34/2016)';
+  }
+
+  const overLimit = Boolean(effectiveMaxM2 && luas > effectiveMaxM2);
   const displayNote =
-    effectiveMult < 1
+    effectiveMult < 1 && input.jenis !== 'ganti_nazhir'
       ? `${note} × ${Math.round(effectiveMult * 100)}% (Normal: ${formatRp(pnbpBase)})`
       : note;
 
@@ -134,10 +208,12 @@ export function calculatePnbpAndTax(input: PnbpCalcInput): PnbpCalcOutput {
     pnbp,
     pnbpBase,
     effectiveMult,
+    effectiveMaxM2,
     note,
     displayNote,
     bphtb,
     pph,
+    pphRateLabel,
     rule,
     scopeMismatch,
     overLimit,
@@ -152,10 +228,12 @@ export interface TakCalcInput {
   malam: number;
   inapMode: 'tidak' | 'lumpsum30' | 'riil';
   hotelCap: number;
+  uangHarianLuarKota?: number;
   rapatOrang: number;
   diminta: number;
   pakaiSimpul: boolean;
   npop: number;
+  bebasJasaPpatSktm?: boolean;
 }
 
 export interface TakCalcOutput {
@@ -172,7 +250,8 @@ export function calculateTakAndPpat(input: TakCalcInput): TakCalcOutput {
   const petugas = Math.max(1, Math.floor(Number(input.petugas) || 1));
   const hari = Math.max(1, Math.floor(Number(input.hari) || 1));
   const malam = Math.max(0, Math.floor(Number(input.malam) || 0));
-  const hotelCap = Math.max(0, Number(input.hotelCap) || 978000);
+  const hotelCap = Math.max(0, Number(input.hotelCap) || 750000);
+  const uhLuarKota = Math.max(0, Number(input.uangHarianLuarKota) || 380000);
   const rapatOrang = Math.max(0, Math.floor(Number(input.rapatOrang) || 0));
   const diminta = Math.max(0, Number(input.diminta) || 0);
   const npop = Math.max(0, Number(input.npop) || 0);
@@ -189,7 +268,7 @@ export function calculateTakAndPpat(input: TakCalcInput): TakCalcOutput {
   if (input.mode === 'dalam_kota_gt8' || input.mode === 'medan_khusus') {
     uangHarian = 150000 * petugas * hari;
   } else if (input.mode === 'luar_kota_mdo_btg') {
-    uangHarian = 370000 * petugas * hari;
+    uangHarian = uhLuarKota * petugas * hari;
   }
 
   let penginapan = 0;
@@ -246,17 +325,27 @@ export function calculateTakAndPpat(input: TakCalcInput): TakCalcOutput {
       'TAK bukan PNBP resmi. Sarankan menyediakan transportasi langsung atau meminta rincian kuitansi/Daftar Pengeluaran Riil; bila terindikasi pungli, laporkan via WA 0811-1068-0000 / SP4N-LAPOR! / WBS.';
   }
 
-  let rate = 0.01;
-  let rateLabel = '1% (≤ Rp500 juta)';
-  if (npop > 2500000000) {
-    rate = 0.0025;
-    rateLabel = '0,25% (> Rp2,5 miliar)';
-  } else if (npop > 1000000000) {
-    rate = 0.005;
-    rateLabel = '0,5% (> Rp1 miliar s.d. Rp2,5 miliar)';
-  } else if (npop > 500000000) {
-    rate = 0.0075;
-    rateLabel = '0,75% (> Rp500 juta s.d. Rp1 miliar)';
+  let ppatCap = 0;
+  let ppatNote = '';
+  if (input.bebasJasaPpatSktm) {
+    ppatCap = 0;
+    ppatNote =
+      'Rp0 — Wajib dibebaskan tanpa memungut biaya jasa PPAT bagi orang tidak mampu (SKTM) sesuai Pasal 2 Permen ATR/BPN 33/2021';
+  } else {
+    let rate = 0.01;
+    let rateLabel = '1% (≤ Rp500 juta)';
+    if (npop > 2500000000) {
+      rate = 0.0025;
+      rateLabel = '0,25% (> Rp2,5 miliar)';
+    } else if (npop > 1000000000) {
+      rate = 0.005;
+      rateLabel = '0,5% (> Rp1 miliar s.d. Rp2,5 miliar)';
+    } else if (npop > 500000000) {
+      rate = 0.0075;
+      rateLabel = '0,75% (> Rp500 juta s.d. Rp1 miliar)';
+    }
+    ppatCap = npop * rate;
+    ppatNote = `Tarif maks. ${rateLabel} × ${formatRp(npop)} (sudah termasuk honorarium saksi — Pasal 1 Permen 33/2021)`;
   }
 
   return {
@@ -265,8 +354,8 @@ export function calculateTakAndPpat(input: TakCalcInput): TakCalcOutput {
     statusLevel,
     statusTitle,
     statusText,
-    ppatCap: npop * rate,
-    ppatNote: `Tarif maks. ${rateLabel} × ${formatRp(npop)} (sudah termasuk honorarium saksi)`,
+    ppatCap,
+    ppatNote,
   };
 }
 

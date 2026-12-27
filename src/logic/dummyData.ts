@@ -142,15 +142,15 @@ export function buildDummyDataForService(
 
   // Determine Jenis Hak
   let jenisHak = 'Hak Milik (HM)';
-  if (['s16', 's17', 's18', 's29', 's30', 's35', 's36'].includes(serviceId)) {
+  if (['s16', 's17', 's18', 's29', 's30', 's35'].includes(serviceId)) {
     jenisHak = 'Hak Guna Bangunan (HGB)';
-  } else if (['s19', 's20', 's31', 's32'].includes(serviceId)) {
+  } else if (['s19', 's20', 's31', 's32', 's37b'].includes(serviceId)) {
     jenisHak = 'Hak Guna Usaha (HGU)';
-  } else if (['s21', 's22', 's23', 's24', 's25', 's33', 's34'].includes(serviceId)) {
+  } else if (['s21', 's22', 's23', 's24', 's25', 's33', 's34', 's36'].includes(serviceId)) {
     jenisHak = 'Hak Pakai (HP)';
   } else if (['s26', 's27'].includes(serviceId)) {
     jenisHak = 'Hak Pengelolaan (HPL)';
-  } else if (['s37', 's37b'].includes(serviceId)) {
+  } else if (['s62', 's63', 's64'].includes(serviceId)) {
     jenisHak = 'Hak Milik Satuan Rumah Susun (HMSRS)';
   } else if (isWakafService) {
     jenisHak = 'Tanah Wakaf';
@@ -187,10 +187,10 @@ export function buildDummyDataForService(
   } else if (['s38', 's39', 's40', 's41'].includes(serviceId)) {
     dasarPerolehan = 'Pembebanan / Roya Hak Tanggungan Elektronik (HT-el)';
     noDokPendukung = `APHT No. 88/2026 & Surat Keterangan Lunas Bank Cab. ${loc.shortCity}`;
-  } else if (isHguPerorangan || isHguBh) {
+  } else if (isHguPerorangan || isHguBh || serviceId === 's37b') {
     dasarPerolehan = 'Pelepasan Hak & Pengusahaan Perkebunan';
     noDokPendukung = 'NIB OSS 9120304458821 & PKKPR Nomor 2026/DPMPTSP/044';
-    penggunaan = 'Perkebunan & Pertanian Produktif';
+    penggunaan = serviceId === 's37b' ? 'Emplasemen & Gudang Pengolahan Hasil Kebun' : 'Perkebunan & Pertanian Produktif';
   } else if (isWnaService) {
     dasarPerolehan = 'Pembelian Rumah Tinggal Kategori Rumah Mewah (WNA)';
     noDokPendukung = 'KITAS No. 2C21JA0982-V & Paspor Asing';
@@ -199,6 +199,10 @@ export function buildDummyDataForService(
     dasarPerolehan = 'Pengakuan Tanah Ulayat Masyarakat Hukum Adat (Permen 14/2024)';
     noDokPendukung = `Perda/SK Pengakuan MHA ${loc.kabKotaLabel} No. 188.45/212/2025`;
     penggunaan = 'Wilayah Kelola Adat & Kebun Komunal MHA';
+  } else if (['s62', 's63', 's64'].includes(serviceId)) {
+    dasarPerolehan = 'Akta Pemisahan Rumah Susun / AJB Satuan Rumah Susun';
+    noDokPendukung = `AJB HMSRS No. 77/2026 & SLF No. 640/SLF-RS/2025`;
+    penggunaan = 'Hunian Satuan Rumah Susun (Apartemen)';
   } else if (serviceId === 's54' || serviceId === 's55' || serviceId === 's56') {
     dasarPerolehan = 'Pencatatan Blokir / Sita / Perkara';
     noDokPendukung = `Surat Gugatan Register Pengadilan Negeri ${loc.shortCity} No. 24/Pdt.G/2026`;
@@ -208,7 +212,7 @@ export function buildDummyDataForService(
   } else if (useBadanHukum) {
     dasarPerolehan = 'Perolehan Tanah Badan Hukum / Akta Pelepasan Hak';
     noDokPendukung = 'NIB OSS 8120112233445 & Akta Pendirian PT No. 12 Tahun 2021';
-    penggunaan = 'Kawasan Komersial / Gudang Logistik';
+    penggunaan = serviceId === 's61' ? 'Lahan Sawah Eksisting' : 'Kawasan Komersial / Gudang Logistik';
   }
 
   const nama = isWnaService
@@ -225,9 +229,9 @@ export function buildDummyDataForService(
 
   const form: FormDataState = {
     nama,
-    nik: isWnaService ? '3273011208840009' : '3273011406820003',
+    nik: isWnaService ? 'S9844120E (Paspor/KITAS)' : '3273011406820003',
     umur: '44 Tahun',
-    agama: isWakafService ? 'Islam' : 'Islam',
+    agama: 'Islam',
     pekerjaan: isInstansiService
       ? 'Aparatur Sipil Negara (ASN)'
       : useBadanHukum
@@ -246,6 +250,8 @@ export function buildDummyDataForService(
       serviceId
     )
       ? ''
+      : ['s62', 's63', 's64'].includes(serviceId)
+      ? `SHMSRS No. 00128 / ${kel}`
       : `SHM No. 00412 / ${kel}`,
     luas: luasStr,
     nib: '10.02.04.01.00845',
@@ -278,10 +284,71 @@ export function buildDummyDataForService(
     pihakLain: ['s38', 's39', 's40', 's41'].includes(serviceId)
       ? 'PT Bank Nusantara (Persero) Tbk'
       : isWakafService
-      ? `Nazhir Masjid Al-Ikhlas ${kel}`
-      : 'Rina Kusuma, S.H. (Penerima Kuasa)',
+      ? `H. Abdurahman Hidayat (Wakif)`
+      : 'Rina Kusuma, S.H.',
     noDokPendukung,
     jenisHak,
+    ttl: `${loc.shortCity}, 14 Juni 1982`,
+    kewarganegaraan: isWnaService ? 'WNA (Singapura)' : 'WNI (Indonesia)',
+    email: 'pemohon.pertanahan@contoh.id',
+    noAhu: useBadanHukum ? 'AHU-0041822.AH.01.01.TAHUN 2021' : '',
+    aktaBh: useBadanHukum ? 'Akta Notaris No. 12 Tanggal 10 Mei 2021' : '',
+    nipKarpeg: isInstansiService || ['s35', 's36'].includes(serviceId) ? '19820614 200604 1 008' : '',
+    rencanaPenggunaan:
+      serviceId === 's61'
+        ? 'Pembangunan Fasilitas Pergudangan Pangan & Penggilingan Terpadu'
+        : penggunaan,
+    kbli: useBadanHukum || ['s59', 's61'].includes(serviceId) ? '68111 - Real Estat yang Dimiliki Sendiri atau Disewa' : '',
+    noPbt: '118/PBT/2026',
+    tglPbt: '10 Februari 2026',
+    unitLantaiHmsrs: ['s62', 's63', 's64', 's64b'].includes(serviceId) ? 'Tower A / Lantai 08 / Unit 08-12' : '',
+    luasDimohonRekonstruksi: serviceId === 's67' ? '280 m2' : '',
+    pihak1Nik: '3273025504880002',
+    pihak1Pekerjaan: ['s38', 's39', 's40', 's41'].includes(serviceId) ? 'Pimpinan Cabang Bank' : 'Advokat / Konsultan Pertanahan',
+    pihak1Alamat: `Jl. Ahmad Yani No. 19, Kel. ${kel}, Kec. ${kec}, ${kabKota}`,
+    tglDokPendukung: '14 Februari 2026',
+    kronologiPengaduan:
+      serviceId === 's51'
+        ? 'Permohonan peninjauan kembali nilai ZNT pada Zona 014 berdasarkan pembanding transaksi AJB sekitar lokasi tahun berjalan.'
+        : '',
+    noAiw: isWakafService ? `W2/018/KUA-${kec.replace(/\s+/g, '')}/2026` : '',
+    tglAiw: isWakafService ? '12 Februari 2026' : '',
+    noSkNazhir: isWakafService ? `B-044/KUA.${kec.replace(/\s+/g, '')}/BA.03.2/02/2026` : '',
+    tglSkNazhir: isWakafService ? '14 Februari 2026' : '',
+    nikWakif: isWakafService ? '3273010903650001' : '',
+    alamatWakif: isWakafService ? `Jl. Masjid Raya No. 7, Kel. ${kel}, Kec. ${kec}, ${kabKota}` : '',
+    nazhirLama: isWakafService ? 'Alm. H. Mahmud Syukur' : '',
+    noSkBwi: isWakafService ? '029/BWI/SK-NZH/II/2026' : '',
+    tglSkBwi: isWakafService ? '20 Februari 2026' : '',
+    boNama: useBadanHukum ? 'Ir. Wahyu Nugroho' : '',
+    boNik: useBadanHukum ? '3273011406820003' : '',
+    boAlamat: useBadanHukum ? `Jl. Merdeka No. 48, ${kabKota}` : '',
+    boKriteria: useBadanHukum ? 'Pemilik >25% saham dan pengendali utama korporasi (Pasal 4 ayat (1) Perpres 13/2018)' : '',
+    afiliasiNama: useBadanHukum ? 'Tidak ada perusahaan terafiliasi di grup usaha yang menguasai HGU melebihi batas maksimum' : '',
+    afiliasiAkta: '',
+    afiliasiBidangUsaha: '',
+    afiliasiTanah: '',
+    pejabatHpl: `Sekretaris Daerah ${loc.kabKotaLabel}`,
+    jabatanHpl: 'Pejabat Pemegang Hak Pengelolaan (HPL)',
+    noHpl: 'HPL No. 00004',
+    luasHplInduk: '250.000 m2',
+    noPbtInduk: '04/PBT-HPL/2022',
+    tglPbtInduk: '18 Agustus 2022',
+    nibInduk: '10.02.04.01.00012',
+    noPpt: '593/PPT-HPL/019/2026',
+    tglPpt: '22 Januari 2026',
+    notarisPpt: 'Dr. Hendriawan, S.H., M.Kn.',
+    kotaNotaris: loc.shortCity,
+    namaPpat: ['s1', 's3', 's4', 's5', 's6', 's38', 's40', 's63', 's64b'].includes(serviceId)
+      ? 'Hj. Ratna Sari, S.H., M.Kn.'
+      : '',
+    noSkPpat: ['s1', 's3', 's4', 's5', 's6', 's38', 's40', 's63', 's64b'].includes(serviceId)
+      ? '142/KEP-17.3/X/2019'
+      : '',
+    nilaiTransaksi: 'Rp 450.000.000',
+    nominalBphtbBayar: 'Rp 18.500.000',
+    kanalBphtb: `Bank Pembangunan Daerah / QRIS Bapenda ${loc.shortCity}`,
+    tglBayarBphtb: '13 Februari 2026',
   };
 
   // Pick default scheme if service has schemes

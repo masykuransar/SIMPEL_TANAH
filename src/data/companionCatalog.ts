@@ -85,28 +85,36 @@ export const COMPANION_CATALOG: Record<string, CompanionMeta> = {
 
   // Templat Standar Bawaan & Sync 2026
   sppfbt: {
-    title: 'Surat Pernyataan Penguasaan Fisik Bidang Tanah (11 Butir)',
-    reg: 'Permen ATR/BPN No. 18 Tahun 2021 & Permen No. 14 Tahun 2024',
+    title: 'Surat Pernyataan Penguasaan Fisik Bidang Tanah Perorangan (Lampiran I.E.1)',
+    reg: 'Lampiran I.E.1 Permen ATR/BPN No. 18 Tahun 2021',
+  },
+  sppfbt_aset_instansi: {
+    title: '[ASET] Surat Pernyataan Penguasaan Fisik Aset Instansi Pemerintah / BUMN / BUMD',
+    reg: 'Lampiran SE Menteri ATR/BPN No. 1855/15.1/IV/2016 jo. Pasal 34 & 115 Permen ATR/BPN No. 18 Tahun 2021',
   },
   akta_hgu: {
-    title: 'Surat Pernyataan Penguasaan Fisik / Kesiapan Akta Notariil HGU',
-    reg: 'Permen ATR/BPN No. 18 Tahun 2021',
+    title: 'Surat Pernyataan Penguasaan Fisik & 17 Klausul Wajib HGU Perorangan',
+    reg: 'Pasal 64 ayat (1) huruf g & Lampiran I.E.1 Permen ATR/BPN No. 18 Tahun 2021',
   },
   perintis: {
-    title: 'Surat Pernyataan Tanah Perintis / Reformasi Agraria (TORA)',
-    reg: 'Perpres No. 62 Tahun 2023',
+    title: 'Surat Pernyataan Kesanggupan Subjek Penerima Redistribusi Tanah (TORA)',
+    reg: 'UU No. 10 Tahun 2026 Pasal 27 & 36(4) jo. Perpres No. 62 Tahun 2023 & Juklak TORA 2026',
   },
   kepmen1339: {
-    title: 'Surat Pernyataan Rumah Tinggal (Peningkatan Hak ke HM)',
-    reg: 'Kepmen ATR/BPN No. 1339/SK-HK.02/X/2022',
+    title: 'Surat Pernyataan Rumah Tinggal / Ruko / Rukan (Peningkatan Hak ke HM)',
+    reg: 'Kepmen ATR/BPN No. 1339/SK-HK.02/X/2022 & Lampiran VIII Permen ATR/BPN No. 18 Tahun 2021',
   },
   keaslian: {
-    title: 'Surat Pernyataan Keaslian Dokumen & Pertanggungjawaban Mutlak',
-    reg: 'Standar Pelayanan Pertanahan Kantah ATR/BPN',
+    title: 'SPTJM Keaslian Dokumen & Kesesuaian Unggahan Elektronik (PDF ≥150 DPI)',
+    reg: 'Permen ATR/BPN No. 3 Tahun 2023 Pasal 8(2), 23(2), 25(4) & Standar Pelayanan Kantah',
+  },
+  sppkd_perintis_1803: {
+    title: '[PERINTIS] Surat Pernyataan Pertanggungjawaban Keabsahan Data & Dokumen Elektronik PPAT',
+    reg: 'Kepmen ATR/BPN No. 1803/SK-HR.01/VIII/2026 Bab IV.A.5 & Bab VIII.A.12',
   },
   blokir13: {
     title: 'Formulir Permohonan & Pernyataan Pencatatan Blokir (Klausul Hapus 30 Hari)',
-    reg: 'Pasal 6 & Pasal 13 Permen ATR/BPN No. 13 Tahun 2017',
+    reg: 'Pasal 4 ayat (2), Pasal 6, & Pasal 13 Permen ATR/BPN No. 13 Tahun 2017',
   },
   hilang: {
     title: 'Surat Pernyataan Sertipikat Hilang di Bawah Sumpah',
@@ -114,7 +122,7 @@ export const COMPANION_CATALOG: Record<string, CompanionMeta> = {
   },
   kuasa: {
     title: 'Surat Kuasa Pengurusan Berkas Pertanahan',
-    reg: 'PMNA/Ka.BPN No. 3 Tahun 1997',
+    reg: 'PMNA/Ka.BPN No. 3 Tahun 1997 jo. SE Ka.BPN No. 500-1731 (2011)',
   },
   pernyataan_merger: {
     title: 'Surat Pernyataan Penggabungan (Merger) Bidang Tanah',
@@ -133,8 +141,16 @@ export const COMPANION_CATALOG: Record<string, CompanionMeta> = {
     reg: 'Lampiran I Permen ATR/BPN No. 14 Tahun 2024',
   },
   sppfbt_mha_14: {
-    title: '[MHA-2] SPPFBT Kelompok Anggota Masyarakat Hukum Adat (10 Butir Resmi)',
-    reg: 'Lampiran V Permen ATR/BPN No. 14 Tahun 2024',
+    title: '[MHA-2] SPPFBT Kelompok Anggota Masyarakat Hukum Adat (12 Butir Resmi)',
+    reg: 'Lampiran V.B Permen ATR/BPN No. 14 Tahun 2024',
+  },
+  permohonan_hpl_ulayat_14: {
+    title: '[MHA-3] Surat Permohonan HPL Atas Tanah Ulayat & Kerangka DP3T MHA',
+    reg: 'Lampiran III.A & Lampiran III.B Permen ATR/BPN No. 14 Tahun 2024',
+  },
+  sppfbt_kesatuan_mha_14: {
+    title: '[MHA-4] SPPFBT Kesatuan Masyarakat Hukum Adat — HPL Tanah Ulayat (12 Butir Resmi)',
+    reg: 'Pasal 18 ayat (3) huruf f & Lampiran III.C Permen ATR/BPN No. 14 Tahun 2024',
   },
   formulir_pengaduan_4: {
     title: '[PGD] Formulir Pengaduan Layanan / Kasus Pertanahan',
@@ -154,7 +170,7 @@ export const COMPANION_CATALOG: Record<string, CompanionMeta> = {
   },
   pernyataan_perairan_198: {
     title: '[AIR] Surat Pernyataan Penguasaan Wilayah Perairan Turun-Temurun ≥20 Tahun',
-    reg: 'Pasal 198 ayat (2) Permen ATR/BPN No. 18 Tahun 2021',
+    reg: 'Pasal 198 ayat (2) Permen ATR/BPN No. 18 Tahun 2021 jo. SE HT.03/757/VI/2022',
   },
   persetujuan_tora_bbt_lamp3: {
     title: '[TORA-3] Surat Pernyataan Persetujuan Subjek TORA di atas HPL Badan Bank Tanah (Individual)',
@@ -181,7 +197,7 @@ export const COMPANION_CATALOG: Record<string, CompanionMeta> = {
     reg: 'Surat Dirjen SPPR No. B/UK.01.01/40-300.14/III/2026 (3 Maret 2026)',
   },
   pernyataan_kurang_bayar_bphtb: {
-    title: '[BPHTB-16] Surat Pernyataan Kesediaan Membayar Kekurangan Bayar BPHTB',
-    reg: 'SEB ATR/BPN No. 16/SE-HR.01/VIII/2026 & Mendagri No. 900.1.13.1/5782/SJ',
+    title: '[BPHTB-16] Surat Pernyataan Kesediaan Membayar Kekurangan Bayar BPHTB (8 Butir Resmi)',
+    reg: 'Lampiran SEB ATR/BPN No. 16/SE-HR.01/VIII/2026 & Mendagri No. 900.1.13.1/5782/SJ',
   },
 };

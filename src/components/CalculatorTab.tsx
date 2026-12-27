@@ -32,6 +32,8 @@ import {
   calculateTakAndPpat,
   formatRp,
   type PnbpJenisKey,
+  type PnbpPeruntukanKey,
+  type PphTarifMode,
   type TakCalcInput,
 } from '../logic/calculators';
 import { computeSketchStats, haversineM } from '../logic/geometry';
@@ -55,8 +57,10 @@ const PNBP_OPTIONS: Array<{ value: PnbpJenisKey; label: string }> = [
   { value: 'konstatasi', label: 'Petugas Konstatasi (50% x Tpa)' },
   { value: 'daftar_pertama', label: 'Pendaftaran Pertama Kali Perorangan / HPL (Rp50.000)' },
   { value: 'daftar_pertama_bh', label: 'Pendaftaran SK Badan Hukum / HMSRS Non-Subsidi (Rp100.000)' },
-  { value: 'balik_nama', label: 'Peralihan / Balik Nama Hak (1 permil x Nilai + Rp50.000)' },
   { value: 'perpanjangan', label: 'Perpanjangan / Pembaruan Hak di atas TN (2 permil x Nilai + Rp100.000)' },
+  { value: 'balik_nama', label: 'Peralihan / Balik Nama Hak (1 permil x Nilai + Rp50.000)' },
+  { value: 'apht_perumahan_sederhana', label: 'Pendaftaran APHT / HT (Rp0 s.d. Rp250 Juta Program Perumahan Sederhana)' },
+  { value: 'ganti_nazhir', label: 'Pendaftaran Penggantian Nazhir Tanah Wakaf (Rp0 — Pasal 23 PP 128/2015)' },
 ];
 
 export const CalculatorTab: React.FC<CalculatorTabProps> = ({
@@ -72,6 +76,9 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
   const [hsbku, setHsbku] = useState<number>(80000);
   const [hsbkpa, setHsbkpa] = useState<number>(67000);
   const [keringananKey, setKeringananKey] = useState<string>('normal');
+  const [peruntukan, setPeruntukan] = useState<PnbpPeruntukanKey>('rumah_tinggal');
+  const [pphMode, setPphMode] = useState<PphTarifMode>('normal_25');
+  const [bebasJasaPpatSktm, setBebasJasaPpatSktm] = useState<boolean>(false);
   const [npop, setNpop] = useState<number>(350000000);
   const [npoptkp, setNpoptkp] = useState<number>(80000000);
 
@@ -158,8 +165,11 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
         keringananKey,
         npop,
         npoptkp,
+        provinsi: state.form.provinsi,
+        peruntukan,
+        pphMode,
       }),
-    [jenis, luas, hsbku, hsbkpa, keringananKey, npop, npoptkp]
+    [jenis, luas, hsbku, hsbkpa, keringananKey, npop, npoptkp, state.form.provinsi, peruntukan, pphMode]
   );
 
   const takResult = useMemo(
@@ -172,12 +182,28 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
         malam,
         inapMode,
         hotelCap,
+        uangHarianLuarKota: loc.sbmUangHarianLuarKota,
         rapatOrang,
         diminta,
         pakaiSimpul,
         npop,
+        bebasJasaPpatSktm,
       }),
-    [takMode, transMode, petugas, hari, malam, inapMode, hotelCap, rapatOrang, diminta, pakaiSimpul, npop]
+    [
+      takMode,
+      transMode,
+      petugas,
+      hari,
+      malam,
+      inapMode,
+      hotelCap,
+      loc.sbmUangHarianLuarKota,
+      rapatOrang,
+      diminta,
+      pakaiSimpul,
+      npop,
+      bebasJasaPpatSktm,
+    ]
   );
 
   useEffect(() => {
@@ -425,7 +451,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
               Simulasi PNBP, Pajak (BPHTB &amp; PPh), TAK &amp; Jasa PPAT
             </h1>
             <p className="mt-0.5 text-sm text-slate-600 hc-muted">
-              Acuan PP 128/2015, Permen ATR/BPN 25/2016, PMK 32/2025 (SBM TA 2026 Indonesia), dan Permen ATR/BPN 33/2021.
+              Acuan PP 128/2015, Permen ATR/BPN 25/2016, PP 34/2016, PMK 32/2025 (SBM TA 2026 Indonesia), dan Permen ATR/BPN 33/2021.
             </p>
           </div>
           {formLuasM2 > 0 && (
@@ -532,6 +558,36 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                 </p>
               </div>
 
+              {(keringananKey === 'tidak_mampu' || keringananKey === 'veteran_pensiunan') && (
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                    Peruntukan / Lokasi Lahan Keringanan ({loc.isPulauJawa ? 'Pulau Jawa' : 'Luar Pulau Jawa'}{loc.provinsi ? ` — ${loc.provinsi}` : ''})
+                  </label>
+                  <select
+                    value={peruntukan}
+                    onChange={(e) => setPeruntukan(e.target.value as PnbpPeruntukanKey)}
+                    className="h-11 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[var(--action-primary)]"
+                  >
+                    <option value="rumah_tinggal">
+                      Rumah Tinggal / Perkotaan (Maks. {keringananKey === 'tidak_mampu' ? (loc.isPulauJawa ? '200 m²' : '600 m²') : '600 m²'})
+                    </option>
+                    {keringananKey === 'tidak_mampu' && (
+                      <>
+                        <option value="pertanian">
+                          Pertanian (Maks. {loc.isPulauJawa ? '1 Ha / 10.000 m²' : '2 Ha / 20.000 m²'})
+                        </option>
+                        <option value="perkebunan">
+                          Perkebunan (Maks. {loc.isPulauJawa ? '2 Ha / 20.000 m²' : '4 Ha / 40.000 m²'})
+                        </option>
+                      </>
+                    )}
+                    {keringananKey === 'veteran_pensiunan' && (
+                      <option value="pedesaan">Pedesaan (Maks. 2.000 m² — Pasal 4 huruf d)</option>
+                    )}
+                  </select>
+                </div>
+              )}
+
               <div>
                 <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                   Nilai Transaksi / NPOP / ZNT (Rp)
@@ -560,11 +616,29 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                 />
               </div>
 
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                  Skema Tarif PPh Final Pengalihan Hak (PP 34/2016)
+                </label>
+                <select
+                  value={pphMode}
+                  onChange={(e) => setPphMode(e.target.value as PphTarifMode)}
+                  className="h-11 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[var(--action-primary)]"
+                >
+                  <option value="normal_25">2,5% — Pengalihan Hak Umum (PP 34/2016 Pasal 2 ayat 1 huruf a)</option>
+                  <option value="rumah_sederhana_1">1,0% — Rumah Sederhana &amp; Rusun Sederhana oleh Pengembang (Pasal 2 ayat 1 huruf b)</option>
+                  <option value="pengadaan_0">0,0% — Pengadaan Tanah bagi Pembangunan untuk Kepentingan Umum (Pasal 2 ayat 1 huruf c)</option>
+                  <option value="skb_bebas">Rp0 — Dikecualikan / SKB (Waris, Hibah Keluarga Sedarah/Keagamaan/Sosial — Pasal 6)</option>
+                </select>
+              </div>
+
               {pnbpResult.scopeMismatch && (
                 <div className="flex items-start gap-2 rounded-md border border-[var(--state-warning-border)] bg-[var(--state-warning-bg)] p-3 text-xs text-amber-950 sm:col-span-2 hc-alert">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--state-warning)]" aria-hidden="true" />
                   <div>
-                    Kategori keringanan ini khusus Pendaftaran Tanah Pertama Kali (Pasal 2 Permen 25/2016). Untuk layanan pemeliharaan data ini, simulasi tetap memakai tarif normal 100%.
+                    {keringananKey === 'instansi_pasal8'
+                      ? 'Kategori Pasal 8 Permen 25/2016 hanya membebaskan layanan Pemeliharaan Data Pendaftaran Tanah, Informasi Pertanahan, & P3MB/Prk.5. Untuk layanan pengukuran/pendaftaran pertama kali, gunakan kategori Instansi Non-Profit (Pasal 3) atau tarif normal.'
+                      : 'Kategori keringanan ini khusus Pengukuran, Pemeriksaan Tanah, & Pendaftaran Tanah Pertama Kali termasuk Perpanjangan Hak (Pasal 2 & 6 Permen 25/2016 jo. Pasal 15(a) PP 128/2015). Untuk jenis layanan yang dipilih, simulasi memakai tarif normal 100%.'}
                   </div>
                 </div>
               )}
@@ -573,7 +647,8 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                 <div className="flex items-start gap-2 rounded-md border border-[var(--state-critical-border)] bg-[var(--state-critical-bg)] p-3 text-xs text-red-950 sm:col-span-2 hc-alert">
                   <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--state-critical)]" aria-hidden="true" />
                   <div>
-                    Luas bidang ({luas.toLocaleString('id-ID')} m²) melebihi batas maksimum kategori ini ({pnbpResult.rule.maxM2?.toLocaleString('id-ID')} m²). Kelebihan luas dikenai tarif normal.
+                    Luas bidang ({luas.toLocaleString('id-ID')} m²) melebihi batas maksimum kategori ini di{' '}
+                    {loc.isPulauJawa ? 'Pulau Jawa' : 'Luar Pulau Jawa'} ({pnbpResult.effectiveMaxM2?.toLocaleString('id-ID')} m²). Kelebihan luas dikenai tarif normal.
                   </div>
                 </div>
               )}
@@ -716,15 +791,13 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
 
               <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-600 hc-muted">
-                  PPh Final (2,5%)
+                  PPh Final
                 </div>
                 <div className="font-mono-num mt-1 text-lg font-bold text-slate-900">
                   {npop > 0 ? formatRp(pnbpResult.pph) : '-'}
                 </div>
                 <p className="mt-1 text-xs text-slate-600 hc-muted">
-                  {npop > 0
-                    ? 'Ditanggung penjual (PP 34/2016).'
-                    : 'Isi nilai NPOP untuk menghitung.'}
+                  {npop > 0 ? pnbpResult.pphRateLabel : 'Isi nilai NPOP untuk menghitung.'}
                 </p>
               </div>
             </div>
@@ -736,13 +809,22 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                 <span>Plafon Maks. Jasa PPAT (Permen 33/2021)</span>
               </div>
               <div className="font-mono-num mt-1 text-lg font-bold text-slate-900">
-                {npop > 0 ? formatRp(takResult.ppatCap) : '-'}
+                {bebasJasaPpatSktm ? formatRp(0) : npop > 0 ? formatRp(takResult.ppatCap) : '-'}
               </div>
               <p className="mt-1 text-xs text-slate-600 hc-muted">
-                {npop > 0
+                {bebasJasaPpatSktm || npop > 0
                   ? takResult.ppatNote
                   : 'Isi nilai transaksi / NPOP untuk melihat plafon PPAT.'}
               </p>
+              <label className="mt-2.5 flex cursor-pointer items-center gap-2 rounded border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-medium text-slate-800 hc-card">
+                <input
+                  type="checkbox"
+                  checked={bebasJasaPpatSktm}
+                  onChange={(e) => setBebasJasaPpatSktm(e.target.checked)}
+                  className="h-4 w-4 shrink-0 rounded accent-[var(--action-primary)]"
+                />
+                <span>Pemohon Tidak Mampu / SKTM — Wajib Bebas Biaya Jasa PPAT Rp0 (Pasal 2 Permen 33/2021)</span>
+              </label>
             </div>
           </div>
         </div>
@@ -756,7 +838,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                 2. Uji Kewajaran TAK (Bukan PNBP, Pasal 21 PP 128/2015)
               </h2>
               <p className="mt-0.5 text-xs text-slate-600 hc-muted">
-                Acuan SBM TA 2026 {loc.provinsi ? `Provinsi ${loc.provinsi}` : 'Nasional'} (PMK 32/2025). Titik asal otomatis dari Kantor Pertanahan pilihan atau terdekat.
+                Acuan SBM TA 2026 {loc.provinsi ? `Provinsi ${loc.provinsi}` : 'Nasional'} (PMK 32/2025 · UH Luar Kota {formatRp(loc.sbmUangHarianLuarKota)}/OH). Titik asal otomatis dari Kantor Pertanahan pilihan atau terdekat.
               </p>
             </div>
             <button
@@ -874,7 +956,9 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                   >
                     <option value="dalam_kota_le8">Dalam Kota s.d. 8 Jam (Transpor Rp170rb/OH)</option>
                     <option value="dalam_kota_gt8">Dalam Kota &gt; 8 Jam (UH Rp150rb + Transpor)</option>
-                    <option value="luar_kota_mdo_btg">Luar Kota / Perjalanan Dinas Kanwil</option>
+                    <option value="luar_kota_mdo_btg">
+                      Luar Kota / Perjalanan Dinas Kanwil (UH {formatRp(loc.sbmUangHarianLuarKota)}/OH)
+                    </option>
                     <option value="medan_khusus">Medan Khusus / Kepulauan / Moda Laut</option>
                   </select>
                 </div>
@@ -950,7 +1034,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                       step={50000}
                       value={hotelCap}
                       onChange={(e) => setHotelCap(Math.max(0, Number(e.target.value) || 0))}
-                      aria-label="Plafon Hotel Sulut per malam"
+                      aria-label={`Plafon Hotel ${loc.provinsi || 'Provinsi'} per malam`}
                       className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-2.5 text-sm"
                     />
                   </div>
@@ -993,7 +1077,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                     className="h-4 w-4 shrink-0 rounded accent-[var(--action-primary)]"
                   />
                   <span>
-                    Tambahkan Transpor dari/ke Pelabuhan atau Terminal Simpul Sulut (Rp134.000 x 2 PP/petugas)
+                    Tambahkan Transpor dari/ke Pelabuhan atau Terminal Simpul {loc.provinsi || 'Setempat'} (Rp134.000 x 2 PP/petugas)
                   </span>
                 </label>
               </div>

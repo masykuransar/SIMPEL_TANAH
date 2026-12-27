@@ -333,3 +333,70 @@ export function findProvince(name: string | undefined | null): ProvinceEntry | n
     null
   );
 }
+
+/**
+ * 6 Provinsi di Pulau Jawa (Pasal 4 huruf a Permen ATR/BPN 25/2016).
+ * Catatan penting: Provinsi Bali berada di LUAR Pulau Jawa (batas rumah tinggal 600 m², pertanian 2 Ha, perkebunan 4 Ha),
+ * meskipun untuk pelimpahan kewenangan HGU Badan Hukum (Permen 9/2025 Pasal 4A & 6) Bali digabung dalam Jawa-Bali.
+ */
+export const PULAU_JAWA_PROVINCES = [
+  'DKI Jakarta',
+  'Banten',
+  'Jawa Barat',
+  'Jawa Tengah',
+  'DI Yogyakarta',
+  'Jawa Timur',
+] as const;
+
+export function isProvinceOnPulauJawa(provinsi: string | undefined | null): boolean {
+  const found = findProvince(provinsi);
+  if (!found) return false;
+  return (PULAU_JAWA_PROVINCES as readonly string[]).includes(found.name);
+}
+
+export interface WnaMinPriceInfo {
+  provinsiLabel: string;
+  tapakRp: number;
+  sarusunRp: number;
+  diasporaTapakRp: number;
+  diasporaSarusunRp: number;
+}
+
+/**
+ * Batasan Harga Minimal Rumah Tunggal (Tapak) & Satuan Rumah Susun Komersial bagi Orang Asing / WNA
+ * sesuai Kepmen ATR/Kepala BPN Nomor 1241/SK-HK.02/IX/2022 (dan 75% bagi Diaspora).
+ */
+export function getWnaMinPriceInfo(provinsi: string | undefined | null): WnaMinPriceInfo {
+  const found = findProvince(provinsi);
+  const name = found ? found.name : '';
+
+  const tier5M = [
+    'DKI Jakarta',
+    'Banten',
+    'Jawa Barat',
+    'Jawa Tengah',
+    'DI Yogyakarta',
+    'Jawa Timur',
+    'Bali',
+  ];
+  const tier3M = ['Nusa Tenggara Barat'];
+  const tier2M = ['Sumatera Utara', 'Kalimantan Timur', 'Sulawesi Selatan', 'Kepulauan Riau'];
+
+  let tapakRp = 1_000_000_000;
+  if (tier5M.includes(name)) tapakRp = 5_000_000_000;
+  else if (tier3M.includes(name)) tapakRp = 3_000_000_000;
+  else if (tier2M.includes(name)) tapakRp = 2_000_000_000;
+
+  let sarusunRp = 1_000_000_000;
+  if (name === 'DKI Jakarta') sarusunRp = 3_000_000_000;
+  else if (tier5M.includes(name)) sarusunRp = 2_000_000_000;
+
+  return {
+    provinsiLabel: name || 'Daerah/Provinsi Lainnya',
+    tapakRp,
+    sarusunRp,
+    diasporaTapakRp: Math.round(tapakRp * 0.75),
+    diasporaSarusunRp: Math.round(sarusunRp * 0.75),
+  };
+}
+

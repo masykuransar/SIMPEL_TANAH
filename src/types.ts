@@ -46,6 +46,58 @@ export interface FormDataState {
   pihakLain: string;
   noDokPendukung: string;
   jenisHak: string;
+  // Kolom kontekstual surat pendamping & identitas bebas tabrakan alias
+  ttl: string;
+  kewarganegaraan: string;
+  email: string;
+  noAhu: string;
+  aktaBh: string;
+  nipKarpeg: string;
+  rencanaPenggunaan: string;
+  kbli: string;
+  noPbt: string;
+  tglPbt: string;
+  unitLantaiHmsrs: string;
+  luasDimohonRekonstruksi: string;
+  pihak1Nik: string;
+  pihak1Pekerjaan: string;
+  pihak1Alamat: string;
+  tglDokPendukung: string;
+  kronologiPengaduan: string;
+  noAiw: string;
+  tglAiw: string;
+  noSkNazhir: string;
+  tglSkNazhir: string;
+  nikWakif: string;
+  alamatWakif: string;
+  nazhirLama: string;
+  noSkBwi: string;
+  tglSkBwi: string;
+  boNama: string;
+  boNik: string;
+  boAlamat: string;
+  boKriteria: string;
+  afiliasiNama: string;
+  afiliasiAkta: string;
+  afiliasiBidangUsaha: string;
+  afiliasiTanah: string;
+  pejabatHpl: string;
+  jabatanHpl: string;
+  noHpl: string;
+  luasHplInduk: string;
+  noPbtInduk: string;
+  tglPbtInduk: string;
+  nibInduk: string;
+  noPpt: string;
+  tglPpt: string;
+  notarisPpt: string;
+  kotaNotaris: string;
+  namaPpat: string;
+  noSkPpat: string;
+  nilaiTransaksi: string;
+  nominalBphtbBayar: string;
+  kanalBphtb: string;
+  tglBayarBphtb: string;
 }
 
 export interface SketchPoint {

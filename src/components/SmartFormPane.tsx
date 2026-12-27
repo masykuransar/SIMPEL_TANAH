@@ -106,6 +106,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
       ? 'Centang kondisi yang berlaku dan periksa daftar syarat loket.'
       : '';
   const [showAdvancedParty, setShowAdvancedParty] = useState(false);
+  const [showContextualFields, setShowContextualFields] = useState(true);
   const [expandedAlerts, setExpandedAlerts] = useState<Record<number, boolean>>({});
   const [wnaBidangCount, setWnaBidangCount] = useState(1);
 
@@ -115,6 +116,48 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
   const mapEnabled = isMapEnabledService(srv.id);
   const mapProfile = MAP_SERVICE_PROFILES[srv.id];
   const isTakService = TAK_FIELD_SERVICES.includes(srv.id);
+  const isHmsrsService = ['s62', 's63', 's64', 's64b'].includes(srv.id);
+
+  // Contextual companion field groups (only shown when relevant companion templates are active)
+  const compSet = useMemo(() => new Set(companions), [companions]);
+  const ctxKuasaOrPihak1 = useMemo(
+    () =>
+      [
+        'kuasa',
+        'pernyataan_perkara_126',
+        'kesediaan_pelepasan_ptp',
+        'nazhir_sementara_tora',
+        'blokir13',
+        'pernyataan_ganti_nama',
+      ].some((k) => compSet.has(k)),
+    [compSet]
+  );
+  const ctxWakaf = compSet.has('pernyataan_wakaf_nazhir') || compSet.has('persetujuan_ganti_nazhir');
+  const ctxBoAfiliasi = compSet.has('pernyataan_bo_hgu');
+  const ctxHplInduk = compSet.has('pelepasan_sebagian_hpl');
+  const ctxPpatElektronik = compSet.has('pernyataan_htel_lamp1') || compSet.has('sppkd_perintis_1803');
+  const ctxKbli = compSet.has('rencana_ptp') || compSet.has('permohonan_lsd_lamp6');
+  const ctxKronologi =
+    compSet.has('formulir_pengaduan_4') ||
+    compSet.has('keberatan_znt_2026') ||
+    compSet.has('formulir_ppid_32');
+  const ctxRekonstruksi = compSet.has('pernyataan_rekonstruksi_17');
+  const ctxBphtb16 = compSet.has('pernyataan_kurang_bayar_bphtb');
+  const hasAnyContextualGroup =
+    ctxKuasaOrPihak1 ||
+    ctxWakaf ||
+    ctxBoAfiliasi ||
+    ctxHplInduk ||
+    ctxPpatElektronik ||
+    ctxKbli ||
+    ctxKronologi ||
+    ctxRekonstruksi ||
+    ctxBphtb16;
+
+  // Age check per SE Menteri ATR/BPN No. 4/SE/I/2015
+  const umurMatch = f.umur.trim().match(/\d+/);
+  const umurNum = umurMatch ? parseInt(umurMatch[0], 10) : null;
+  const isUnderageApplicant = umurNum !== null && umurNum > 0 && umurNum < 18 && !f.namaBH.trim();
 
   // Core 6-field readiness progress
   const coreFields = [f.nama, f.nik, f.alamat, f.kec, f.kel, f.luas];
@@ -690,6 +733,11 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 placeholder="Contoh: 42 Tahun"
                 className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
+              {isUnderageApplicant && (
+                <p className="mt-1 text-[11px] font-medium text-amber-700">
+                  Pemohon perorangan wajib dewasa ≥18 tahun atau sudah kawin; di bawah umur wajib diwakili wali sah (SE 4/SE/I/2015).
+                </p>
+              )}
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-800">Agama</label>
@@ -705,6 +753,32 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 <option value="Hindu">Hindu</option>
                 <option value="Buddha">Buddha</option>
                 <option value="Khonghucu">Khonghucu</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                Tempat / Tanggal Lahir
+              </label>
+              <input
+                type="text"
+                value={f.ttl}
+                onChange={(e) => onFormChange('ttl', e.target.value)}
+                placeholder="Contoh: Bandung, 14 Mei 1984"
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                Kewarganegaraan
+              </label>
+              <select
+                value={f.kewarganegaraan || 'WNI'}
+                onChange={(e) => onFormChange('kewarganegaraan', e.target.value)}
+                className="h-11 w-full min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-3 text-sm focus:border-[#183a63]"
+              >
+                <option value="WNI">Warga Negara Indonesia (WNI)</option>
+                <option value="WNA">Warga Negara Asing (WNA)</option>
               </select>
             </div>
 
@@ -738,6 +812,19 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                   {hpStatus.msg}
                 </p>
               )}
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                Alamat E-mail (Domisili Elektronik)
+              </label>
+              <input
+                type="email"
+                value={f.email}
+                onChange={(e) => onFormChange('email', e.target.value)}
+                placeholder="pemohon@contoh.id (opsional, wajib untuk HT-el / PERINTIS / PPID)"
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
+              />
             </div>
 
             <div className="sm:col-span-2">
@@ -941,13 +1028,13 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
 
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-800">
-                NIB / Nomor SU / GS
+                NIB Bidang Tanah
               </label>
               <input
                 type="text"
                 value={f.nib}
                 onChange={(e) => onFormChange('nib', e.target.value)}
-                placeholder="Contoh: NIB 18.02.01.01.00456"
+                placeholder="Contoh: 18.02.01.01.00456"
                 className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
@@ -973,16 +1060,68 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
 
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                Nomor PBT / Surat Ukur (opsional)
+              </label>
+              <input
+                type="text"
+                value={f.noPbt}
+                onChange={(e) => onFormChange('noPbt', e.target.value)}
+                placeholder="Contoh: PBT No. 45/2026"
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                Tanggal PBT / Surat Ukur (opsional)
+              </label>
+              <input
+                type="date"
+                value={f.tglPbt}
+                onChange={(e) => onFormChange('tglPbt', e.target.value)}
+                className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
+              />
+            </div>
+
+            {(isHmsrsService || Boolean(f.unitLantaiHmsrs)) && (
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                  Nomor Unit, Lantai &amp; Tower Satuan Rumah Susun (HMSRS)
+                </label>
+                <input
+                  type="text"
+                  value={f.unitLantaiHmsrs}
+                  onChange={(e) => onFormChange('unitLantaiHmsrs', e.target.value)}
+                  placeholder="Contoh: Tower A, Lantai 12, Unit 1208 (NPP / Pertelaan)"
+                  className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 Penggunaan Tanah Saat Ini
               </label>
               <input
                 type="text"
                 value={f.penggunaan}
                 onChange={(e) => onFormChange('penggunaan', e.target.value)}
-                placeholder="Rumah Tinggal / Kebun / Usaha / Ruko"
+                placeholder="Rumah Tinggal / Sawah / Kebun / Ruko"
                 className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                Rencana Penggunaan / Pemanfaatan
+              </label>
+              <input
+                type="text"
+                value={f.rencanaPenggunaan}
+                onChange={(e) => onFormChange('rencanaPenggunaan', e.target.value)}
+                placeholder="Kosongkan bila sama dengan penggunaan saat ini"
+                className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
+              />
+            </div>
+
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 Dasar Perolehan / Alas Hak
@@ -995,7 +1134,6 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
-
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-800">
                 Diperoleh Dari (Pemilik Sebelumnya)
@@ -1008,16 +1146,17 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                 className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
               />
             </div>
-            <div>
+
+            <div className="sm:col-span-2">
               <label className="mb-1.5 block text-sm font-semibold text-slate-800">
-                Tahun Mulai Menguasai &amp; Tanggal Surat
+                Tahun Mulai Menguasai &amp; Tanggal Surat Permohonan
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="text"
                   value={f.tahunKuasai}
                   onChange={(e) => onFormChange('tahunKuasai', e.target.value)}
-                  placeholder="Tahun (mis. 2002)"
+                  placeholder="Tahun mulai kuasai (mis. 2002)"
                   className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
                 />
                 <input
@@ -1107,7 +1246,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
           </div>
         </div>
 
-        {/* Collapsible: Badan Hukum / Instansi / Pihak Khusus */}
+        {/* Collapsible: Badan Hukum / Instansi / Pihak Khusus (Bebas Tabrakan Alias NPWP / AHU / NIP) */}
         <div className="overflow-hidden rounded-lg border border-slate-200 bg-white hc-card">
           <button
             type="button"
@@ -1116,7 +1255,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
           >
             <span className="flex items-center gap-2">
               <Building2 className="h-4 w-4 text-[#183a63]" />
-              <span>Data Tambahan: Badan Hukum / Kuasa / Bank / Nomor Akta</span>
+              <span>Data Tambahan: Badan Hukum / Instansi / Kuasa / Nomor Akta (Terpisah NPWP · AHU · NIP)</span>
             </span>
             {showAdvancedParty ? (
               <ChevronDown className="h-4 w-4 text-slate-400" />
@@ -1135,7 +1274,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                   type="text"
                   value={f.namaBH}
                   onChange={(e) => onFormChange('namaBH', e.target.value)}
-                  placeholder="PT / Yayasan / Pemkot / BUMN"
+                  placeholder="PT / Yayasan / Pemda / BUMN / Kesatuan MHA"
                   className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
                 />
               </div>
@@ -1147,7 +1286,7 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                   type="text"
                   value={f.jabatan}
                   onChange={(e) => onFormChange('jabatan', e.target.value)}
-                  placeholder="Direktur Utama / Ketua / Kepala Dinas"
+                  placeholder="Direktur Utama / Ketua Adat / Kepala Dinas"
                   className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
                 />
               </div>
@@ -1163,32 +1302,686 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
               </div>
               <div>
                 <label className="mb-1.5 block text-sm font-semibold text-slate-800">
-                  Pihak Lain (Kreditur / Penerima Kuasa / Nazhir)
+                  Nomor SK Pengesahan BH / AHU
+                </label>
+                <input
+                  type="text"
+                  value={f.noAhu}
+                  onChange={(e) => onFormChange('noAhu', e.target.value)}
+                  placeholder="AHU-xxxxx.AH.01.01.Tahun xxxx"
+                  className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                  Akta Pendirian / Perubahan BH (No. &amp; Tgl.)
+                </label>
+                <input
+                  type="text"
+                  value={f.aktaBh}
+                  onChange={(e) => onFormChange('aktaBh', e.target.value)}
+                  placeholder="Akta No. 08 tgl. 12 Januari 2020"
+                  className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                  NIP / NRP / Karpeg (ASN / Pejabat Aset)
+                </label>
+                <input
+                  type="text"
+                  value={f.nipKarpeg}
+                  onChange={(e) => onFormChange('nipKarpeg', e.target.value)}
+                  placeholder="1980xxxxxxxxxxxxxx"
+                  className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                  Nama Pihak Lain (Penerima Kuasa / Pemilik Asal / Wakif / Pemegang HPL / Debitur)
                 </label>
                 <input
                   type="text"
                   value={f.pihakLain}
                   onChange={(e) => onFormChange('pihakLain', e.target.value)}
-                  placeholder="Nama penerima kuasa / kreditur bank / nazhir"
+                  placeholder="Nama lengkap pihak kedua / penerima kuasa / pemegang HPL"
                   className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
                 />
               </div>
-              <div className="sm:col-span-2">
+              <div>
                 <label className="mb-1.5 block text-sm font-semibold text-slate-800">
-                  Nomor Dokumen Pendukung (Akta / SK / Putusan / Laporan Polisi / AIW)
+                  Nomor Dokumen Pendukung (Akta / SK / Perkara / AIW)
                 </label>
                 <input
                   type="text"
                   value={f.noDokPendukung}
                   onChange={(e) => onFormChange('noDokPendukung', e.target.value)}
-                  placeholder="Contoh: AJB No. 12/2026 tanggal 10 Maret 2026"
+                  placeholder="Contoh: AJB No. 12/2026"
                   className="h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-800">
+                  Tanggal Dokumen Pendukung
+                </label>
+                <input
+                  type="date"
+                  value={f.tglDokPendukung}
+                  onChange={(e) => onFormChange('tglDokPendukung', e.target.value)}
+                  className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#183a63]"
                 />
               </div>
             </div>
           )}
         </div>
         </>
+        )}
+
+        {/* Collapsible: Detail Kontekstual Surat Pendamping Aktif (bebas tabrakan alias) */}
+        {(showData || showSyarat) && hasAnyContextualGroup && (
+          <div className="overflow-hidden rounded-lg border border-[#183a63]/30 bg-white hc-card">
+            <button
+              type="button"
+              onClick={() => setShowContextualFields((v) => !v)}
+              className="flex w-full items-center justify-between bg-[#183a63]/[0.04] px-4 py-3 text-left text-xs font-bold text-[#183a63] hover:bg-[#183a63]/[0.08]"
+            >
+              <span className="flex items-center gap-2">
+                <FileCheck2 className="h-4 w-4 shrink-0 text-[#183a63]" />
+                <span>Detail Kontekstual Surat Pendamping Aktif (Otomatis Menyesuaikan Formulir)</span>
+              </span>
+              {showContextualFields ? (
+                <ChevronDown className="h-4 w-4 text-[#183a63]" />
+              ) : (
+                <ChevronRight className="h-4 w-4 text-[#183a63]" />
+              )}
+            </button>
+
+            {showContextualFields && (
+              <div className="space-y-4 border-t border-slate-200 p-4">
+                {ctxKuasaOrPihak1 && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="sm:col-span-2 text-xs font-bold uppercase tracking-wide text-slate-600">
+                      Identitas Penerima Kuasa / Pihak Pertama / Pemilik Asal
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Nama Lengkap Pihak Terkait
+                      </label>
+                      <input
+                        type="text"
+                        value={f.pihakLain}
+                        onChange={(e) => onFormChange('pihakLain', e.target.value)}
+                        placeholder="Nama Penerima Kuasa / Pemilik Asal / Debitur"
+                        className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        NIK Pihak Terkait
+                      </label>
+                      <input
+                        type="text"
+                        value={f.pihak1Nik}
+                        onChange={(e) => onFormChange('pihak1Nik', e.target.value)}
+                        placeholder="16 digit NIK"
+                        className="font-mono-num h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Pekerjaan / Hubungan Kuasa
+                      </label>
+                      <input
+                        type="text"
+                        value={f.pihak1Pekerjaan}
+                        onChange={(e) => onFormChange('pihak1Pekerjaan', e.target.value)}
+                        placeholder="Advokat / Staf / Keluarga Derajat Ke-2"
+                        className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Alamat Pihak Terkait
+                      </label>
+                      <input
+                        type="text"
+                        value={f.pihak1Alamat}
+                        onChange={(e) => onFormChange('pihak1Alamat', e.target.value)}
+                        placeholder="Alamat lengkap sesuai KTP"
+                        className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {ctxWakaf && (
+                  <div className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2">
+                    <div className="sm:col-span-2 text-xs font-bold uppercase tracking-wide text-slate-600">
+                      Data Wakaf, AIW/APAIW, Pengesahan Nazhir &amp; BWI (Permen 2/2017)
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Nomor AIW / APAIW / SK Tukar Ganti
+                      </label>
+                      <input
+                        type="text"
+                        value={f.noAiw}
+                        onChange={(e) => onFormChange('noAiw', e.target.value)}
+                        placeholder="Nomor AIW / APAIW PPAIW"
+                        className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Tanggal AIW / APAIW
+                      </label>
+                      <input
+                        type="date"
+                        value={f.tglAiw}
+                        onChange={(e) => onFormChange('tglAiw', e.target.value)}
+                        className="font-mono-num h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Nomor SK Pengesahan Nazhir
+                      </label>
+                      <input
+                        type="text"
+                        value={f.noSkNazhir}
+                        onChange={(e) => onFormChange('noSkNazhir', e.target.value)}
+                        placeholder="Nomor SK Pengesahan KUA / BWI"
+                        className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Tanggal SK Pengesahan Nazhir
+                      </label>
+                      <input
+                        type="date"
+                        value={f.tglSkNazhir}
+                        onChange={(e) => onFormChange('tglSkNazhir', e.target.value)}
+                        className="font-mono-num h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    {compSet.has('persetujuan_ganti_nazhir') && (
+                      <>
+                        <div>
+                          <label className="mb-1 block text-xs font-semibold text-slate-700">
+                            Nama Nazhir Sebelumnya (Berhenti/Diganti)
+                          </label>
+                          <input
+                            type="text"
+                            value={f.nazhirLama}
+                            onChange={(e) => onFormChange('nazhirLama', e.target.value)}
+                            placeholder="Nama Nazhir lama"
+                            className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs font-semibold text-slate-700">
+                            Nama Wakif / Ahli Waris Wakif
+                          </label>
+                          <input
+                            type="text"
+                            value={f.pihakLain}
+                            onChange={(e) => onFormChange('pihakLain', e.target.value)}
+                            placeholder="Nama Wakif / Ahli Waris"
+                            className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs font-semibold text-slate-700">
+                            NIK &amp; Alamat Wakif / Ahli Waris
+                          </label>
+                          <div className="grid grid-cols-2 gap-2">
+                            <input
+                              type="text"
+                              value={f.nikWakif}
+                              onChange={(e) => onFormChange('nikWakif', e.target.value)}
+                              placeholder="NIK Wakif"
+                              className="font-mono-num h-10 w-full rounded-md border border-slate-300 px-2.5 text-sm"
+                            />
+                            <input
+                              type="text"
+                              value={f.alamatWakif}
+                              onChange={(e) => onFormChange('alamatWakif', e.target.value)}
+                              placeholder="Alamat Wakif"
+                              className="h-10 w-full rounded-md border border-slate-300 px-2.5 text-sm"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs font-semibold text-slate-700">
+                            No. &amp; Tgl. SK Penetapan BWI
+                          </label>
+                          <div className="grid grid-cols-2 gap-2">
+                            <input
+                              type="text"
+                              value={f.noSkBwi}
+                              onChange={(e) => onFormChange('noSkBwi', e.target.value)}
+                              placeholder="No. SK BWI"
+                              className="h-10 w-full rounded-md border border-slate-300 px-2.5 text-sm"
+                            />
+                            <input
+                              type="date"
+                              value={f.tglSkBwi}
+                              onChange={(e) => onFormChange('tglSkBwi', e.target.value)}
+                              className="font-mono-num h-10 w-full rounded-md border border-slate-300 px-2 text-sm"
+                            />
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {ctxBoAfiliasi && (
+                  <div className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2">
+                    <div className="sm:col-span-2 text-xs font-bold uppercase tracking-wide text-slate-600">
+                      Pemilik Manfaat (Beneficial Owner) &amp; Afiliasi Grup Usaha (SE 6/SE-HM.01/IX/2019)
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Nama Lengkap Beneficial Owner (BO)
+                      </label>
+                      <input
+                        type="text"
+                        value={f.boNama}
+                        onChange={(e) => onFormChange('boNama', e.target.value)}
+                        placeholder="Nama perseorangan pengendali akhir"
+                        className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        NIK / Paspor &amp; NPWP BO
+                      </label>
+                      <input
+                        type="text"
+                        value={f.boNik}
+                        onChange={(e) => onFormChange('boNik', e.target.value)}
+                        placeholder="NIK & NPWP Pemilik Manfaat"
+                        className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Kewarganegaraan &amp; Alamat BO
+                      </label>
+                      <input
+                        type="text"
+                        value={f.boAlamat}
+                        onChange={(e) => onFormChange('boAlamat', e.target.value)}
+                        placeholder="WNI — Alamat lengkap BO"
+                        className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Kriteria Hubungan Pemilik Manfaat
+                      </label>
+                      <input
+                        type="text"
+                        value={f.boKriteria}
+                        onChange={(e) => onFormChange('boKriteria', e.target.value)}
+                        placeholder="Pemegang Saham >25% / Pengendali Akhir"
+                        className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Nama Perusahaan Terafiliasi (1 Grup)
+                      </label>
+                      <input
+                        type="text"
+                        value={f.afiliasiNama}
+                        onChange={(e) => onFormChange('afiliasiNama', e.target.value)}
+                        placeholder="Tidak Ada / PT ..."
+                        className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Akta &amp; Bidang Usaha Afiliasi
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={f.afiliasiAkta}
+                          onChange={(e) => onFormChange('afiliasiAkta', e.target.value)}
+                          placeholder="Akta / AHU"
+                          className="h-10 w-full rounded-md border border-slate-300 px-2.5 text-sm"
+                        />
+                        <input
+                          type="text"
+                          value={f.afiliasiBidangUsaha}
+                          onChange={(e) => onFormChange('afiliasiBidangUsaha', e.target.value)}
+                          placeholder="Perkebunan / dll."
+                          className="h-10 w-full rounded-md border border-slate-300 px-2.5 text-sm"
+                        />
+                      </div>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Ringkasan Tanah Terdaftar &amp; Belum Terdaftar Perusahaan Afiliasi
+                      </label>
+                      <input
+                        type="text"
+                        value={f.afiliasiTanah}
+                        onChange={(e) => onFormChange('afiliasiTanah', e.target.value)}
+                        placeholder="Contoh: HGU No. 05 Kab. X seluas 120 Ha"
+                        className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {ctxHplInduk && (
+                  <div className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2">
+                    <div className="sm:col-span-2 text-xs font-bold uppercase tracking-wide text-slate-600">
+                      Data HPL Induk &amp; Perjanjian Pemanfaatan Tanah (Lampiran II.B Permen 18/2021)
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Instansi / Badan Pemegang HPL
+                      </label>
+                      <input
+                        type="text"
+                        value={f.pihakLain}
+                        onChange={(e) => onFormChange('pihakLain', e.target.value)}
+                        placeholder="Contoh: Pemerintah Daerah / Perumnas"
+                        className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Nama &amp; Jabatan Pejabat Penandatangan HPL
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={f.pejabatHpl}
+                          onChange={(e) => onFormChange('pejabatHpl', e.target.value)}
+                          placeholder="Nama Pejabat"
+                          className="h-10 w-full rounded-md border border-slate-300 px-2.5 text-sm"
+                        />
+                        <input
+                          type="text"
+                          value={f.jabatanHpl}
+                          onChange={(e) => onFormChange('jabatanHpl', e.target.value)}
+                          placeholder="Jabatan"
+                          className="h-10 w-full rounded-md border border-slate-300 px-2.5 text-sm"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Nomor HPL Induk &amp; Luas Induk (m²)
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={f.noHpl}
+                          onChange={(e) => onFormChange('noHpl', e.target.value)}
+                          placeholder="No. HPL"
+                          className="h-10 w-full rounded-md border border-slate-300 px-2.5 text-sm"
+                        />
+                        <input
+                          type="text"
+                          value={f.luasHplInduk}
+                          onChange={(e) => onFormChange('luasHplInduk', e.target.value)}
+                          placeholder="Luas Induk"
+                          className="font-mono-num h-10 w-full rounded-md border border-slate-300 px-2.5 text-sm"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        No. PBT/SU Induk, Tgl. &amp; NIB Induk
+                      </label>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <input
+                          type="text"
+                          value={f.noPbtInduk}
+                          onChange={(e) => onFormChange('noPbtInduk', e.target.value)}
+                          placeholder="No. SU/PBT"
+                          className="h-10 w-full rounded-md border border-slate-300 px-2 text-xs"
+                        />
+                        <input
+                          type="date"
+                          value={f.tglPbtInduk}
+                          onChange={(e) => onFormChange('tglPbtInduk', e.target.value)}
+                          className="font-mono-num h-10 w-full rounded-md border border-slate-300 px-1.5 text-xs"
+                        />
+                        <input
+                          type="text"
+                          value={f.nibInduk}
+                          onChange={(e) => onFormChange('nibInduk', e.target.value)}
+                          placeholder="NIB Induk"
+                          className="font-mono-num h-10 w-full rounded-md border border-slate-300 px-2 text-xs"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Nomor &amp; Tanggal Perjanjian Pemanfaatan Tanah
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={f.noPpt}
+                          onChange={(e) => onFormChange('noPpt', e.target.value)}
+                          placeholder="No. Perjanjian"
+                          className="h-10 w-full rounded-md border border-slate-300 px-2.5 text-sm"
+                        />
+                        <input
+                          type="date"
+                          value={f.tglPpt}
+                          onChange={(e) => onFormChange('tglPpt', e.target.value)}
+                          className="font-mono-num h-10 w-full rounded-md border border-slate-300 px-2 text-sm"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Nama Notaris &amp; Kota Kedudukan Notaris
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={f.notarisPpt}
+                          onChange={(e) => onFormChange('notarisPpt', e.target.value)}
+                          placeholder="Nama Notaris"
+                          className="h-10 w-full rounded-md border border-slate-300 px-2.5 text-sm"
+                        />
+                        <input
+                          type="text"
+                          value={f.kotaNotaris}
+                          onChange={(e) => onFormChange('kotaNotaris', e.target.value)}
+                          placeholder="Kota Notaris"
+                          className="h-10 w-full rounded-md border border-slate-300 px-2.5 text-sm"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {ctxPpatElektronik && (
+                  <div className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2">
+                    <div className="sm:col-span-2 text-xs font-bold uppercase tracking-wide text-slate-600">
+                      Identitas PPAT Mitra &amp; Akta Elektronik (HT-el / PERINTIS)
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Nama Lengkap PPAT
+                      </label>
+                      <input
+                        type="text"
+                        value={f.namaPpat}
+                        onChange={(e) => onFormChange('namaPpat', e.target.value)}
+                        placeholder="Nama PPAT Pengguna Terdaftar"
+                        className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Nomor SK Pengangkatan PPAT
+                      </label>
+                      <input
+                        type="text"
+                        value={f.noSkPpat}
+                        onChange={(e) => onFormChange('noSkPpat', e.target.value)}
+                        placeholder="Nomor SK Menteri ATR/BPN"
+                        className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Nomor Akta PPAT (APHT / AJB / Hibah / APHB)
+                      </label>
+                      <input
+                        type="text"
+                        value={f.noDokPendukung}
+                        onChange={(e) => onFormChange('noDokPendukung', e.target.value)}
+                        placeholder="Contoh: 24/2026"
+                        className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Tanggal Akta PPAT
+                      </label>
+                      <input
+                        type="date"
+                        value={f.tglDokPendukung}
+                        onChange={(e) => onFormChange('tglDokPendukung', e.target.value)}
+                        className="font-mono-num h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {(ctxKbli || ctxRekonstruksi || ctxKronologi) && (
+                  <div className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2">
+                    {ctxKbli && (
+                      <div className="sm:col-span-2">
+                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          Kode &amp; Nama KBLI Usaha (Khusus Pelaku Usaha OSS — PTP / LSD)
+                        </label>
+                        <input
+                          type="text"
+                          value={f.kbli}
+                          onChange={(e) => onFormChange('kbli', e.target.value)}
+                          placeholder="Contoh: 68111 - Real Estat yang Dimiliki Sendiri atau Disewa"
+                          className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                        />
+                      </div>
+                    )}
+                    {ctxRekonstruksi && (
+                      <div className="sm:col-span-2">
+                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          Luas Bidang yang Akan Direkonstruksi / Direklamasi (m²) &amp; No./Tgl. Pengumuman
+                        </label>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                          <input
+                            type="text"
+                            value={f.luasDimohonRekonstruksi}
+                            onChange={(e) => onFormChange('luasDimohonRekonstruksi', e.target.value)}
+                            placeholder="Luas rekonstruksi (m²)"
+                            className="font-mono-num h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                          />
+                          <input
+                            type="text"
+                            value={f.noDokPendukung}
+                            onChange={(e) => onFormChange('noDokPendukung', e.target.value)}
+                            placeholder="No. Pengumuman Kantah"
+                            className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                          />
+                          <input
+                            type="date"
+                            value={f.tglDokPendukung}
+                            onChange={(e) => onFormChange('tglDokPendukung', e.target.value)}
+                            className="font-mono-num h-10 w-full rounded-md border border-slate-300 px-2.5 text-sm"
+                          />
+                        </div>
+                      </div>
+                    )}
+                    {ctxKronologi && (
+                      <div className="sm:col-span-2">
+                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          Uraian Kronologis Pengaduan / Alasan Keberatan ZNT / Rincian Informasi PPID
+                        </label>
+                        <textarea
+                          rows={3}
+                          value={f.kronologiPengaduan}
+                          onChange={(e) => onFormChange('kronologiPengaduan', e.target.value)}
+                          placeholder="Tuliskan uraian singkat kronologis, perbandingan nilai pasar wajar, atau rincian dokumen informasi publik yang dibutuhkan..."
+                          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {ctxBphtb16 && (
+                  <div className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2">
+                    <div className="sm:col-span-2 text-xs font-bold uppercase tracking-wide text-slate-600">
+                      Data SSPD BPHTB &amp; Persetujuan UU PDP (Lampiran SEB 16/SE-HR.01/VIII/2026)
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Nilai Perolehan / Transaksi (NPOP)
+                      </label>
+                      <input
+                        type="text"
+                        value={f.nilaiTransaksi}
+                        onChange={(e) => onFormChange('nilaiTransaksi', e.target.value)}
+                        placeholder="Contoh: Rp 450.000.000"
+                        className="font-mono-num h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Nominal BPHTB yang Telah Dibayar
+                      </label>
+                      <input
+                        type="text"
+                        value={f.nominalBphtbBayar}
+                        onChange={(e) => onFormChange('nominalBphtbBayar', e.target.value)}
+                        placeholder="Contoh: Rp 18.500.000 / Nihil"
+                        className="font-mono-num h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Kanal Pembayaran Pajak Daerah
+                      </label>
+                      <input
+                        type="text"
+                        value={f.kanalBphtb}
+                        onChange={(e) => onFormChange('kanalBphtb', e.target.value)}
+                        placeholder="Bank Pembangunan Daerah / QRIS Pemda"
+                        className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Tanggal Pembayaran SSPD BPHTB
+                      </label>
+                      <input
+                        type="date"
+                        value={f.tglBayarBphtb}
+                        onChange={(e) => onFormChange('tglBayarBphtb', e.target.value)}
+                        className="font-mono-num h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         )}
 
         {/* SECTION D: Ceklis Mandiri Persyaratan Loket (3-zone card) */}

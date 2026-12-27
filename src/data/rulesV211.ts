@@ -39,11 +39,11 @@ export const OPTIMASI_REGULASI_V211: RegulatoryOptimizationV211[] = [
   {
     id: 'opt_ppat_7hk_5hk',
     judul: 'Batas Penyampaian & Pemeriksaan Akta PPAT Elektronik',
-    regulasi: 'Ketentuan Pemeliharaan Data Pendaftaran Tanah Elektronik (Pasal 25–27)',
+    regulasi: 'Permen ATR/BPN Nomor 3 Tahun 2023 Pasal 25–27',
     sumberNotebook: 'Penanganan dan Penyelesaian Kasus Pertanahan',
-    serviceIds: ['s35', 's36', 's36b', 's39', 's40', 's41'],
+    serviceIds: ['s1', 's3', 's4', 's5', 's6', 's63'],
     ringkasan:
-      'Penyampaian akta PPAT secara elektronik paling lambat 7 (tujuh) hari kerja sejak tanggal ditandatangani. Pemeriksaan permohonan oleh petugas dilakukan paling lama 5 (lima) hari kerja sejak permohonan terkonfirmasi; apabila lewat 5 hari kerja tanpa penolakan/koreksi, permohonan dianggap disetujui (fiktif positif) sesuai ketentuan.',
+      'Penyampaian akta PPAT secara elektronik paling lambat 7 (tujuh) hari kerja sejak tanggal ditandatangani (Pasal 25). Pemeriksaan permohonan oleh petugas dilakukan paling lama 5 (lima) hari kerja sejak permohonan terkonfirmasi (Pasal 26–27); apabila lewat 5 hari kerja tanpa penolakan/koreksi, permohonan dianggap disetujui (fiktif positif) sesuai ketentuan.',
   },
 ];
 
@@ -54,12 +54,12 @@ export const NOTEBOOK_OPT_BY_SERVICE: Record<string, string> = {
   s51: 'Penanganan Kasus (Permen ATR/BPN 21/2020): 7 tahapan (Pengkajian, Gelar Awal, Penelitian, Ekspos, Rakor, Gelar Akhir, Penyelesaian) & pencatatan di aplikasi Penanganan Kasus (Yustisia/SKP).',
   s54: 'Penanganan Kasus (Permen ATR/BPN 21/2020): blokir terkait sengketa/konflik/perkara dicatat & dimonitor mengikuti 7 tahapan penyelesaian kasus.',
   s55: 'Penanganan Kasus (Permen ATR/BPN 21/2020): penghapusan blokir hasil mediasi melampirkan Putusan/Akta Perdamaian & dokumen tanah objek kasus.',
-  s35: 'PPAT Elektronik (Pasal 25–27): penyampaian akta maks. 7 HK sejak ditandatangani; pemeriksaan maks. 5 HK sejak terkonfirmasi (lewat 5 HK dianggap disetujui / fiktif positif).',
-  s36: 'PPAT Elektronik (Pasal 25–27): penyampaian akta maks. 7 HK sejak ditandatangani; pemeriksaan maks. 5 HK sejak terkonfirmasi (lewat 5 HK dianggap disetujui / fiktif positif).',
-  s36b: 'PPAT Elektronik (Pasal 25–27): penyampaian akta maks. 7 HK sejak ditandatangani; pemeriksaan maks. 5 HK sejak terkonfirmasi (lewat 5 HK dianggap disetujui / fiktif positif).',
-  s39: 'PPAT Elektronik (Pasal 25–27): penyampaian akta maks. 7 HK sejak ditandatangani; pemeriksaan maks. 5 HK sejak terkonfirmasi (lewat 5 HK dianggap disetujui / fiktif positif).',
-  s40: 'PPAT Elektronik (Pasal 25–27): penyampaian akta maks. 7 HK sejak ditandatangani; pemeriksaan maks. 5 HK sejak terkonfirmasi (lewat 5 HK dianggap disetujui / fiktif positif).',
-  s41: 'PPAT Elektronik (Pasal 25–27): penyampaian akta maks. 7 HK sejak ditandatangani; pemeriksaan maks. 5 HK sejak terkonfirmasi (lewat 5 HK dianggap disetujui / fiktif positif).',
+  s1: 'PPAT Elektronik (Permen ATR/BPN 3/2023 Pasal 25–27): penyampaian akta maks. 7 HK sejak ditandatangani; pemeriksaan maks. 5 HK sejak terkonfirmasi (lewat 5 HK dianggap disetujui / fiktif positif).',
+  s3: 'PPAT Elektronik (Permen ATR/BPN 3/2023 Pasal 25–27): penyampaian akta maks. 7 HK sejak ditandatangani; pemeriksaan maks. 5 HK sejak terkonfirmasi (lewat 5 HK dianggap disetujui / fiktif positif).',
+  s4: 'PPAT Elektronik (Permen ATR/BPN 3/2023 Pasal 25–27): penyampaian akta maks. 7 HK sejak ditandatangani; pemeriksaan maks. 5 HK sejak terkonfirmasi (lewat 5 HK dianggap disetujui / fiktif positif).',
+  s5: 'PPAT Elektronik (Permen ATR/BPN 3/2023 Pasal 25–27): penyampaian akta maks. 7 HK sejak ditandatangani; pemeriksaan maks. 5 HK sejak terkonfirmasi (lewat 5 HK dianggap disetujui / fiktif positif).',
+  s6: 'PPAT Elektronik (Permen ATR/BPN 3/2023 Pasal 25–27): penyampaian akta maks. 7 HK sejak ditandatangani; pemeriksaan maks. 5 HK sejak terkonfirmasi (lewat 5 HK dianggap disetujui / fiktif positif).',
+  s63: 'PPAT Elektronik (Permen ATR/BPN 3/2023 Pasal 25–27): penyampaian akta maks. 7 HK sejak ditandatangani; pemeriksaan maks. 5 HK sejak terkonfirmasi (lewat 5 HK dianggap disetujui / fiktif positif).',
 };
 
 export function getOptimizationsForService(serviceId: string): RegulatoryOptimizationV211[] {

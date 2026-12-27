@@ -3,6 +3,7 @@ import {
   findProvince,
   INDONESIA_CENTER,
   INDONESIA_ZOOM,
+  isProvinceOnPulauJawa,
   type IndonesiaRegion,
 } from '../data/indonesiaWilayah';
 
@@ -19,6 +20,7 @@ export interface LocationLabels {
   kanwilName: string;
   pemdaName: string;
   region: IndonesiaRegion | 'unknown';
+  isPulauJawa: boolean;
   regionLabel: string;
   center: [number, number];
   zoom: number;
@@ -50,6 +52,7 @@ export function resolveLocationLabels(
   const shortCity = kabKota ? stripKabKotaPrefix(kabKota) || kabKota : '........................';
 
   const region: IndonesiaRegion | 'unknown' = provEntry ? provEntry.region : 'unknown';
+  const isPulauJawa = isProvinceOnPulauJawa(provinsi);
   const regionLabel =
     region === 'jawa_bali'
       ? 'Jawa-Bali'
@@ -76,6 +79,7 @@ export function resolveLocationLabels(
       : 'Kantor Wilayah BPN Provinsi ........................',
     pemdaName: kabKota ? `Pemerintah ${kabKota}` : 'Pemerintah Daerah Kab./Kota setempat',
     region,
+    isPulauJawa,
     regionLabel,
     center: provEntry ? provEntry.center : INDONESIA_CENTER,
     zoom: provEntry ? 11 : INDONESIA_ZOOM,
@@ -122,7 +126,6 @@ export function localizeInstitutionalText(
     .replace(/mis\.\s*Pulau Lembeh\s*[—-]\s*/gi, 'Wilayah Kepulauan / ')
     .replace(/termasuk Pulau Lembeh/gi, 'termasuk pulau kecil lainnya')
     .replace(/relevan Pesisir\/Lembeh Bitung/gi, 'relevan wilayah pesisir/kepulauan')
-    .replace(/luar Jawa-Bali\s*\/\s*Sulawesi Utara/gi, loc.region === 'jawa_bali' ? 'Jawa-Bali' : 'luar Jawa-Bali')
     .replace(/Kabupaten\/Kota\s*:\s*Kota Bitung/g, `Kabupaten/Kota : ${kab}`)
     .replace(/Provinsi\s*:\s*Sulawesi Utara/g, `Provinsi : ${prov}`)
     .replace(/Kota Bitung/g, kab)
