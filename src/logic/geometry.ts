@@ -964,12 +964,14 @@ export function buildPrintableCoordTableHtml(sketch: SketchState): string {
     .join('');
 
   return `
-    <table class="doc-border-table" style="width:100%; font-size:7.5pt; margin-top:5pt;">
-      <thead><tr style="background:#f2f2f2;"><th style="width:36pt;">Titik</th><th>${
-        isGeo ? 'Lintang (Lat)' : 'Y (m)'
-      }</th><th>${isGeo ? 'Bujur (Lon)' : 'X (m)'}</th><th>Arah &amp; Panjang Sisi</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table>
+    <div class="doc-table-scroll">
+      <table class="doc-border-table doc-table-cols-4" style="width:100%; font-size:8pt; margin-top:5pt;">
+        <thead><tr style="background:#f2f2f2;"><th style="width:12%;">Titik</th><th style="width:24%;">${
+          isGeo ? 'Lintang (Lat)' : 'Y (m)'
+        }</th><th style="width:24%;">${isGeo ? 'Bujur (Lon)' : 'X (m)'}</th><th style="width:40%;">Arah &amp; Panjang Sisi</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
   `;
 }
 
@@ -991,10 +993,12 @@ function buildPrintableSubParcelsTableHtml(sketch: SketchState): string {
     )
     .join('');
   return `
-    <table class="doc-border-table" style="width:100%; font-size:7.5pt; margin-top:5pt;">
-      <thead><tr style="background:#f2f2f2;"><th style="width:28pt;">No</th><th>Rencana Pembagian / Kavling</th><th>Luas Hasil Bagi</th><th>Keliling</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table>
+    <div class="doc-table-scroll">
+      <table class="doc-border-table doc-table-cols-4" style="width:100%; font-size:8pt; margin-top:5pt;">
+        <thead><tr style="background:#f2f2f2;"><th style="width:10%;">No</th><th style="width:36%;">Rencana Pembagian / Kavling</th><th style="width:34%;">Luas Hasil Bagi</th><th style="width:20%;">Keliling</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
   `;
 }
 

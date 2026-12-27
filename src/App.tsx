@@ -12,7 +12,7 @@ import type {
   TakSnapshot,
   ToastItem,
 } from './types';
-import { getServiceById, MAP_SERVICE_PROFILES } from './data/services';
+import { getServiceById, MAP_SERVICE_PROFILES, SERVICES } from './data/services';
 import {
   createDefaultForm,
   createDefaultState,
@@ -21,6 +21,7 @@ import {
   resolveServiceConfig,
   savePersistedState,
 } from './logic/serviceResolver';
+import { sanitizeState } from './logic/sanitizeState';
 import {
   buildDummyDataForService,
   type DummyPresetVariant,
@@ -44,6 +45,9 @@ const SketchMapTab = React.lazy(() =>
 );
 const FeedbackWallTab = React.lazy(() =>
   import('./components/FeedbackWallTab').then((m) => ({ default: m.FeedbackWallTab }))
+);
+const KamusTab = React.lazy(() =>
+  import('./components/KamusTab').then((m) => ({ default: m.KamusTab }))
 );
 const Parcel3DTab = React.lazy(() => import('./components/Parcel3DTab'));
 
@@ -481,7 +485,7 @@ export default function App() {
             opts: { ...base.sketch.opts, ...(parsed.sketch?.opts || {}) },
           },
         };
-        setState(merged);
+        setState(sanitizeState(merged));
         notify('Cadangan berkas (.json) berhasil dimuat kembali.', 'success');
       } catch {
         notify('File JSON tidak valid atau rusak.', 'danger');
@@ -534,14 +538,14 @@ export default function App() {
   }, [notify]);
 
   return (
-    <div className="min-h-screen bg-[#f4f5f7] text-slate-900 hc-surface">
+    <div className="min-h-screen w-full overflow-x-clip bg-[#f4f5f7] text-slate-900 hc-surface">
       <Header
         activeTab={activeTab}
         currentStep={currentStep}
         coreFilled={coreFilled}
         onSelectStep={handleSelectStep}
         onOpenTool={handleOpenTool}
-        onOpenGlossary={() => setGlossaryOpen(true)}
+        onOpenGlossary={() => handleOpenTool('tab-kamus')}
         onFillDummy={handleFillDummy}
         onClearFormOnly={handleClearFormOnly}
         fontScale={fontScale}
@@ -706,10 +710,10 @@ export default function App() {
           </LazyTabErrorBoundary>
         )}
 
-        {/* TOOL: Full 73-Service Catalog */}
+        {/* TOOL: Full Service Catalog */}
         {activeTab === 'tab-catalog' && (
           <LazyTabErrorBoundary
-            title="Katalog 73 Layanan"
+            title={`Katalog ${SERVICES.length} Layanan`}
             fallbackLabel="Kembali ke Alur Utama"
             onFallback={() => handleSelectStep(returnStep)}
           >
@@ -717,7 +721,7 @@ export default function App() {
               fallback={
                 <div className="flex h-[calc(100vh-112px)] items-center justify-center bg-[#f4f5f7] text-sm font-semibold text-slate-700 hc-surface">
                   <Loader2 className="mr-2 h-5 w-5 animate-spin text-[var(--action-primary)]" aria-hidden="true" />
-                  <span>Menyiapkan Katalog 73 Layanan...</span>
+                  <span>Menyiapkan Katalog {SERVICES.length} Layanan...</span>
                 </div>
               }
             >
@@ -785,6 +789,29 @@ export default function App() {
           </LazyTabErrorBoundary>
         )}
 
+        {/* KAMUS PERTANAHAN (KBBI-style, lazy-loaded DB) */}
+        {activeTab === 'tab-kamus' && (
+          <LazyTabErrorBoundary
+            title="Kamus Pertanahan"
+            fallbackLabel="Kembali ke Alur Utama"
+            onFallback={() => handleSelectStep(returnStep)}
+          >
+            <Suspense
+              fallback={
+                <div className="flex h-[calc(100vh-112px)] items-center justify-center bg-[#f4f5f7] text-sm font-semibold text-slate-700 hc-surface">
+                  <Loader2
+                    className="mr-2 h-5 w-5 animate-spin text-[var(--action-primary)]"
+                    aria-hidden="true"
+                  />
+                  <span>Menyiapkan Kamus Pertanahan...</span>
+                </div>
+              }
+            >
+              <KamusTab onNotify={notify} />
+            </Suspense>
+          </LazyTabErrorBoundary>
+        )}
+
         {/* PUBLIC FEEDBACK WALL (UserJot) */}
         {activeTab === 'tab-feedback' && (
           <LazyTabErrorBoundary
@@ -820,7 +847,11 @@ export default function App() {
         onClose={() => setWizardOpen(false)}
         onSelectService={handleSelectService}
       />
-      <GlossaryModal open={glossaryOpen} onClose={() => setGlossaryOpen(false)} />
+      <GlossaryModal
+        open={glossaryOpen}
+        onClose={() => setGlossaryOpen(false)}
+        onSelectService={handleSelectService}
+      />
       <ResetConfirmModal
         open={resetModalOpen}
         applicantName={state.form.nama}

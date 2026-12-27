@@ -1,0 +1,902 @@
+{
+  "meta": {
+    "appName": "SIMPEL PERTANAHAN — BERKASMU Kota Bitung",
+    "schemaVersion": "3.0.0-companion-upgrade",
+    "auditDate": "2026-12-24",
+    "targetFiles": [
+      "src/data/companionCatalog.ts",
+      "src/logic/serviceResolver.ts",
+      "src/templates/documentRenderers.ts"
+    ],
+    "summary": {
+      "totalUniqueToggles": 60,
+      "alreadyGeneratedInApp": 19,
+      "checkboxOnlyBeforeUpgrade": 41,
+      "upgradedToNewCompanionTemplates": 22,
+      "upgradedViaInlineTemplateEnhancement": 1,
+      "keptAsExternalOrLogicCheckboxes": 18,
+      "newCompanionTemplatesCount": 14,
+      "totalCompanionTemplatesAfterUpgrade": 55
+    },
+    "version": "2.12.1-web-synced",
+    "webValidatedAt": "2026-12-24",
+    "webValidationNotes": [
+      "Permen ATR/BPN No. 5 Tahun 2025 tentang Pelimpahan Kewenangan telah diubah dengan Permen ATR/BPN No. 9 Tahun 2025 (BN 2025 No. 720, berlaku 26 Sept 2025).",
+      "Perpres No. 4 Tahun 2026 tentang Pengendalian Alih Fungsi Lahan Sawah (diundangkan 4 Feb 2026) mencabut Perpres No. 59 Tahun 2019; Permen ATR/BPN No. 2 Tahun 2024 tentang LSD tetap berlaku di bawah Perpres 4/2026.",
+      "SEB MBR 2026 bernomor lengkap: Menteri ATR/BPN No. 13/SE-HR.01/VII/2026, Menteri PKP No. 01/SE/M/2026, dan Kepala BPS No. 2 Tahun 2026; mengacu pada Permen PKP No. 5/2025 jo. Permen PKP No. 11/2025 jo. Permen PKP No. 1/2026 (Zona 2 Sulawesi/Kota Bitung: maks. Rp9.000.000/bln tidak kawin, Rp11.000.000/bln kawin).",
+      "Permen ATR/BPN No. 18/2021 (dicabut sebagian khusus perubahan HM ke HGB/HP non-lelang via Permen 2/2025 yg diganti Permen 5/2025 jo. 9/2025), Permen ATR/BPN No. 16/2021, Permen ATR/BPN No. 12/2021 (PTP), dan Permen ATR/BPN No. 2/2017 (Wakaf) terverifikasi MASIH BERLAKU di JDIH ATR/BPN per Desember 2026."
+    ]
+  },
+  "newCompanionCatalog": {
+    "daftar_perolehan_18": {
+      "title": "[DPT-IA] Daftar Perolehan Tanah (> 5 Bidang)",
+      "reg": "Format Resmi Lampiran I.A Permen ATR/BPN No. 18 Tahun 2021 (Pasal 18 ayat (1))"
+    },
+    "pelepasan_hak_ixf": {
+      "title": "[PH-IXF] Surat Pernyataan Pelepasan Hak Atas Tanah / Hak Pengelolaan kepada Negara",
+      "reg": "Format Resmi Lampiran IX.F Permen ATR/BPN No. 18 Tahun 2021 (Pasal 183 ayat (4) jo. Pasal 20 ayat (1) huruf b Permen 5/2025 jo. 9/2025)"
+    },
+    "ubah_poligon_ptp_20": {
+      "title": "[PTP-20] Surat Permohonan Perubahan Data Poligon Permohonan PTP",
+      "reg": "Format Resmi Lampiran 20 Juknis Layanan Pertimbangan Teknis Pertanahan TA 2025/2026"
+    },
+    "kesediaan_rrr_sempadan": {
+      "title": "[TORA-RRR] Surat Pernyataan Kesediaan Mematuhi Ketentuan RRR Kawasan Lindung Sempadan",
+      "reg": "Juklak Kegiatan Redistribusi Tanah Tahun 2026 (hal. 61 & 68–69)"
+    },
+    "persetujuan_kreditur_ht": {
+      "title": "[HT-104A] Draft Surat Persetujuan Tertulis Pemegang Hak Tanggungan (Kreditur)",
+      "reg": "Pasal 104A Permen ATR/BPN No. 16/2021, Pasal 48–50 PP No. 24/1997, & Perkaban No. 1/2010"
+    },
+    "persetujuan_roya_parsial": {
+      "title": "[HT-ROYA] Draft Surat Persetujuan Roya Parsial & Daftar Bidang/Unit Dihapus dari HT",
+      "reg": "Pasal 2 ayat (2) UU No. 4/1996 (UUHT) jo. Juknis PMNA/KBPN No. 3/1997 Buku III hal. 239–251"
+    },
+    "akta_pembagian_waris_111": {
+      "title": "[WRS-111] Akta Pembagian Waris di Bawah Tangan (Ahli Waris > 1 Orang)",
+      "reg": "Pasal 111 ayat (2)–(5) Permen ATR/BPN No. 16 Tahun 2021"
+    },
+    "pernyataan_ahli_waris_111": {
+      "title": "[WRS-SKW] Surat Pernyataan Ahli Waris di Bawah Tangan (2 Saksi, Diketahui Lurah & Camat)",
+      "reg": "Pasal 111 ayat (1) huruf c angka 4 Permen ATR/BPN No. 16/2021 jo. Pasal 150 & 154–155 Permen 18/2021"
+    },
+    "pemberitahuan_persetujuan_hpl": {
+      "title": "[HPL-49] Surat Permohonan Rekomendasi/Persetujuan atau Pemberitahuan Lelang kepada Pemegang HPL",
+      "reg": "Pasal 49 ayat (1)–(3) & Pasal 125 ayat (2) huruf c Permen ATR/BPN No. 18/2021 jo. Pasal 3 ayat (3) & Pasal 9 Permen 2/2017"
+    },
+    "kesediaan_serah_20persen_hgu": {
+      "title": "[HGU-165] Surat Pernyataan Kesediaan Menyerahkan Paling Sedikit 20% Luas HGU kepada Negara (Revisi RTR)",
+      "reg": "Pasal 165 Permen ATR/BPN No. 18 Tahun 2021"
+    },
+    "surat_keterangan_mbr_lurah": {
+      "title": "[MBR-13] Draft Surat Keterangan Masyarakat Berpenghasilan Rendah (MBR) dari Kepala Desa / Lurah",
+      "reg": "SEB Menteri ATR/BPN No. 13/SE-HR.01/VII/2026 (Bagian V.A.2.c) jo. Permen PKP 5/2025, Permen PKP 1/2026 & Inpres 4/2025"
+    },
+    "permohonan_ubah_batal_pbt": {
+      "title": "[PBT-35B] Surat Permohonan Perubahan dan/atau Pembatalan Peta Bidang Tanah (PBT)",
+      "reg": "Pasal 35B ayat (1) huruf b Permen ATR/BPN No. 16 Tahun 2021"
+    },
+    "permohonan_izin_menteri_wna": {
+      "title": "[WNA-186] Surat Permohonan Izin Menteri ATR/BPN atas Hunian Rumah Tapak WNA (> 1 Bidang / > 2.000 m²)",
+      "reg": "Pasal 186 ayat (2) Permen ATR/BPN No. 18 Tahun 2021"
+    },
+    "permohonan_izin_wakaf_pasal5": {
+      "title": "[WKF-05] Surat Permohonan Izin Tertulis Pejabat Berwenang untuk Mewakafkan Tanah",
+      "reg": "Pasal 5 Permen ATR/BPN No. 2 Tahun 2017"
+    }
+  },
+  "toggleMappingRules": [
+    {
+      "toggleKey": "cond_perolehan_lebih_5_bidang",
+      "serviceIds": [
+        "s14",
+        "s15",
+        "s16",
+        "s17",
+        "s18",
+        "s19",
+        "s20",
+        "s21",
+        "s22",
+        "s23",
+        "s24",
+        "s25",
+        "s26",
+        "s27"
+      ],
+      "companionKey": "daftar_perolehan_18",
+      "category": "A_LAMPIRAN_RESMI",
+      "sourceRegulation": "Lampiran I.A Permen ATR/BPN No. 18 Tahun 2021"
+    },
+    {
+      "toggleKey": "cond_pelepasan_hak_183",
+      "serviceIds": [
+        "s65b"
+      ],
+      "companionKey": "pelepasan_hak_ixf",
+      "category": "A_LAMPIRAN_RESMI",
+      "sourceRegulation": "Lampiran IX.F Permen ATR/BPN No. 18 Tahun 2021 (Pasal 183 ayat (4))"
+    },
+    {
+      "toggleKey": "cond_hm_ke_hgb_pelepasan",
+      "serviceIds": [
+        "s37"
+      ],
+      "companionKey": "pelepasan_hak_ixf",
+      "category": "A_LAMPIRAN_RESMI",
+      "sourceRegulation": "Lampiran IX.F Permen ATR/BPN No. 18 Tahun 2021 jo. Pasal 20 ayat (1) huruf b Permen 5/2025"
+    },
+    {
+      "toggleKey": "cond_ptp_ubah_poligon",
+      "serviceIds": [
+        "s59",
+        "s60"
+      ],
+      "companionKey": "ubah_poligon_ptp_20",
+      "category": "A_LAMPIRAN_RESMI",
+      "sourceRegulation": "Lampiran 20 Juknis Layanan PTP TA 2025/2026"
+    },
+    {
+      "toggleKey": "cond_tora_sempadan_rrr",
+      "serviceIds": [
+        "s28"
+      ],
+      "companionKey": "kesediaan_rrr_sempadan",
+      "category": "A_LAMPIRAN_RESMI",
+      "sourceRegulation": "Juklak Kegiatan Redistribusi Tanah Tahun 2026 (hal. 61 & 68–69)"
+    },
+    {
+      "toggleKey": "cond_beban_ht",
+      "serviceIds": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8",
+        "s9",
+        "s10",
+        "s11"
+      ],
+      "companionKey": "persetujuan_kreditur_ht",
+      "category": "B_NORMA_PASAL",
+      "sourceRegulation": "Pasal 104A Permen ATR/BPN 16/2021 & Pasal 48–50 PP 24/1997"
+    },
+    {
+      "toggleKey": "cond_ht_s35_s36",
+      "serviceIds": [
+        "s35",
+        "s36"
+      ],
+      "companionKey": "persetujuan_kreditur_ht",
+      "category": "B_NORMA_PASAL",
+      "sourceRegulation": "Perkaban No. 1 Tahun 2010"
+    },
+    {
+      "toggleKey": "cond_perpanjangan_ht_atau_luas",
+      "serviceIds": [
+        "s29",
+        "s30",
+        "s31",
+        "s32",
+        "s33",
+        "s34"
+      ],
+      "companionKey": "persetujuan_kreditur_ht",
+      "category": "B_NORMA_PASAL",
+      "sourceRegulation": "Permen ATR/BPN No. 18 Tahun 2021 (Persetujuan Kreditur HT & Penerimaan Perubahan Luas)"
+    },
+    {
+      "toggleKey": "cond_roya_parsial",
+      "serviceIds": [
+        "s39"
+      ],
+      "companionKey": "persetujuan_roya_parsial",
+      "category": "B_NORMA_PASAL",
+      "sourceRegulation": "Pasal 2 ayat (2) UU No. 4/1996 (UUHT) & Juknis PMNA 3/1997 Buku III"
+    },
+    {
+      "toggleKey": "cond_waris_lebih_1",
+      "serviceIds": [
+        "s2"
+      ],
+      "companionKey": "akta_pembagian_waris_111",
+      "category": "B_NORMA_PASAL",
+      "sourceRegulation": "Pasal 111 ayat (2)–(5) Permen ATR/BPN No. 16 Tahun 2021"
+    },
+    {
+      "toggleKey": "cond_s41_ahli_waris",
+      "serviceIds": [
+        "s35",
+        "s36"
+      ],
+      "companionKey": "pernyataan_ahli_waris_111",
+      "category": "B_NORMA_PASAL",
+      "sourceRegulation": "Pasal 111 ayat (1) huruf c angka 4 Permen 16/2021 jo. Pasal 150 Permen 18/2021"
+    },
+    {
+      "toggleKey": "cond_s41_asn_wafat",
+      "serviceIds": [
+        "s35",
+        "s36"
+      ],
+      "companionKey": "pernyataan_ahli_waris_111",
+      "category": "B_NORMA_PASAL",
+      "sourceRegulation": "Pasal 111 ayat (1) huruf c angka 4 Permen 16/2021 jo. Pasal 154–155 Permen 18/2021"
+    },
+    {
+      "toggleKey": "cond_diatas_hpl_alih",
+      "serviceIds": [
+        "s1",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8"
+      ],
+      "companionKey": "pemberitahuan_persetujuan_hpl",
+      "category": "B_NORMA_PASAL",
+      "conditionNote": "Kecuali s2 (Pewarisan tidak perlu persetujuan HPL sesuai Pasal 49(4)); untuk s7 (Lelang) otomatis render judul Surat Pemberitahuan Pelaksanaan Lelang (Pasal 49(2)).",
+      "sourceRegulation": "Pasal 49 ayat (1)–(4) Permen ATR/BPN No. 18 Tahun 2021"
+    },
+    {
+      "toggleKey": "cond_ht_diatas_hpl",
+      "serviceIds": [
+        "s38"
+      ],
+      "companionKey": "pemberitahuan_persetujuan_hpl",
+      "category": "B_NORMA_PASAL",
+      "sourceRegulation": "Pasal 49 ayat (1) & (3) Permen ATR/BPN No. 18 Tahun 2021"
+    },
+    {
+      "toggleKey": "cond_perpanjangan_diatas_hpl",
+      "serviceIds": [
+        "s29",
+        "s30",
+        "s31",
+        "s32",
+        "s33",
+        "s34"
+      ],
+      "companionKey": "pemberitahuan_persetujuan_hpl",
+      "category": "B_NORMA_PASAL",
+      "sourceRegulation": "Pasal 125 ayat (2) huruf c Permen ATR/BPN No. 18 Tahun 2021"
+    },
+    {
+      "toggleKey": "cond_asal_hpl_hat",
+      "serviceIds": [
+        "s16",
+        "s17",
+        "s18",
+        "s19",
+        "s20",
+        "s21",
+        "s22",
+        "s23",
+        "s24",
+        "s25"
+      ],
+      "companionKey": "pemberitahuan_persetujuan_hpl",
+      "category": "B_NORMA_PASAL",
+      "sourceRegulation": "Permen ATR/BPN No. 18 Tahun 2021 (Persetujuan / PPT di atas HPL)"
+    },
+    {
+      "toggleKey": "cond_wakaf_diatas_hpl_hm",
+      "serviceIds": [
+        "s13b"
+      ],
+      "companionKey": "pemberitahuan_persetujuan_hpl",
+      "category": "B_NORMA_PASAL",
+      "sourceRegulation": "Pasal 3 ayat (3) & Pasal 9 Permen ATR/BPN No. 2 Tahun 2017"
+    },
+    {
+      "toggleKey": "cond_s41_hgu_revisi_rtr",
+      "serviceIds": [
+        "s37b"
+      ],
+      "companionKey": "kesediaan_serah_20persen_hgu",
+      "category": "B_NORMA_PASAL",
+      "sourceRegulation": "Pasal 165 Permen ATR/BPN No. 18 Tahun 2021"
+    },
+    {
+      "toggleKey": "cond_mbr_lintas_sektor",
+      "serviceIds": [
+        "s12"
+      ],
+      "companionKey": "surat_keterangan_mbr_lurah",
+      "category": "B_NORMA_PASAL",
+      "sourceRegulation": "SEB Menteri ATR/BPN No. 13/SE-HR.01/VII/2026 Bagian V.A.2.c"
+    },
+    {
+      "toggleKey": "cond_ubah_batal_pbt",
+      "serviceIds": [
+        "s46"
+      ],
+      "companionKey": "permohonan_ubah_batal_pbt",
+      "category": "B_NORMA_PASAL",
+      "sourceRegulation": "Pasal 35B ayat (1) huruf b Permen ATR/BPN No. 16 Tahun 2021"
+    },
+    {
+      "toggleKey": "cond_wna_lebih_1_bidang",
+      "serviceIds": [
+        "s34b"
+      ],
+      "companionKey": "permohonan_izin_menteri_wna",
+      "category": "B_NORMA_PASAL",
+      "sourceRegulation": "Pasal 186 ayat (2) Permen ATR/BPN No. 18 Tahun 2021"
+    },
+    {
+      "toggleKey": "cond_wakaf_izin_alih",
+      "serviceIds": [
+        "s13b"
+      ],
+      "companionKey": "permohonan_izin_wakaf_pasal5",
+      "category": "B_NORMA_PASAL",
+      "sourceRegulation": "Pasal 5 Permen ATR/BPN No. 2 Tahun 2017"
+    },
+    {
+      "toggleKey": "cond_lsd_berusaha",
+      "serviceIds": [
+        "s61"
+      ],
+      "companionKey": "permohonan_lsd_lamp6",
+      "category": "B_INLINE_ENHANCEMENT",
+      "conditionNote": "Suntikkan blok baris tambahan 'Nomor Induk Berusaha (NIB OSS)' dan 'Kode & Nama KBLI' langsung ke dalam renderer permohonan_lsd_lamp6 saat dynState.cond_lsd_berusaha === true.",
+      "sourceRegulation": "Pasal 13 ayat (5) Permen ATR/BPN No. 2 Tahun 2024"
+    }
+  ],
+  "templateSpecs": {
+    "daftar_perolehan_18": {
+      "docTitle": "DAFTAR PEROLEHAN TANAH",
+      "subtitle": "(Lampiran I.A Peraturan Menteri ATR/Kepala BPN Nomor 18 Tahun 2021 — Perolehan > 5 Bidang)",
+      "orientation": "landscape_or_wide_table",
+      "headerFields": [
+        {
+          "label": "Nama Pemohon / Badan Hukum",
+          "bind": "namaBH || nama"
+        },
+        {
+          "label": "NPWP / NIK",
+          "bind": "npwp || nik"
+        },
+        {
+          "label": "Lokasi Permohonan",
+          "bind": "kelurahan, kecamatan, kabKota, provinsi"
+        }
+      ],
+      "tableColumns": [
+        "1. No.",
+        "2. Nama Pemilik / Yang Melepaskan Hak",
+        "3. Status Tanah (TN / Bekas Milik Adat / Tanah Hak / Lainnya)",
+        "4. Desa / Kelurahan",
+        "5. Kecamatan",
+        "6. Kabupaten / Kota",
+        "7. Provinsi",
+        "8. Luas Alas Hak (m²/ha)",
+        "9. Luas Pelepasan (m²/ha)",
+        "10. Luas Hasil Ukur Kadastral (m²/ha)",
+        "11. Dasar Perolehan Tanah / Pelepasan Hak (Tanggal, Nomor, Pejabat yang Mengeluarkan)"
+      ],
+      "defaultRows": 6,
+      "firstRowPreFill": {
+        "col2": "pihakLain || nama",
+        "col4": "kelurahan",
+        "col5": "kecamatan",
+        "col6": "kabKota",
+        "col7": "provinsi",
+        "col8": "luas",
+        "col11": "dasarPerolehan || noDokPendukung"
+      },
+      "footerNotes": [
+        "Lampiran ini wajib disertai Peta Perolehan Tanah berskala yang menunjukkan letak seluruh bidang tanah yang dimohon.",
+        "Total luas perolehan dijumlahkan pada baris JUMLAH di bagian bawah tabel."
+      ],
+      "signatures": [
+        "Pemohon / Kuasa (namaBH || nama)"
+      ]
+    },
+    "pelepasan_hak_ixf": {
+      "docTitle": "SURAT PERNYATAAN PELEPASAN HAK ATAS TANAH / HAK PENGELOLAAN *)",
+      "subtitle": "(Format Resmi Lampiran IX.F Permen ATR/Kepala BPN Nomor 18 Tahun 2021)",
+      "openingParagraph": "Yang bertanda tangan di bawah ini {{nama}}, bertempat tinggal di {{alamat}}, dalam hal ini bertindak untuk dan atas nama {{namaBH || nama}}, dengan ini menyatakan melepaskan Hak Pengelolaan / Hak Milik / Hak Guna Usaha / Hak Guna Bangunan / Hak Pakai *) kepada Negara dengan keterangan sebagai berikut:",
+      "sections": [
+        {
+          "code": "A",
+          "heading": "MENGENAI DIRI PEMOHON",
+          "fields": [
+            {
+              "label": "1. Nama Lengkap / Badan Hukum",
+              "bind": "namaBH || nama"
+            },
+            {
+              "label": "2. NIK / Akta Pendirian",
+              "bind": "nik || noDokPendukung"
+            },
+            {
+              "label": "3. Pekerjaan / Jabatan",
+              "bind": "jabatan || pekerjaan"
+            },
+            {
+              "label": "4. Alamat / Domisili",
+              "bind": "alamat"
+            }
+          ]
+        },
+        {
+          "code": "B",
+          "heading": "MENGENAI TANAHNYA",
+          "fields": [
+            {
+              "label": "1. Letak Tanah",
+              "bind": "lokasiTanah, kelurahan, kecamatan, kabKota, provinsi"
+            },
+            {
+              "label": "2. Luas / Nomor Hak / NIB",
+              "bind": "luas / noHak / nib"
+            },
+            {
+              "label": "3. Status Tanah",
+              "bind": "jenisHak || 'Hak Milik / HGB / HGU / Hak Pakai / HPL'"
+            },
+            {
+              "label": "4. Penggunaan Sekarang",
+              "bind": "penggunaan"
+            },
+            {
+              "label": "5. Rencana Penggunaan",
+              "bind": "penggunaan || '........................................'"
+            }
+          ]
+        },
+        {
+          "code": "C",
+          "heading": "ALASAN PEMOHON MELEPASKAN HAK",
+          "items": [
+            "1. Untuk diproses perubahan / pemberian hak baru sesuai ketentuan peraturan perundang-undangan (antara lain Pasal 183 ayat (4) Permen ATR/BPN 18/2021 atau Pasal 20 ayat (1) huruf b Permen ATR/BPN 5/2025 jo. Permen ATR/BPN 9/2025);",
+            "2. ........................................................................................................................;",
+            "3. ........................................................................................................................"
+          ]
+        }
+      ],
+      "closingParagraph": "Demikian surat pernyataan pelepasan hak ini dibuat dengan sebenarnya di atas meterai cukup untuk dipergunakan sebagaimana mestinya. Apabila sertipikat asli tidak dapat diserahkan, pemohon bersedia mengikuti pengumuman 30 (tiga puluh) hari kalender sesuai ketentuan.",
+      "signatures": [
+        "Mengetahui, Pejabat yang Berwenang / Kepala Kantor Pertanahan",
+        "Pemohon / Yang Melepaskan Hak (Meterai Rp10.000)"
+      ]
+    },
+    "ubah_poligon_ptp_20": {
+      "docTitle": "SURAT PERMOHONAN PERUBAHAN DATA POLIGON PERMOHONAN PTP",
+      "subtitle": "(Format Resmi Lampiran 20 Juknis Layanan Pertimbangan Teknis Pertanahan TA 2025/2026)",
+      "letterHead": {
+        "kop": "KOP SURAT PERUSAHAAN / PEMOHON (BILA BADAN HUKUM)",
+        "hal": "Permohonan Perubahan Data Poligon Permohonan PTP",
+        "tujuan": "Yth. Kepala Kantor Pertanahan {{kabKota}} di Tempat"
+      },
+      "openingParagraph": "Sehubungan dengan telah dilaksanakannya peninjauan lapangan pada hari ............ tanggal ............ bulan ............ tahun ............ terhadap permohonan Pertimbangan Teknis Pertanahan (PTP) dalam rangka penerbitan PKKPR Kegiatan Berusaha dengan keterangan di bawah ini:",
+      "projectFields": [
+        {
+          "label": "1. Nomor Berkas",
+          "bind": "noDokPendukung"
+        },
+        {
+          "label": "2. Lokasi Proyek ID (OSS/GISTARU)",
+          "bind": "'........................................'"
+        },
+        {
+          "label": "3. Lokasi yang Dimohon (Jalan/RT/RW, Desa/Kelurahan, Kecamatan)",
+          "bind": "lokasiTanah, kelurahan, kecamatan"
+        },
+        {
+          "label": "4. Luas Tanah yang Dimohon (di OSS-RBA & GISTARU-KKPR)",
+          "bind": "luas"
+        },
+        {
+          "label": "5. KBLI (Kode dan Nama KBLI)",
+          "bind": "penggunaan"
+        }
+      ],
+      "applicantFields": [
+        {
+          "label": "1. Nama",
+          "bind": "nama"
+        },
+        {
+          "label": "2. Nomor Induk Kependudukan (NIK)",
+          "bind": "nik"
+        },
+        {
+          "label": "3. Bertindak untuk dan atas nama",
+          "bind": "namaBH || nama"
+        },
+        {
+          "label": "4. Nomor Induk Berusaha (NIB)",
+          "bind": "nib || npwp"
+        },
+        {
+          "label": "5. Alamat",
+          "bind": "alamat"
+        }
+      ],
+      "bodyClause": "menyampaikan permohonan perubahan data poligon permohonan PTP agar disesuaikan dengan ........................................ (contoh: Peta Bidang Tanah Terdaftar Nomor {{noHak}} / hasil pengukuran lapang). Dalam hal terjadi penambahan luas poligon akibat selisih luas permohonan, maka kami bersedia melakukan pembayaran atas kekurangan Penerimaan Negara Bukan Pajak (PNBP).",
+      "closingNote": "Catatan: Tanggal surat permohonan disesuaikan dengan tanggal peninjauan lapangan dan akan ditindaklanjuti dengan Berita Acara Perubahan Data Poligon Permohonan PTP (Lampiran 21).",
+      "signatures": [
+        "Pemohon (Nama dan Jabatan)"
+      ]
+    },
+    "kesediaan_rrr_sempadan": {
+      "docTitle": "SURAT PERNYATAAN KESEDIAAN MEMATUHI KETENTUAN RRR (RIGHT, RESTRICTION, AND RESPONSIBILITY) KAWASAN LINDUNG SEMPADAN",
+      "subtitle": "(Juklak Kegiatan Redistribusi Tanah Tahun 2026 — Kawasan Sempadan Pantai / Sungai / Danau-Waduk)",
+      "identityFields": [
+        "nama",
+        "nik",
+        "umur",
+        "pekerjaan",
+        "alamat"
+      ],
+      "objectFields": [
+        "lokasiTanah",
+        "kelurahan",
+        "kecamatan",
+        "kabKota",
+        "luas",
+        "penggunaan"
+      ],
+      "clauses": [
+        "1. Dilarang mendirikan bangunan yang mengurangi fungsi konservasi tanggul, fungsi konservasi sempadan, atau fungsi konservasi lainnya;",
+        "2. Penggunaan dan pemanfaatan tanah di kawasan lindung tidak boleh mengganggu fungsi alam, tidak mengubah bentang alam dan ekosistem alami;",
+        "3. Dilarang merusak sumber daya alam dan kelestarian kemampuan lingkungan hidup;",
+        "4. Wajib memelihara tanah, termasuk menambah kesuburannya dan mencegah kerusakannya serta menjaga kelestarian lingkungan hidup;",
+        "5. Wajib menjaga fungsi konservasi sempadan badan air atau fungsi konservasi lainnya;",
+        "6. Penggunaan dan pemanfaatan tanah di kawasan lindung harus sesuai dengan fungsi kawasan dalam Rencana Tata Ruang Wilayah (RTRW/RDTR);",
+        "7. Mematuhi ketentuan lain sesuai peraturan perundang-undangan serta menyadari bahwa Hak Pakai Perorangan Berjangka Waktu yang diberikan DAPAT DIBATALKAN apabila pemegang hak melanggar ketentuan dan/atau larangan RRR tersebut di atas."
+      ],
+      "signatures": [
+        "Yang Membuat Pernyataan (Meterai Rp10.000)"
+      ]
+    },
+    "persetujuan_kreditur_ht": {
+      "docTitle": "SURAT PERSETUJUAN TERTULIS PEMEGANG HAK TANGGUNGAN (KREDITUR)",
+      "subtitle": "(Pasal 104A Permen ATR/BPN No. 16 Tahun 2021 jo. Pasal 48–50 PP No. 24 Tahun 1997)",
+      "dynamicModes": {
+        "peralihan": "Peralihan Hak (s1–s8): Hak Tanggungan tetap melekat pada HAT/HMSRS yang dialihkan (Pasal 104A ayat (3)) dan wajib diketahui oleh Penerima Peralihan Hak.",
+        "pecah_pisah_gabung": "Pemecahan/Pemisahan/Penggabungan (s9–s11): Persetujuan tertulis pemegang HT sebelum pendaftaran perubahan data fisik (Pasal 48–50 PP 24/1997).",
+        "peningkatan_perpanjangan": "Peningkatan / Perpanjangan / Pembaruan Hak (s29–s36): Persetujuan agar HT tetap dipertahankan/melekat pada hak hasil peningkatan/perpanjangan serta persetujuan perubahan luas bila dilakukan pengukuran ulang."
+      },
+      "fields": [
+        "pihakLain (Nama Kreditur/Bank)",
+        "nama (Debitur/Pemegang Hak)",
+        "noHak",
+        "noDokPendukung (Nomor SHT)",
+        "luas",
+        "lokasiTanah"
+      ],
+      "signatures": [
+        "Pemegang Hak Tanggungan / Kreditur (Cap & TTD)",
+        "Diketahui oleh Penerima Peralihan Hak / Debitur (khusus Pasal 104A)"
+      ]
+    },
+    "persetujuan_roya_parsial": {
+      "docTitle": "SURAT PERSETUJUAN ROYA PARSIAL (PENGHAPUSAN SEBAGIAN OBJEK HAK TANGGUNGAN)",
+      "subtitle": "(Pasal 2 ayat (2) UU No. 4 Tahun 1996 tentang Hak Tanggungan jo. Juknis PMNA 3/1997 Buku III)",
+      "fields": [
+        "pihakLain (Nama Kreditur/Bank)",
+        "nama (Debitur)",
+        "noDokPendukung (Nomor & Peringkat SHT)",
+        "noHak (Sertipikat Induk)"
+      ],
+      "tableColumns": [
+        "No.",
+        "Jenis & Nomor Hak",
+        "Nomor SU / NIB",
+        "Luas (m²)",
+        "Keterangan Status Penghapusan HT"
+      ],
+      "defaultRows": 4,
+      "clauses": [
+        "Menyatakan bahwa berdasarkan pelunasan sebagian utang yang dijamin, Kreditur menyetujui penghapusan (Roya Parsial) Hak Tanggungan atas bidang/unit sebagaimana tercantum dalam tabel di atas, sedangkan sisa objek lainnya tetap terikat sebagai jaminan Hak Tanggungan.",
+        "Tarif PNBP pencatatan Roya Parsial mengacu PP No. 128 Tahun 2015 (Rp50.000 per Sertipikat Hak Tanggungan)."
+      ],
+      "signatures": [
+        "Pemegang Hak Tanggungan / Kreditur (Cap & TTD Pejabat Berwenang)"
+      ]
+    },
+    "akta_pembagian_waris_111": {
+      "docTitle": "AKTA PEMBAGIAN WARIS DI BAWAH TANGAN",
+      "subtitle": "(Pasal 111 ayat (2)–(5) Permen ATR/Kepala BPN Nomor 16 Tahun 2021)",
+      "openingParagraph": "Pada hari ini ........ tanggal {{tanggal}}, kami para ahli waris yang sah dari almarhum/almarhumah {{pihakLain}} (Pewaris), sepakat melakukan pembagian harta warisan berupa sebidang tanah Sertipikat {{noHak}}, NIB {{nib}}, seluas {{luas}} m², terletak di {{lokasiTanah}}, Kel. {{kelurahan}}, Kec. {{kecamatan}}, {{kabKota}}.",
+      "heirsTableColumns": [
+        "No.",
+        "Nama Ahli Waris",
+        "NIK",
+        "Hubungan dengan Pewaris",
+        "Tanda Tangan"
+      ],
+      "defaultHeirRows": 4,
+      "clauses": [
+        "1. Seluruh ahli waris sepakat bahwa bidang tanah tersebut di atas jatuh dan diserahkan sepenuhnya kepada 1 (satu) penerima warisan tertentu atas nama {{nama}} (NIK {{nik}}) untuk didaftarkan peralihan haknya pada Kantor Pertanahan {{kabKota}}.",
+        "2. Kesepakatan ini dibuat dengan sadar tanpa paksaan pihak mana pun dan bertanggung jawab penuh secara perdata dan pidana."
+      ],
+      "signatures": [
+        "Para Ahli Waris (Tabel di atas)",
+        "Penerima Warisan ({{nama}} — Meterai Rp10.000)",
+        "Saksi 1 ({{saksi1}})",
+        "Saksi 2 ({{saksi2}})"
+      ]
+    },
+    "pernyataan_ahli_waris_111": {
+      "docTitle": "SURAT PERNYATAAN AHLI WARIS",
+      "subtitle": "(Pasal 111 ayat (1) huruf c angka 4 Permen ATR/BPN No. 16/2021 — Diketahui Lurah/Kades & Camat Tempat Tinggal Pewaris)",
+      "openingParagraph": "Kami yang bertanda tangan di bawah ini adalah para ahli waris yang sah dari almarhum/almarhumah {{pihakLain}} yang telah meninggal dunia pada tanggal ................ sebagaimana Surat Keterangan Kematian Nomor {{noDokPendukung}}, bertempat tinggal terakhir di {{alamat}}.",
+      "heirsTableColumns": [
+        "No.",
+        "Nama Ahli Waris",
+        "Tempat/Tgl Lahir & NIK",
+        "Status Hubungan",
+        "Alamat",
+        "TTD"
+      ],
+      "defaultHeirRows": 4,
+      "clauses": [
+        "1. Bahwa selain nama-nama tersebut di atas tidak ada lagi ahli waris lain dari almarhum/almarhumah.",
+        "2. Surat pernyataan ini dibuat untuk keperluan pendaftaran peralihan hak karena pewarisan / peningkatan hak sekaligus balik nama ahli waris atas bidang tanah {{noHak}} seluas {{luas}} m² di {{lokasiTanah}}.",
+        "3. Apabila di kemudian hari pernyataan ini tidak benar, kami bertanggung jawab penuh secara hukum tanpa melibatkan aparat Kelurahan/Kecamatan maupun Kantor Pertanahan."
+      ],
+      "signatures": [
+        "Para Ahli Waris (Meterai Rp10.000)",
+        "Saksi 1 ({{saksi1}})",
+        "Saksi 2 ({{saksi2}})",
+        "Mengetahui Kepala Desa / Lurah",
+        "Menguatkan Camat"
+      ]
+    },
+    "pemberitahuan_persetujuan_hpl": {
+      "docTitle": "SURAT PERMOHONAN PERSETUJUAN / REKOMENDASI PEMEGANG HAK PENGELOLAAN (HPL)",
+      "subtitle": "(Pasal 49 ayat (1)–(3) & Pasal 125 ayat (2) huruf c Permen ATR/BPN No. 18 Tahun 2021)",
+      "dynamicModes": {
+        "lelang_s7": "Judul otomatis: SURAT PEMBERITAHUAN PELAKSANAAN LELANG KEPADA PEMEGANG HPL (Pasal 49 ayat (2): peralihan karena lelang cukup pemberitahuan, tidak perlu persetujuan).",
+        "peralihan_ht": "Permohonan Persetujuan/Rekomendasi Peralihan Hak atau Pembebanan Hak Tanggungan di atas HPL (Pasal 49 ayat (3): TIDAK dikenakan tarif/UWT/biaya lainnya).",
+        "perpanjangan_pembaruan": "Permohonan Rekomendasi Perpanjangan/Pembaruan Hak di atas HPL (khusus Hak Pakai memuat keterangan pemanfaatan tanah & bangunan telah terlaksana seluruhnya — Pasal 125 ayat (2) huruf c).",
+        "wakaf_hpl_hm": "Permohonan Izin Tertulis / Pelepasan dari Pemegang HPL atau Pemegang HM untuk Wakaf Selama-lamanya (Pasal 3 ayat (3) & Pasal 9 Permen 2/2017)."
+      },
+      "fields": [
+        "pihakLain (Pemegang HPL / Pemegang HM)",
+        "nama",
+        "namaBH",
+        "noHak",
+        "luas",
+        "lokasiTanah",
+        "noDokPendukung (Nomor PPT)"
+      ],
+      "signatures": [
+        "Pemohon ({{namaBH || nama}})"
+      ]
+    },
+    "kesediaan_serah_20persen_hgu": {
+      "docTitle": "SURAT PERNYATAAN KESEDIAAN MENYERAHKAN PALING SEDIKIT 20% LUAS HGU KEPADA NEGARA",
+      "subtitle": "(Pasal 165 Permen ATR/Kepala BPN Nomor 18 Tahun 2021 — Perubahan HGU akibat Revisi Rencana Tata Ruang)",
+      "identityFields": [
+        "nama",
+        "jabatan",
+        "namaBH",
+        "npwp",
+        "alamat"
+      ],
+      "objectFields": [
+        "noHak",
+        "nib",
+        "luas",
+        "lokasiTanah",
+        "kelurahan",
+        "kecamatan",
+        "kabKota"
+      ],
+      "clauses": [
+        "1. Bahwa perubahan Hak Guna Usaha Nomor {{noHak}} menjadi Hak Guna Bangunan / Hak Pakai disebabkan oleh adanya Revisi Rencana Tata Ruang Wilayah (RTRW/RDTR) setempat.",
+        "2. Bahwa pemohon bersedia menyerahkan paling sedikit 20% (dua puluh persen) dari luas bidang tanah HGU yang diubah haknya kepada Negara sesuai Pasal 165 Permen ATR/BPN No. 18 Tahun 2021 (bagi aset BUMN/BUMD mengikuti ketentuan pengelolaan aset BUMN/BUMD).",
+        "3. Pemohon bertanggung jawab penuh secara perdata dan pidana atas kebenaran pernyataan ini."
+      ],
+      "signatures": [
+        "Yang Membuat Pernyataan (Direksi / Pemegang Hak — Meterai Rp10.000)"
+      ]
+    },
+    "surat_keterangan_mbr_lurah": {
+      "docTitle": "SURAT KETERANGAN MASYARAKAT BERPENGHASILAN RENDAH (MBR)",
+      "subtitle": "(Pelaksanaan SEB Menteri ATR/BPN No. 13/SE-HR.01/VII/2026, Menteri PKP No. 01/SE/M/2026, dan Kepala BPS No. 2 Tahun 2026 — Program Pendaftaran Tanah Lintas Sektor bagi MBR)",
+      "letterHead": {
+        "kop": "PEMERINTAH {{kabKota}} — KECAMATAN {{kecamatan}} — KELURAHAN / DESA {{kelurahan}}",
+        "nomor": "Nomor: ........ / ........ / 2026"
+      },
+      "identityFields": [
+        "nama",
+        "nik",
+        "umur",
+        "pekerjaan",
+        "alamat"
+      ],
+      "checkboxOptions": [
+        "[  ] Pekerja Sektor Formal (memiliki keterangan penghasilan dan memenuhi batas penghasilan MBR Zona 2 Sulawesi/Kota Bitung: maks. Rp9.000.000/bln tidak kawin atau Rp11.000.000/bln kawin sesuai Permen PKP No. 5/2025 jo. Permen PKP No. 11/2025 jo. Permen PKP No. 1/2026)",
+        "[  ] Pekerja Sektor Nonformal (tidak memiliki keterangan penghasilan tetap, tercatat memenuhi kriteria MBR berdasarkan Data Tunggal Sosial dan Ekonomi Nasional / DTSEN sesuai Inpres No. 4/2025)"
+      ],
+      "closingParagraph": "Demikian Surat Keterangan ini dibuat dengan sebenarnya untuk dipergunakan sebagai kelengkapan persyaratan Pendaftaran Tanah Lintas Sektor bagi MBR pada Kantor Pertanahan {{kabKota}}.",
+      "signatures": [
+        "Kepala Desa / Lurah {{kelurahan}} (Cap Dinas & NIP)"
+      ]
+    },
+    "permohonan_ubah_batal_pbt": {
+      "docTitle": "SURAT PERMOHONAN PERUBAHAN / PEMBATALAN PETA BIDANG TANAH (PBT)",
+      "subtitle": "(Pasal 35B ayat (1) huruf b Permen ATR/Kepala BPN Nomor 16 Tahun 2021)",
+      "letterHead": {
+        "hal": "Permohonan Perubahan / Pembatalan Peta Bidang Tanah (PBT) NIB {{nib}}",
+        "tujuan": "Yth. Kepala Kantor Pertanahan {{kabKota}} di Tempat"
+      },
+      "identityFields": [
+        "nama",
+        "nik",
+        "pekerjaan",
+        "alamat",
+        "telepon"
+      ],
+      "objectFields": [
+        "nib",
+        "noDokPendukung (Nomor & Tanggal PBT)",
+        "luas",
+        "lokasiTanah",
+        "kelurahan",
+        "kecamatan"
+      ],
+      "reasonCheckboxes": [
+        "[  ] Perubahan batas / luas berdasarkan permohonan pemilik tanah yang disetujui pihak berbatasan",
+        "[  ] Keberatan dari pihak yang berbatasan mengenai letak/tanda batas bidang tanah",
+        "[  ] Penyesuaian hasil reviu kajian teknis / rekomendasi Panitia Pemeriksaan Tanah"
+      ],
+      "signatures": [
+        "Pemohon ({{nama}} — Meterai Rp10.000)"
+      ]
+    },
+    "permohonan_izin_menteri_wna": {
+      "docTitle": "SURAT PERMOHONAN IZIN MENTERI ATR/KEPALA BPN ATAS PEMILIKAN HUNIAN RUMAH TAPAK OLEH WNA",
+      "subtitle": "(Pasal 186 ayat (2) Permen ATR/Kepala BPN Nomor 18 Tahun 2021 — Melebihi 1 Bidang dan/atau > 2.000 m²)",
+      "letterHead": {
+        "hal": "Permohonan Izin Kepemilikan Rumah Tempat Tinggal/Hunian bagi Orang Asing (> 1 Bidang / > 2.000 m²)",
+        "tujuan": "Yth. Menteri Agraria dan Tata Ruang / Kepala Badan Pertanahan Nasional di Jakarta melalui Kepala Kantor Pertanahan {{kabKota}}"
+      },
+      "identityFields": [
+        "nama",
+        "nik (Nomor Paspor / KITAS / KITAP)",
+        "pekerjaan",
+        "alamat",
+        "telepon"
+      ],
+      "objectFields": [
+        "noHak",
+        "luas",
+        "lokasiTanah",
+        "kelurahan",
+        "kecamatan",
+        "kabKota"
+      ],
+      "clauses": [
+        "1. Bahwa pemohon bermaksud memiliki rumah tempat tinggal/hunian berupa rumah tapak di atas tanah Hak Pakai dengan luas melebihi 2.000 m² dan/atau lebih dari 1 (satu) bidang per orang/keluarga.",
+        "2. Bahwa penguasaan/pemilikan hunian tersebut diharapkan memberikan dampak positif terhadap ekonomi dan sosial di wilayah {{kabKota}} sesuai ketentuan Pasal 186 ayat (2) Permen ATR/BPN No. 18 Tahun 2021.",
+        "3. Melampirkan fotokopi dokumen keimigrasian (Paspor/Visa/KITAS/KITAP), bukti harga minimal hunian WNA, dan data bidang tanah."
+      ],
+      "signatures": [
+        "Pemohon ({{nama}} — Meterai Rp10.000)"
+      ]
+    },
+    "permohonan_izin_wakaf_pasal5": {
+      "docTitle": "SURAT PERMOHONAN IZIN TERTULIS UNTUK MEWAKAFKAN TANAH",
+      "subtitle": "(Pasal 5 Permen ATR/Kepala BPN Nomor 2 Tahun 2017 — Sertipikat HGU/HGB/HP Memuat Catatan Wajib Izin)",
+      "letterHead": {
+        "hal": "Permohonan Izin Tertulis Peralihan / Perwakafan Hak Atas Tanah {{noHak}}",
+        "tujuan": "Yth. Pejabat yang Berwenang (Kepala Kantor Pertanahan {{kabKota}} / Kepala Kanwil BPN / Menteri ATR/BPN)"
+      },
+      "identityFields": [
+        "nama (Wakif / Nazhir)",
+        "nik",
+        "alamat",
+        "pihakLain (Nama Nazhir / Lembaga Wakaf)"
+      ],
+      "objectFields": [
+        "noHak",
+        "nib",
+        "luas",
+        "lokasiTanah",
+        "kelurahan",
+        "kecamatan"
+      ],
+      "clauses": [
+        "1. Bahwa pada Sertipikat {{noHak}} tercantum catatan pembatasan bahwa hak atas tanah hanya dapat dialihkan setelah memperoleh izin dari pejabat yang berwenang.",
+        "2. Bahwa pemegang hak bermaksud mewakafkan bidang tanah tersebut untuk kepentingan ibadah/sosial melalui Akta Ikrar Wakaf (AIW).",
+        "3. Mohon kiranya diterbitkan Surat Izin Tertulis untuk dapat diwakafkan sesuai Pasal 5 Permen ATR/BPN No. 2 Tahun 2017."
+      ],
+      "signatures": [
+        "Pemohon / Wakif ({{nama}} — Meterai Rp10.000)"
+      ]
+    }
+  },
+  "inlineEnhancements": [
+    {
+      "targetCompanionKey": "permohonan_lsd_lamp6",
+      "triggerToggle": "cond_lsd_berusaha",
+      "instruction": "Tambahkan dua baris kondisional pada bagian A/B formulir permohonan_lsd_lamp6 saat state.dynState.cond_lsd_berusaha === true: (1) Nomor Induk Berusaha (NIB OSS): valOrDots(d.nib || d.npwp); dan (2) Kode dan Nama KBLI: valOrDots(d.penggunaan) — merujuk Pasal 13 ayat (5) Permen ATR/BPN No. 2 Tahun 2024 jo. Perpres No. 4 Tahun 2026 tentang Pengendalian Alih Fungsi Lahan Sawah (mencabut Perpres 59/2019)."
+    }
+  ],
+  "externalOrLogicOnlyToggles": [
+    {
+      "toggleKey": "cond_sita_pidana",
+      "reason": "Dokumen eksternal: Surat Izin Tertulis Penyidik dan/atau Ketua Pengadilan Negeri (Pasal 127 ayat (7) Permen 16/2021)."
+    },
+    {
+      "toggleKey": "cond_hgu_ubah_komoditas",
+      "reason": "Dokumen eksternal: Surat Persetujuan Perubahan Komoditas dari Dinas/Instansi Teknis Perkebunan/Pertanian."
+    },
+    {
+      "toggleKey": "cond_sarusun_slf",
+      "reason": "Dokumen eksternal: Sertifikat Laik Fungsi (SLF) diterbitkan Pemerintah Daerah."
+    },
+    {
+      "toggleKey": "cond_bh_sda_csr",
+      "reason": "Bukti pelaksanaan CSR merupakan dokumen laporan perusahaan; untuk permohonan pemberian hak sudah masuk klausul Akta Notariil SPPFBT [B3]."
+    },
+    {
+      "toggleKey": "cond_hgb_hp_diatas_hm",
+      "reason": "Dokumen autentik PPAT: Akta Pemberian HGB/Hak Pakai di atas Hak Milik dibuat oleh PPAT."
+    },
+    {
+      "toggleKey": "cond_s23_perwakilan_asing",
+      "reason": "Dokumen eksternal: Rekomendasi Kementerian Luar Negeri + dokumen diplomatik/imigrasi."
+    },
+    {
+      "toggleKey": "cond_hpl_kawasan_hutan",
+      "reason": "Dokumen eksternal: SK Pelepasan Kawasan Hutan dari Kementerian Kehutanan."
+    },
+    {
+      "toggleKey": "cond_tanah_reklamasi",
+      "reason": "Dokumen eksternal: Izin Reklamasi / Perizinan Berusaha Reklamasi dari Pemerintah Pusat/Daerah."
+    },
+    {
+      "toggleKey": "cond_pulau_kecil_pesisir",
+      "reason": "Dokumen eksternal: Keterangan kesesuaian RTRW/RZWP3K dari instansi tata ruang/kelautan."
+    },
+    {
+      "toggleKey": "cond_wilayah_perairan",
+      "reason": "Dokumen eksternal: Persetujuan/Konfirmasi KKPRL dari Kementerian Kelautan dan Perikanan (KKP)."
+    },
+    {
+      "toggleKey": "cond_hgb_bh_mbr",
+      "reason": "Flag logika kewenangan: mengalihkan tujuan surat HGB Badan Hukum ke Kepala Kantah tanpa batas luas (Pasal 12(1)c Permen 9/2025)."
+    },
+    {
+      "toggleKey": "cond_akhir_1_siklus",
+      "reason": "Dokumen internal BPN: Hasil Penelitian & Rekomendasi Penetapan Hak Kembali oleh Kantah/Kanwil/Menteri (Juknis 1/2026)."
+    },
+    {
+      "toggleKey": "cond_wna_perwakilan_asing",
+      "reason": "Flag pengecualian regulasi: mengecualikan batas luas & jumlah bidang WNA (Pasal 186 ayat (3) Permen 18/2021)."
+    },
+    {
+      "toggleKey": "cond_s41_lelang_bh",
+      "reason": "Dokumen eksternal: Kutipan Risalah Lelang asli KPKNL + bukti setor BPHTB & PPh Final Lelang."
+    },
+    {
+      "toggleKey": "cond_ganti_nama_bh",
+      "reason": "Dokumen autentik/eksternal: Akta Notaris Perubahan Nama Badan Hukum + SK AHU Kementerian Hukum."
+    },
+    {
+      "toggleKey": "cond_info_instansi_mitra",
+      "reason": "Dokumen eksternal: Surat Penugasan atau Perjanjian Kerja Sama resmi instansi/mitra kerja."
+    },
+    {
+      "toggleKey": "cond_hmsrs_pecah_gabung",
+      "reason": "Dokumen autentik/eksternal: Perubahan Akta Pemisahan HMSRS yang disahkan Bupati/Wali Kota/Gubernur."
+    },
+    {
+      "toggleKey": "cond_wakaf_sebagian",
+      "reason": "Alur prosedural: wajib pemisahan bidang terlebih dahulu (gunakan layanan s10 yang sudah auto-generate tandabatas16)."
+    }
+  ]
+}

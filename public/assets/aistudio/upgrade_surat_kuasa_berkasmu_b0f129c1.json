@@ -1,0 +1,185 @@
+{
+  "meta": {
+    "appName": "BERKASMU Kota Bitung (SIMPEL PERTANAHAN)",
+    "schemaVersion": "3.1.0-surat-kuasa-integrated",
+    "auditDate": "2026-12-25",
+    "summary": "Upgrade menyeluruh Surat Kuasa Khusus Pengurusan Berkas Pertanahan beserta integrasi state FormDataState, SmartFormPane UI, renderer F4/A4 dedicated, dan sinkronisasi lintas formulir (Permohonan, PTSL, Sanggahan, KKPR).",
+    "targetFiles": [
+      "src/types.ts",
+      "src/App.tsx",
+      "src/components/SmartFormPane.tsx",
+      "src/data/companionCatalog.ts",
+      "src/templates/documentRenderers.ts"
+    ],
+    "legalReferences": [
+      "Pasal 1792-1819 KUHPerdata (Pemberian Kuasa & Batas Wewenang)",
+      "PP No. 24 Tahun 1997 Pasal 39 ayat (1) huruf d (Larangan Kuasa Mutlak)",
+      "Instruksi Menteri Dalam Negeri No. 14 Tahun 1982 (Larangan Kuasa Mutlak sebagai Pemindahan Hak)",
+      "PMNA/Ka.BPN No. 3 Tahun 1997 Lampiran 13 (Rujukan Nomor & Tanggal Surat Kuasa)",
+      "Petunjuk Teknis No. 3/Juknis-HK.02/III/2023 hal. 95 & 103 (Rujukan Surat Kuasa pada Formulir PTSL & Sanggahan)"
+    ]
+  },
+  "regressionFixes": [
+    {
+      "issue": "Label tanda tangan salah ('Yang membuat pernyataan,') dan hanya 1 pihak",
+      "rootCause": "Key 'kuasa' sebelumnya menumpang di renderer fallback Surat Pernyataan.",
+      "fix": "Pisahkan ke renderer dedicated renderSuratKuasaKhusus(state) dengan 2 kolom tanda tangan: PENERIMA KUASA (kiri) dan PEMBERI KUASA bermeterai Rp10.000 (kanan)."
+    },
+    {
+      "issue": "Kurung ganda pada nama penerima kuasa: (Rina Kusuma, S.H. (Penerima Kuasa))",
+      "rootCause": "Field pihakLain dibungkus kurung oleh template padahal nilai input sudah mengandung '(Penerima Kuasa)'.",
+      "fix": "Gunakan field khusus f.kuasaNama dengan sanitasi regex /\\s*\\(Penerima Kuasa\\)\\s*/gi saat fallback dari f.pihakLain."
+    },
+    {
+      "issue": "Kantor Pertanahan hardcoded 'Kota Bitung' pada template kuasa",
+      "rootCause": "String 'Kantor Pertanahan Kota Bitung' ditulis statis di bodyPoints.",
+      "fix": "Gunakan dinamis f.kabKota ? `Kantor Pertanahan ${f.kabKota}` : 'Kantor Pertanahan Kota Bitung'."
+    },
+    {
+      "issue": "Mode Badan Hukum (mis. Direktur Utama) tidak menampilkan nama PT/CV dan dasar kewenangan",
+      "rootCause": "Renderer lama tidak memeriksa f.namaBH dan f.jabatan.",
+      "fix": "Deteksi otomatis isBadanHukum = Boolean(f.namaBH?.trim()) untuk merender blok identitas korporasi lengkap (Jabatan, Nama BH, NPWP, Dasar Akta)."
+    }
+  ],
+  "formDataAdditions": {
+    "interfaceName": "FormDataState",
+    "file": "src/types.ts",
+    "newFields": [
+      {
+        "key": "noSuratKuasa",
+        "type": "string",
+        "default": "",
+        "label": "Nomor Surat Kuasa (Opsional / Wajib BH)"
+      },
+      {
+        "key": "tglSuratKuasa",
+        "type": "string",
+        "default": "",
+        "label": "Tanggal Surat Kuasa (Default ikut tanggal berkas)"
+      },
+      {
+        "key": "kuasaNama",
+        "type": "string",
+        "default": "",
+        "label": "Nama Lengkap Penerima Kuasa"
+      },
+      {
+        "key": "kuasaNik",
+        "type": "string",
+        "default": "",
+        "label": "NIK Penerima Kuasa (16 Digit)"
+      },
+      {
+        "key": "kuasaTtl",
+        "type": "string",
+        "default": "",
+        "label": "Tempat, Tanggal Lahir Penerima Kuasa"
+      },
+      {
+        "key": "kuasaPekerjaan",
+        "type": "string",
+        "default": "",
+        "label": "Pekerjaan / Jabatan Penerima Kuasa"
+      },
+      {
+        "key": "kuasaAlamat",
+        "type": "string",
+        "default": "",
+        "label": "Alamat Lengkap Penerima Kuasa"
+      },
+      {
+        "key": "kuasaHp",
+        "type": "string",
+        "default": "",
+        "label": "No. HP / WhatsApp Penerima Kuasa"
+      },
+      {
+        "key": "kuasaHubungan",
+        "type": "string",
+        "default": "",
+        "label": "Hubungan / Status (Keluarga / Staf PPAT / Karyawan / Kuasa Khusus)"
+      },
+      {
+        "key": "kuasaDasarBH",
+        "type": "string",
+        "default": "",
+        "label": "Dasar Kewenangan Pengurus BH (No. & Tgl Akta Pendirian/Perubahan)"
+      },
+      {
+        "key": "kuasaMasaBerlaku",
+        "type": "string",
+        "default": "",
+        "label": "Masa Berlaku Kuasa (Opsional; default s.d. produk diterima)"
+      },
+      {
+        "key": "kuasaHakSubstitusi",
+        "type": "'tanpa' | 'dengan'",
+        "default": "tanpa",
+        "label": "Klausul Hak Substitusi"
+      }
+    ]
+  },
+  "smartFormUiSection": {
+    "file": "src/components/SmartFormPane.tsx",
+    "sectionTitle": "A2. Data Penerima Kuasa & Surat Kuasa Khusus",
+    "visibilityRule": "Tampilkan otomatis saat dynState.kuasa === true ATAU activeCompanionKey === 'kuasa' (atau sediakan tombol toggle cepat 'Permohonan Dikuasakan' di header Bagian A).",
+    "quickActions": [
+      "Tombol 'Salin Nama dari Pihak Lain' (menyalin f.pihakLain yang sudah dibersihkan ke f.kuasaNama)",
+      "Indikator otomatis 'Mode Badan Hukum Aktif' jika f.namaBH terisi (memunculkan input Dasar Kewenangan Akta BH)"
+    ],
+    "fieldsOrder": [
+      [
+        "kuasaNama",
+        "kuasaNik"
+      ],
+      [
+        "kuasaTtl",
+        "kuasaPekerjaan"
+      ],
+      [
+        "kuasaHp",
+        "kuasaHubungan"
+      ],
+      [
+        "kuasaAlamat"
+      ],
+      [
+        "noSuratKuasa",
+        "tglSuratKuasa"
+      ],
+      [
+        "kuasaHakSubstitusi",
+        "kuasaMasaBerlaku"
+      ],
+      [
+        "kuasaDasarBH"
+      ]
+    ]
+  },
+  "companionCatalogUpdate": {
+    "file": "src/data/companionCatalog.ts",
+    "key": "kuasa",
+    "title": "Surat Kuasa Khusus Pengurusan Berkas Pertanahan",
+    "reg": "KUHPerdata Pasal 1792–1819 jo. PMNA/Ka.BPN No. 3/1997 & Inmendagri No. 14/1982"
+  },
+  "crossFormBindings": [
+    {
+      "targetTemplate": "Formulir Permohonan Utama (sub-permohonan / Lampiran 13 PMNA 3/1997)",
+      "binding": "Saat dynState.kuasa === true, bagian 'selaku kuasa dari ... Berdasarkan Surat Kuasa Nomor ... tanggal ...' otomatis mengambil f.kuasaNama, f.kuasaNik, f.kuasaPekerjaan, f.kuasaAlamat, f.noSuratKuasa, dan f.tglSuratKuasa || f.tanggal."
+    },
+    {
+      "targetTemplate": "formulir_pendaftaran_ptsl (Juknis 3/2023 hal. 95)",
+      "binding": "Blok 'selaku kuasa' otomatis terisi dari f.kuasaNama, f.kuasaTtl, f.kuasaNik, f.kuasaAlamat, f.kuasaHp, f.noSuratKuasa, dan f.tglSuratKuasa."
+    },
+    {
+      "targetTemplate": "sanggahan_pengumuman_ptsl (Juknis 3/2023 hal. 103)",
+      "binding": "Blok kuasa penyanggah otomatis terisi dari f.kuasa* dan f.noSuratKuasa."
+    },
+    {
+      "targetTemplate": "permohonan_perpanjangan_pemutakhiran_kkpr & permohonan_kkpr_nonberusaha",
+      "binding": "Checklist lampiran 'Surat Kuasa' otomatis tercentang dan merujuk nomor/tanggal dari f.noSuratKuasa."
+    }
+  ],
+  "rendererDispatchInstruction": "Pada fungsi renderCompanionDocument di src/templates/documentRenderers.ts, tambahkan baris: `if (key === 'kuasa') return renderSuratKuasaKhusus(state);` sebelum fallback generic, lalu hapus blok `else if (key === 'kuasa')` yang lama.",
+  "rendererCodeTs": "export function renderSuratKuasaKhusus(state: AppState): string {\n  const f = state.form;\n  const srv = getServiceById(state.activeServiceId);\n  const meta = COMPANION_CATALOG['kuasa'];\n  const kota = (f.kabKota || 'Kota Bitung').replace(/^(Kota|Kabupaten|Kab\\.)\\s+/i, '').trim() || 'Bitung';\n  const kantahLabel = f.kabKota ? `Kantor Pertanahan ${f.kabKota}` : 'Kantor Pertanahan Kota Bitung';\n  const isBadanHukum = Boolean(f.namaBH && f.namaBH.trim().length > 0);\n\n  // Clean Penerima Kuasa fallback (prevents double-parentheses bug if falling back from pihakLain)\n  const rawKuasaNama = (f.kuasaNama || f.pihakLain || '').replace(/\\s*\\(Penerima Kuasa\\)\\s*/gi, '').trim();\n  const kuasaNama = valOrDots(rawKuasaNama, '........................................');\n  const tglSurat = formatIndoDate(f.tglSuratKuasa || f.tanggal) || '............................ 2026';\n  const noSuratRow = f.noSuratKuasa?.trim()\n    ? `<div style=\"text-align:center; font-size:10pt; margin-top:-4pt; margin-bottom:10pt;\">Nomor : <strong>${esc(f.noSuratKuasa.trim())}</strong></div>`\n    : `<div style=\"text-align:center; font-size:9.5pt; margin-top:-4pt; margin-bottom:10pt; color:#475569;\">Nomor : ........................................ <em>(diisi bila ada / Badan Hukum)</em></div>`;\n\n  const pemberiBlock = isBadanHukum\n    ? `\n      <table style=\"margin-left:10pt; width:96%; border-collapse:collapse;\">\n        <tr><td style=\"width:130pt; vertical-align:top;\">Nama</td><td style=\"width:10pt; vertical-align:top;\">:</td><td><strong>${valOrDots(f.nama)}</strong></td></tr>\n        <tr><td style=\"vertical-align:top;\">NIK</td><td style=\"vertical-align:top;\">:</td><td>${valOrDots(f.nik)}</td></tr>\n        <tr><td style=\"vertical-align:top;\">Jabatan</td><td style=\"vertical-align:top;\">:</td><td>${valOrDots(f.jabatan || f.pekerjaan, 'Direktur Utama / Pengurus')}</td></tr>\n        <tr><td style=\"vertical-align:top;\">Badan Hukum / Usaha</td><td style=\"vertical-align:top;\">:</td><td><strong>${esc(f.namaBH)}</strong> (NPWP: ${valOrDots(f.npwp, '........................')})</td></tr>\n        <tr><td style=\"vertical-align:top;\">Dasar Kewenangan</td><td style=\"vertical-align:top;\">:</td><td>${valOrDots(f.kuasaDasarBH, 'Akta Pendirian / Perubahan Terakhir No. .......... tanggal ..........')}</td></tr>\n        <tr><td style=\"vertical-align:top;\">Alamat Kedudukan</td><td style=\"vertical-align:top;\">:</td><td>${valOrDots(f.alamat)}</td></tr>\n      </table>\n      <p style=\"text-align:justify; margin:6pt 0 8pt 0;\">\n        Dalam hal ini bertindak dalam jabatannya tersebut di atas, oleh karenanya sah bertindak untuk dan atas nama <strong>${esc(f.namaBH)}</strong>, selanjutnya disebut sebagai <strong>PEMBERI KUASA</strong>.\n      </p>`\n    : `\n      <table style=\"margin-left:10pt; width:96%; border-collapse:collapse;\">\n        <tr><td style=\"width:130pt; vertical-align:top;\">Nama</td><td style=\"width:10pt; vertical-align:top;\">:</td><td><strong>${valOrDots(f.nama)}</strong></td></tr>\n        <tr><td style=\"vertical-align:top;\">NIK</td><td style=\"vertical-align:top;\">:</td><td>${valOrDots(f.nik)}</td></tr>\n        <tr><td style=\"vertical-align:top;\">Umur / Pekerjaan</td><td style=\"vertical-align:top;\">:</td><td>${valOrDots(f.umur, '....')} Tahun / ${valOrDots(f.pekerjaan)}</td></tr>\n        <tr><td style=\"vertical-align:top;\">Alamat</td><td style=\"vertical-align:top;\">:</td><td>${valOrDots(f.alamat)}</td></tr>\n        <tr><td style=\"vertical-align:top;\">No. HP / WhatsApp</td><td style=\"vertical-align:top;\">:</td><td>${valOrDots(f.hp, '........................')}</td></tr>\n      </table>\n      <p style=\"text-align:justify; margin:6pt 0 8pt 0;\">\n        Dalam hal ini bertindak untuk diri sendiri selaku pemilik/pemohon yang sah, selanjutnya disebut sebagai <strong>PEMBERI KUASA</strong>.\n      </p>`;\n\n  const substitusiText = f.kuasaHakSubstitusi === 'dengan'\n    ? 'Surat Kuasa ini diberikan <strong>dengan hak substitusi terbatas</strong> untuk keperluan administrasi loket, kecuali untuk menandatangani surat pernyataan yang bersifat pribadi/hukum.'\n    : 'Surat Kuasa ini diberikan <strong>tanpa hak substitusi</strong> (tidak dapat dialihkan kembali kepada pihak ketiga).';\n\n  const masaBerlakuText = f.kuasaMasaBerlaku?.trim()\n    ? esc(f.kuasaMasaBerlaku.trim())\n    : 'sejak tanggal ditandatangani sampai dengan diterbitkannya dan diterimanya produk hasil layanan dimaksud, atau sampai dicabut secara tertulis oleh PEMBERI KUASA';\n\n  return `\n    <div class=\"paper-sheet size-${state.paperSize}\">\n      <div style=\"text-align:right; font-size:8pt; font-style:italic; margin-bottom:4pt; color:#334155;\">${esc(meta.reg)}</div>\n      <div class=\"doc-title\" style=\"margin-bottom:6pt;\">SURAT KUASA KHUSUS<br/>PENGURUSAN BERKAS PERTANAHAN</div>\n      ${noSuratRow}\n\n      <p style=\"margin-bottom:4pt;\">Yang bertanda tangan di bawah ini:</p>\n      ${pemberiBlock}\n\n      <p style=\"margin-bottom:4pt;\">Dengan ini secara sadar dan tanpa paksaan dari pihak mana pun memberikan kuasa khusus kepada:</p>\n      <table style=\"margin-left:10pt; width:96%; border-collapse:collapse;\">\n        <tr><td style=\"width:130pt; vertical-align:top;\">Nama Lengkap</td><td style=\"width:10pt; vertical-align:top;\">:</td><td><strong>${kuasaNama}</strong></td></tr>\n        <tr><td style=\"vertical-align:top;\">NIK</td><td style=\"vertical-align:top;\">:</td><td>${valOrDots(f.kuasaNik, '........................................')}</td></tr>\n        <tr><td style=\"vertical-align:top;\">Tempat, Tanggal Lahir</td><td style=\"vertical-align:top;\">:</td><td>${valOrDots(f.kuasaTtl, '........................................')}</td></tr>\n        <tr><td style=\"vertical-align:top;\">Pekerjaan / Jabatan</td><td style=\"vertical-align:top;\">:</td><td>${valOrDots(f.kuasaPekerjaan, '........................................')}</td></tr>\n        <tr><td style=\"vertical-align:top;\">Alamat</td><td style=\"vertical-align:top;\">:</td><td>${valOrDots(f.kuasaAlamat, '........................................')}</td></tr>\n        <tr><td style=\"vertical-align:top;\">No. HP / WhatsApp</td><td style=\"vertical-align:top;\">:</td><td>${valOrDots(f.kuasaHp, '........................................')}</td></tr>\n        <tr><td style=\"vertical-align:top;\">Hubungan / Status</td><td style=\"vertical-align:top;\">:</td><td>${valOrDots(f.kuasaHubungan, 'Keluarga / Karyawan / Staf PPAT / Kuasa Khusus')}</td></tr>\n      </table>\n      <p style=\"text-align:justify; margin:6pt 0 8pt 0;\">\n        Selanjutnya disebut sebagai <strong>PENERIMA KUASA</strong>.\n      </p>\n\n      <div style=\"text-align:center; font-weight:bold; letter-spacing:4pt; margin:8pt 0; border-top:1px solid #94a3b8; border-bottom:1px solid #94a3b8; padding:3pt 0;\">\n        K H U S U S\n      </div>\n\n      <p style=\"text-align:justify; margin-bottom:4pt;\">\n        Untuk dan atas nama serta kepentingan PEMBERI KUASA dalam mengurus permohonan layanan <strong>${esc(srv.name)}</strong> pada <strong>${esc(kantahLabel)}</strong> atas objek bidang tanah sebagai berikut:\n      </p>\n      <table style=\"margin-left:10pt; width:96%; border-collapse:collapse; margin-bottom:6pt;\">\n        <tr><td style=\"width:130pt; vertical-align:top;\">Jenis &amp; Nomor Hak / Alas Hak</td><td style=\"width:10pt; vertical-align:top;\">:</td><td>${valOrDots(f.jenisHak, '............')} / ${valOrDots(f.noHak || f.dasarPerolehan, '........................')}</td></tr>\n        <tr><td style=\"vertical-align:top;\">NIB / Luas Bidang</td><td style=\"vertical-align:top;\">:</td><td>NIB: ${valOrDots(f.nib, '................')} &nbsp;|&nbsp; Luas: &plusmn; ${valOrDots(f.luas, '........')} m&sup2;</td></tr>\n        <tr><td style=\"vertical-align:top;\">Letak Bidang Tanah</td><td style=\"vertical-align:top;\">:</td><td>${valOrDots(f.letak, '....................')}, Kel./Desa ${valOrDots(f.kel)}, Kec. ${valOrDots(f.kec)}, ${valOrDots(f.kabKota || 'Kota Bitung')}</td></tr>\n        <tr><td style=\"vertical-align:top;\">Pemegang Hak / Pemohon</td><td style=\"vertical-align:top;\">:</td><td><strong>${isBadanHukum ? esc(f.namaBH) : valOrDots(f.nama)}</strong></td></tr>\n      </table>\n\n      <p style=\"text-align:justify; margin-bottom:3pt;\">Sehubungan dengan hal tersebut, PENERIMA KUASA diberi wewenang untuk:</p>\n      <ol style=\"margin:0 0 6pt 16pt; padding-left:4pt; text-align:justify;\">\n        <li style=\"margin-bottom:2pt;\">Mendaftarkan dan menyerahkan berkas permohonan beserta seluruh dokumen persyaratan kepada ${esc(kantahLabel)} dan/atau instansi terkait;</li>\n        <li style=\"margin-bottom:2pt;\">Memberikan keterangan administratif, mendampingi petugas, serta menunjukkan letak/tanda batas bidang tanah di lapangan apabila diperlukan;</li>\n        <li style=\"margin-bottom:2pt;\">Menerima Surat Perintah Setor (SPS), melakukan penyetoran biaya resmi PNBP melalui bank persepsi, dan menerima bukti setor (NTPN);</li>\n        <li style=\"margin-bottom:2pt;\">Melengkapi atau memperbaiki kekurangan dokumen administratif serta menandatangani tanda terima berkas dan dokumen terkait pengurusan;</li>\n        <li style=\"margin-bottom:2pt;\">Mengambil Sertipikat / Sertipikat-el, Peta Bidang Tanah, Surat Keterangan, atau produk hasil layanan dimaksud setelah selesai diterbitkan dan menyerahkannya kepada PEMBERI KUASA.</li>\n      </ol>\n\n      <p style=\"text-align:justify; margin-bottom:3pt;\"><strong>Batasan Kuasa &amp; Ketentuan Hukum:</strong></p>\n      <ul style=\"margin:0 0 6pt 16pt; padding-left:4pt; text-align:justify; font-size:9.5pt;\">\n        <li style=\"margin-bottom:2pt;\"><strong>Bukan Kuasa Mutlak:</strong> Kuasa ini diberikan semata-mata untuk pengurusan administrasi permohonan layanan di atas, dapat dicabut sewaktu-waktu oleh PEMBERI KUASA, dan <strong>tidak mencakup wewenang</strong> untuk menjual, memindahtangankan, menghibahkan, menjaminkan, menyewakan, atau melepaskan hak atas tanah dimaksud (Pasal 39 ayat (1) huruf d PP No. 24/1997 jo. Instruksi Mendagri No. 14/1982).</li>\n        <li style=\"margin-bottom:2pt;\">${substitusiText}</li>\n        <li><strong>Masa Berlaku:</strong> Surat Kuasa ini berlaku ${masaBerlakuText}. Segala tindakan yang melampaui batas kuasa menjadi tanggung jawab pribadi PENERIMA KUASA (Pasal 1797 KUHPerdata).</li>\n      </ul>\n\n      <p style=\"text-align:justify; margin-bottom:10pt;\">\n        Demikian Surat Kuasa Khusus ini dibuat dengan sebenar-benarnya dan ditandatangani oleh kedua belah pihak untuk dipergunakan sebagaimana mestinya.\n      </p>\n\n      <table style=\"width:100%; margin-top:8pt; border-collapse:collapse;\">\n        <tr>\n          <td style=\"width:48%; text-align:center; vertical-align:top;\">\n            <br/>\n            <strong>PENERIMA KUASA,</strong>\n            <div style=\"height:54pt;\"></div>\n            <strong>( ${kuasaNama} )</strong>\n          </td>\n          <td style=\"width:4%;\"></td>\n          <td style=\"width:48%; text-align:center; vertical-align:top;\">\n            ${esc(kota)}, ${tglSurat}<br/>\n            <strong>PEMBERI KUASA,</strong><br/>\n            ${isBadanHukum ? `<span style=\"font-size:9pt;\">${esc(f.jabatan || 'Direktur Utama')} ${esc(f.namaBH)}</span>` : ''}\n            <div style=\"margin:8pt auto; width:82pt; height:36pt; border:1px dashed #64748b; display:flex; align-items:center; justify-content:center; font-size:8pt; color:#475569;\">\n              Meterai Rp10.000\n            </div>\n            <strong>( ${valOrDots(f.nama)} )</strong>\n          </td>\n        </tr>\n      </table>\n\n      <div style=\"margin-top:10pt; padding-top:5pt; border-top:1px dotted #94a3b8; font-size:8pt; color:#475569;\">\n        <strong>Lampiran Wajib Loket:</strong> (1) Fotokopi KTP Pemberi Kuasa &amp; Penerima Kuasa (membawa KTP asli untuk dicocokkan petugas loket); (2) Fotokopi Akta Pendirian/Perubahan terakhir &amp; SK Kemenkumham apabila Pemberi Kuasa adalah Badan Hukum.\n      </div>\n    </div>\n  `;\n}"
+}

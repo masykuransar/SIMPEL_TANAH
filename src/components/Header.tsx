@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import type { FlowStep, FontScale, MainTabId } from '../types';
 import type { DummyPresetVariant } from '../logic/dummyData';
+import { SERVICES } from '../data/services';
 
 interface HeaderProps {
   activeTab: MainTabId;
@@ -64,7 +65,7 @@ const TOOL_ITEMS: Array<{
   },
   {
     id: 'tab-catalog',
-    label: 'Katalog 73 Layanan',
+    label: `Katalog ${SERVICES.length} Layanan`,
     desc: 'Tabel lengkap SLA, syarat, dan dasar hukum.',
     icon: FolderSearch,
   },
@@ -142,6 +143,7 @@ export const Header: React.FC<HeaderProps> = ({
     activeTab === 'tab-catalog' ||
     activeTab === 'tab-sketch' ||
     activeTab === 'tab-3d';
+  const isKamusActive = activeTab === 'tab-kamus';
   const isFeedbackActive = activeTab === 'tab-feedback';
 
   return (
@@ -157,7 +159,7 @@ export const Header: React.FC<HeaderProps> = ({
             onSelectStep(1);
             setMobileMenuOpen(false);
           }}
-          className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-md text-left xl:gap-2.5"
+          className="flex min-h-[44px] min-w-0 items-center gap-2 rounded-md text-left xl:gap-2.5"
           title="Kembali ke Langkah 1: Pilih Layanan"
         >
           <span
@@ -392,9 +394,20 @@ export const Header: React.FC<HeaderProps> = ({
               onOpenGlossary();
               setOpenMenu(null);
             }}
-            className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-slate-300 bg-white px-2 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100 xl:px-2.5 2xl:gap-1.5 2xl:px-3 hc-card"
+            aria-current={isKamusActive ? 'page' : undefined}
+            title="Kamus Pertanahan Indonesia (198 Istilah)"
+            className={`inline-flex min-h-[44px] items-center gap-1 rounded-md border px-2 text-sm font-semibold transition-colors xl:px-2.5 2xl:gap-1.5 2xl:px-3 ${
+              isKamusActive
+                ? 'border-[var(--action-primary)] bg-[var(--action-primary)] text-white hc-active'
+                : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card'
+            }`}
           >
-            <BookOpen className="hidden h-4 w-4 shrink-0 xl:block" aria-hidden="true" />
+            <BookOpen
+              className={`hidden h-4 w-4 shrink-0 xl:block ${
+                isKamusActive ? 'text-[#f3d17c]' : 'text-[var(--action-primary)]'
+              }`}
+              aria-hidden="true"
+            />
             <span>Kamus</span>
           </button>
 
@@ -534,7 +547,7 @@ export const Header: React.FC<HeaderProps> = ({
           onClick={() => setMobileMenuOpen((v) => !v)}
           aria-expanded={mobileMenuOpen}
           aria-label={mobileMenuOpen ? 'Tutup menu' : 'Buka menu'}
-          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 lg:hidden hc-card"
+          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 lg:hidden hc-card"
         >
           {mobileMenuOpen ? (
             <X className="h-5 w-5" aria-hidden="true" />
@@ -583,10 +596,20 @@ export const Header: React.FC<HeaderProps> = ({
                     onOpenGlossary();
                     setMobileMenuOpen(false);
                   }}
-                  className="flex min-h-[48px] items-center gap-2.5 rounded-md border border-slate-200 bg-slate-50 px-3 text-left text-sm font-semibold text-slate-800 hc-card"
+                  aria-current={isKamusActive ? 'page' : undefined}
+                  className={`flex min-h-[48px] items-center gap-2.5 rounded-md border px-3 text-left text-sm font-semibold ${
+                    isKamusActive
+                      ? 'border-[#183a63] bg-[#183a63] text-white hc-active'
+                      : 'border-slate-200 bg-slate-50 text-slate-800 hc-card'
+                  }`}
                 >
-                  <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Kamus Istilah (12)</span>
+                  <BookOpen
+                    className={`h-4 w-4 shrink-0 ${
+                      isKamusActive ? 'text-[#f3d17c]' : 'text-[var(--action-primary)]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>Kamus Pertanahan (198)</span>
                 </button>
                 <button
                   type="button"

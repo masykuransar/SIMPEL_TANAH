@@ -4,6 +4,7 @@ export type MainTabId =
   | 'tab-catalog'
   | 'tab-sketch'
   | 'tab-3d'
+  | 'tab-kamus'
   | 'tab-feedback';
 export type FlowStep = 1 | 2 | 3 | 4;
 export type PreviewSubTabId = 'sub-permohonan' | 'sub-ceklis' | 'sub-pendamping';
@@ -98,6 +99,21 @@ export interface FormDataState {
   nominalBphtbBayar: string;
   kanalBphtb: string;
   tglBayarBphtb: string;
+  tanggalLahir?: string;
+  statusPerkawinan?: string;
+  noKkprl?: string;
+  noSuratKuasa?: string;
+  tglSuratKuasa?: string;
+  kuasaNama?: string;
+  kuasaNik?: string;
+  kuasaTtl?: string;
+  kuasaPekerjaan?: string;
+  kuasaAlamat?: string;
+  kuasaHp?: string;
+  kuasaHubungan?: string;
+  kuasaDasarBH?: string;
+  kuasaMasaBerlaku?: string;
+  kuasaHakSubstitusi?: 'tanpa' | 'dengan';
 }
 
 export interface SketchPoint {

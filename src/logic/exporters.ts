@@ -137,19 +137,41 @@ const PDF_RENDER_STYLES = `
     border-collapse: collapse !important;
     margin-bottom: 4pt;
     background: transparent !important;
+    font-size: 10.5pt;
   }
   .pdf-export-root td, .pdf-export-root th {
     vertical-align: top !important;
     padding: 2.5pt 4pt !important;
-    overflow-wrap: anywhere !important;
-    word-break: break-word !important;
+    font-size: inherit !important;
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
     color: #000000 !important;
+  }
+  .pdf-export-root .doc-table-scroll {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: visible !important;
+    margin: 4pt 0 8pt 0 !important;
+  }
+  .pdf-export-root .doc-table-scroll > table {
+    margin: 0 !important;
+  }
+  .pdf-export-root .doc-border-table {
+    min-width: 0 !important;
+    width: 100% !important;
   }
   .pdf-export-root .doc-border-table,
   .pdf-export-root .doc-border-table th,
   .pdf-export-root .doc-border-table td {
     border: 1px solid #000000 !important;
     padding: 4pt 5pt !important;
+    font-size: inherit !important;
+  }
+  .pdf-export-root .doc-border-table th {
+    vertical-align: middle !important;
+    line-height: 1.3 !important;
+    word-break: normal !important;
+    overflow-wrap: break-word !important;
   }
   .pdf-export-root .doc-ol {
     margin: 4pt 0 8pt 18pt !important;
@@ -304,14 +326,20 @@ function splitSheetAtHardBreaks(sheetHtml: string): string[] {
   const parts: string[] = [];
   let currentNodes: Node[] = [];
   const classAttr = sheetRoot.className;
+  const orientAttr = sheetRoot.getAttribute('data-orientation');
+
+  const wrapNodes = (nodes: Node[]): string => {
+    const wrapper = document.createElement('div');
+    wrapper.className = classAttr;
+    if (orientAttr) wrapper.setAttribute('data-orientation', orientAttr);
+    nodes.forEach((n) => wrapper.appendChild(n.cloneNode(true)));
+    return wrapper.outerHTML;
+  };
 
   Array.from(sheetRoot.childNodes).forEach((node) => {
     if (node instanceof HTMLElement && node.classList.contains('hard-page-break')) {
       if (currentNodes.length) {
-        const wrapper = document.createElement('div');
-        wrapper.className = classAttr;
-        currentNodes.forEach((n) => wrapper.appendChild(n.cloneNode(true)));
-        parts.push(wrapper.outerHTML);
+        parts.push(wrapNodes(currentNodes));
         currentNodes = [];
       }
     } else {
@@ -320,13 +348,14 @@ function splitSheetAtHardBreaks(sheetHtml: string): string[] {
   });
 
   if (currentNodes.length) {
-    const wrapper = document.createElement('div');
-    wrapper.className = classAttr;
-    currentNodes.forEach((n) => wrapper.appendChild(n.cloneNode(true)));
-    parts.push(wrapper.outerHTML);
+    parts.push(wrapNodes(currentNodes));
   }
 
   return parts.length ? parts : [sheetHtml];
+}
+
+function isSheetHtmlLandscape(sheetHtml: string): boolean {
+  return /class="[^"]*\bis-landscape\b|data-orientation="landscape"/i.test(sheetHtml);
 }
 
 export async function exportPdfPackage(state: AppState): Promise<string> {
@@ -334,17 +363,11 @@ export async function exportPdfPackage(state: AppState): Promise<string> {
   const fname = `Berkas_${srv.id}_${(state.form.nama || 'Pemohon').replace(/\W+/g, '_')}.pdf`;
 
   const isF4 = state.paperSize === 'f4';
-  const pageWmm = isF4 ? 215 : 210;
-  const pageHmm = isF4 ? 330 : 297;
-  const marginXmm = 15;
-  const marginYmm = 14;
-  const contentWmm = pageWmm - marginXmm * 2;
-  const contentHmm = pageHmm - marginYmm * 2;
+  const portraitWmm = isF4 ? 215 : 210;
+  const portraitHmm = isF4 ? 330 : 297;
 
   // Render at 96dpi CSS pixel equivalent of the exact printable content area
   const PX_PER_MM = 96 / 25.4;
-  const contentWpx = Math.round(contentWmm * PX_PER_MM);
-  const contentHpx = Math.round(contentHmm * PX_PER_MM);
 
   let host: HTMLDivElement | null = null;
   let styleEl: HTMLStyleElement | null = null;
@@ -370,15 +393,15 @@ export async function exportPdfPackage(state: AppState): Promise<string> {
     host.style.position = 'fixed';
     host.style.left = '-14000px';
     host.style.top = '0';
-    host.style.width = `${contentWpx}px`;
     host.style.background = '#ffffff';
     host.style.padding = '0';
     host.style.margin = '0';
     host.style.zIndex = '-1';
     document.body.appendChild(host);
 
+    const firstIsLandscape = sheets.length > 0 && isSheetHtmlLandscape(sheets[0]);
     const doc = new jsPDF({
-      orientation: 'portrait',
+      orientation: firstIsLandscape ? 'landscape' : 'portrait',
       unit: 'mm',
       format: isF4 ? [215, 330] : 'a4',
       compress: true,
@@ -387,6 +410,17 @@ export async function exportPdfPackage(state: AppState): Promise<string> {
     let isFirstPdfPage = true;
 
     for (const sheetHtml of sheets) {
+      const isSheetLandscape = isSheetHtmlLandscape(sheetHtml);
+      const sheetWmm = isSheetLandscape ? portraitHmm : portraitWmm;
+      const sheetHmm = isSheetLandscape ? portraitWmm : portraitHmm;
+      const marginXmm = isSheetLandscape ? 12 : 15;
+      const marginYmm = isSheetLandscape ? 12 : 14;
+      const contentWmm = sheetWmm - marginXmm * 2;
+      const contentHmm = sheetHmm - marginYmm * 2;
+      const contentWpx = Math.round(contentWmm * PX_PER_MM);
+      const contentHpx = Math.round(contentHmm * PX_PER_MM);
+
+      host.style.width = `${contentWpx}px`;
       host.innerHTML = sheetHtml;
       const sheetEl = (host.firstElementChild as HTMLElement) || host;
       await waitForImagesIn(host);
@@ -437,7 +471,7 @@ export async function exportPdfPackage(state: AppState): Promise<string> {
         const sliceHmm = (sliceH / canvas.width) * contentWmm;
 
         if (!isFirstPdfPage) {
-          doc.addPage(isF4 ? [215, 330] : 'a4', 'portrait');
+          doc.addPage(isF4 ? [215, 330] : 'a4', isSheetLandscape ? 'landscape' : 'portrait');
         }
         isFirstPdfPage = false;
 
@@ -460,14 +494,20 @@ export async function exportPdfPackage(state: AppState): Promise<string> {
 }
 
 const PRINT_STYLES = `
-  @page { size: 215mm 330mm; margin: 15mm; }
+  @page { size: __PORTRAIT_SIZE__; margin: 15mm; }
+  @page landscapePage { size: __LANDSCAPE_SIZE__; margin: 12mm; }
   body { font-family: 'Bookman Old Style', Georgia, serif; font-size: 11pt; line-height: 1.45; color: #000; margin: 0; background: #fff; }
   .paper-sheet { width: 100%; padding: 0; margin: 0; }
+  .paper-sheet.is-landscape { page: landscapePage; }
   .doc-title { text-align: center; font-weight: 700; font-size: 11.5pt; text-transform: uppercase; text-decoration: underline; margin-bottom: 6pt; }
   .doc-subtitle { text-align: center; font-size: 10pt; margin-bottom: 10pt; }
-  table { width: 100%; max-width: 100%; table-layout: fixed; border-collapse: collapse; }
-  td, th { vertical-align: top; padding: 2pt 4pt; overflow-wrap: anywhere; word-break: break-word; }
-  .doc-border-table, .doc-border-table th, .doc-border-table td { border: 1px solid #000; padding: 4pt; }
+  table { width: 100%; max-width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 10.5pt; }
+  td, th { vertical-align: top; padding: 2pt 4pt; font-size: inherit; overflow-wrap: break-word; word-break: normal; }
+  .doc-table-scroll { width: 100%; overflow: visible; margin: 4pt 0 8pt 0; }
+  .doc-table-scroll > table { margin: 0; }
+  .doc-border-table { min-width: 0; width: 100%; }
+  .doc-border-table, .doc-border-table th, .doc-border-table td { border: 1px solid #000; padding: 4pt; font-size: inherit; }
+  .doc-border-table th { vertical-align: middle; line-height: 1.3; word-break: normal; overflow-wrap: break-word; }
   .doc-ol { margin: 4pt 0 8pt 18pt; padding: 0; }
   .doc-ol li { margin-bottom: 3pt; text-align: justify; }
   .meterai-box { display: inline-block; border: 1px dashed #333; padding: 5pt 10pt; font-size: 8.5pt; margin: 5pt 0; }
@@ -479,17 +519,29 @@ const PRINT_STYLES = `
   .doc-footnote { font-size: 8.5pt; margin-top: 8pt; border-top: 0.75pt solid #666; padding-top: 4pt; text-align: justify; break-inside: avoid !important; page-break-inside: avoid !important; }
 `;
 
-function buildWordStyles(pageSizeCss: string): string {
+function buildWordStyles(portraitSizeCss: string, landscapeSizeCss: string): string {
   return `
-    @page WordSection1 {
-      size: ${pageSizeCss};
+    @page WordSectionPortrait {
+      size: ${portraitSizeCss};
       margin: 15mm 15mm 15mm 18mm;
       mso-header-margin: 10mm;
       mso-footer-margin: 10mm;
       mso-paper-source: 0;
+      mso-page-orientation: portrait;
     }
-    div.WordSection1 {
-      page: WordSection1;
+    div.WordSectionPortrait {
+      page: WordSectionPortrait;
+    }
+    @page WordSectionLandscape {
+      size: ${landscapeSizeCss};
+      margin: 12mm 14mm 12mm 14mm;
+      mso-header-margin: 10mm;
+      mso-footer-margin: 10mm;
+      mso-paper-source: 0;
+      mso-page-orientation: landscape;
+    }
+    div.WordSectionLandscape {
+      page: WordSectionLandscape;
     }
     body {
       font-family: 'Bookman Old Style', Georgia, 'Times New Roman', serif;
@@ -526,21 +578,33 @@ function buildWordStyles(pageSizeCss: string): string {
       mso-table-lspace: 0pt;
       mso-table-rspace: 0pt;
       table-layout: fixed;
+      font-size: 10.5pt;
     }
     td, th {
       vertical-align: top;
       padding: 2pt 4pt;
       font-family: 'Bookman Old Style', Georgia, 'Times New Roman', serif;
-      font-size: 10.5pt;
+      font-size: inherit;
       word-wrap: break-word;
+    }
+    .doc-table-scroll {
+      width: 100%;
+      overflow: visible;
+      margin: 4pt 0 8pt 0;
     }
     .doc-border-table {
       border: 0.75pt solid #000000;
+      min-width: 0;
+      width: 100%;
     }
     .doc-border-table th,
     .doc-border-table td {
       border: 0.75pt solid #000000;
       padding: 4pt 5pt;
+      font-size: inherit;
+    }
+    .doc-border-table th {
+      vertical-align: middle;
     }
     .doc-ol {
       margin: 4pt 0 8pt 18pt;
@@ -594,7 +658,8 @@ function buildWordStyles(pageSizeCss: string): string {
 
 export async function exportWordPackage(state: AppState): Promise<string> {
   const srv = getServiceById(state.activeServiceId);
-  const pageSizeCss = state.paperSize === 'f4' ? '215mm 330mm' : '210mm 297mm';
+  const portraitSizeCss = state.paperSize === 'f4' ? '215mm 330mm' : '210mm 297mm';
+  const landscapeSizeCss = state.paperSize === 'f4' ? '330mm 215mm' : '297mm 210mm';
   const exportSketchPng = await generateExportSketchPng(state.sketch);
   const sheets = buildPackageSheetsHTML(state, {
     exportSketchPng,
@@ -602,10 +667,29 @@ export async function exportWordPackage(state: AppState): Promise<string> {
     wordMode: true,
   });
 
-  // Word-native explicit page break between documents
+  // Group consecutive sheets by orientation so Microsoft Word switches cleanly between Portrait and Landscape sections
   const wordPageBreak =
     '<br clear="all" style="page-break-before:always; mso-break-type:page-break;" />';
-  const bodyContent = sheets.join(wordPageBreak);
+  const wordSectionBreak =
+    '<br clear="all" style="page-break-before:always; mso-break-type:section-break;" />';
+
+  const sectionGroups: Array<{ landscape: boolean; sheets: string[] }> = [];
+  for (const sheet of sheets) {
+    const landscape = isSheetHtmlLandscape(sheet);
+    const last = sectionGroups[sectionGroups.length - 1];
+    if (last && last.landscape === landscape) {
+      last.sheets.push(sheet);
+    } else {
+      sectionGroups.push({ landscape, sheets: [sheet] });
+    }
+  }
+
+  const bodySections = sectionGroups
+    .map((group) => {
+      const cls = group.landscape ? 'WordSectionLandscape' : 'WordSectionPortrait';
+      return `<div class="${cls}">${group.sheets.join(wordPageBreak)}</div>`;
+    })
+    .join(wordSectionBreak);
 
   const html = `<!DOCTYPE html>
 <html xmlns:v="urn:schemas-microsoft-com:vml"
@@ -625,12 +709,10 @@ export async function exportWordPackage(state: AppState): Promise<string> {
       <w:DoNotOptimizeForBrowser/>
     </w:WordDocument>
   </xml><![endif]-->
-  <style>${buildWordStyles(pageSizeCss)}</style>
+  <style>${buildWordStyles(portraitSizeCss, landscapeSizeCss)}</style>
 </head>
 <body>
-  <div class="WordSection1">
-    ${bodyContent}
-  </div>
+  ${bodySections}
 </body>
 </html>`;
 
@@ -645,11 +727,13 @@ export async function exportWordPackage(state: AppState): Promise<string> {
  * preview iframes without calling blocked window.open().
  */
 export function printPackage(state: AppState): boolean {
-  const pageSizeCss = state.paperSize === 'f4' ? '215mm 330mm' : '210mm 297mm';
-  const html = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"/><title>Cetak Berkas - Sahabat Tanah</title><style>${PRINT_STYLES.replace(
-    '215mm 330mm',
-    pageSizeCss
-  )}</style></head><body>${buildFullPackageHTML(state, {
+  const portraitSizeCss = state.paperSize === 'f4' ? '215mm 330mm' : '210mm 297mm';
+  const landscapeSizeCss = state.paperSize === 'f4' ? '330mm 215mm' : '297mm 210mm';
+  const resolvedPrintCss = PRINT_STYLES.replace('__PORTRAIT_SIZE__', portraitSizeCss).replace(
+    '__LANDSCAPE_SIZE__',
+    landscapeSizeCss
+  );
+  const html = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"/><title>Cetak Berkas - Sahabat Tanah</title><style>${resolvedPrintCss}</style></head><body>${buildFullPackageHTML(state, {
     pageBreakBeforeSketch: true,
   })}</body></html>`;
 

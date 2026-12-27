@@ -184,6 +184,7 @@ function buildTemplateData(state: AppState): TemplateData {
     jenisPermohonan: esc(srv.name),
     dasarLayanan: esc(srv.dasar),
     namaBadanHukum: s(f.namaBH),
+    namaBH: s(f.namaBH),
     jabatan: s(f.jabatan),
     npwp: s(f.npwp),
     noAhu: s(f.noAhu),
@@ -193,6 +194,7 @@ function buildTemplateData(state: AppState): TemplateData {
     pihak1Nik: s(f.pihak1Nik),
     pihak1Pekerjaan: s(f.pihak1Pekerjaan),
     pihak1Alamat: s(f.pihak1Alamat),
+    pihakLain: s(f.pihakLain),
     namaPemohonHm: s(f.nama),
     pemegangHpl: s(f.pihakLain) || s(f.namaBH),
     pejabatHpl: s(f.pejabatHpl),
@@ -231,6 +233,7 @@ function buildTemplateData(state: AppState): TemplateData {
     noDokPendukung: s(f.noDokPendukung),
     tglDokPendukung: dFmt(f.tglDokPendukung),
     kronologiPengaduan: s(f.kronologiPengaduan),
+    penggunaan: s(f.penggunaan),
     penggunaanSaatIni: s(f.penggunaan),
     rencanaKegiatan: s(f.rencanaPenggunaan) || s(f.penggunaan),
     kbli: s(f.kbli),
@@ -249,6 +252,11 @@ function buildTemplateData(state: AppState): TemplateData {
     atasNama: s(f.namaBH) || s(f.nama),
     modeAkta,
     isTukarGantiWakaf,
+    activeServiceId: state.activeServiceId,
+    dynState: state.dynState,
+    raw: f,
+    saksi1: parseWitness(f.saksi1),
+    saksi2: parseWitness(f.saksi2),
     activeSchemeId: activeSchemeObj ? activeSchemeObj.id : '',
     activeSchemeLabel: activeSchemeObj ? esc(activeSchemeObj.label) : '',
     batasU: s(f.batasU),
@@ -272,8 +280,49 @@ function buildTemplateData(state: AppState): TemplateData {
     dokPendukungPnbp: pnbpInfo ? esc(pnbpInfo.syarat) : '',
     takSnapshot: state.takSnapshot,
     sketch: state.sketch,
-    dynState: state.dynState,
+    noKkprl: s(f.noKkprl),
+    tanggalLahir: f.tanggalLahir ? esc(formatIndoDate(f.tanggalLahir)) : s(f.ttl),
+    statusPerkawinan: s(f.statusPerkawinan),
+    koordinat: (() => {
+      if (state.sketch.pinpoint) {
+        return `${state.sketch.pinpoint.lat.toFixed(6)}, ${state.sketch.pinpoint.lon.toFixed(6)}`;
+      }
+      const pts = state.sketch.points || [];
+      if (state.sketch.mode === 'geo' && pts.length > 0) {
+        const stats = computeSketchStats(state.sketch);
+        if (stats.centroid) {
+          return `${stats.centroid.lat.toFixed(6)}, ${stats.centroid.lon.toFixed(6)}`;
+        }
+      }
+      return '';
+    })(),
   };
+}
+
+function cleanKuasaNama(rawName?: string, fallbackPihakLain?: string): string {
+  const chosen = (rawName && rawName.trim()) || (fallbackPihakLain && fallbackPihakLain.trim()) || '';
+  return chosen.replace(/\s*\(Penerima Kuasa\)\s*/gi, '').trim();
+}
+
+function formatKuasaInlineSummary(f: AppState['form'] | undefined, includeDetails: boolean): string {
+  if (!f) return '-';
+  const nama = cleanKuasaNama(f.kuasaNama, f.pihakLain);
+  const noSk = (f.noSuratKuasa || '').trim();
+  const tglSk = formatIndoDate(f.tglSuratKuasa || f.tanggal);
+  if (!nama && !noSk) return '-';
+  const parts: string[] = [];
+  if (nama) parts.push(`<strong>${esc(nama)}</strong>`);
+  if (includeDetails) {
+    if (f.kuasaTtl?.trim()) parts.push(`TTL: ${esc(f.kuasaTtl.trim())}`);
+    if (f.kuasaNik?.trim()) parts.push(`NIK: ${esc(f.kuasaNik.trim())}`);
+    if (f.kuasaAlamat?.trim()) parts.push(`Alamat: ${esc(f.kuasaAlamat.trim())}`);
+    if (f.kuasaHp?.trim()) parts.push(`Telp: ${esc(f.kuasaHp.trim())}`);
+  }
+  const refParts: string[] = [];
+  if (noSk) refParts.push(`No. ${esc(noSk)}`);
+  if (tglSk) refParts.push(`tgl. ${esc(tglSk)}`);
+  const skRef = refParts.length > 0 ? `Berdasarkan Surat Kuasa Khusus ${refParts.join(' ')}` : 'Surat Kuasa Khusus terlampir';
+  return `${parts.join(' · ')} (${skRef})`;
 }
 
 function getPermohonanCoordRowHTML(state: AppState): string {
@@ -393,100 +442,97 @@ function renderPernyataanPemilikManfaat(d: TemplateData): string {
   return `
     <div>
       <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:4px;">
-        SURAT PERNYATAAN PEMILIK MANFAAT (BENEFICIAL OWNERSHIP) &amp; DAFTAR AFILIASI TANAH
+        SURAT PERNYATAAN PEMILIK MANFAAT (BENEFICIAL OWNERSHIP) &amp; PERUSAHAAN TERAFILIASI
       </div>
-      <div style="text-align:center;font-size:9.5pt;margin-bottom:14px;">
-        (Sesuai Pasal 64 ayat (1) huruf h &amp; Pasal 73 ayat (1) huruf j Permen ATR/BPN Nomor 18 Tahun 2021 jo. Perpres Nomor 13 Tahun 2018 &amp; Lampiran SE Menteri ATR/BPN Nomor 6/SE-HM.01/IX/2019)
+      <div style="text-align:center;font-size:9pt;margin-bottom:14px;">
+        (Sesuai Pasal 64 ayat (1) huruf h &amp; Pasal 73 ayat (1) huruf j Permen ATR/BPN Nomor 18 Tahun 2021 jo. Perpres Nomor 13 Tahun 2018 &amp; Lampiran SE Menteri ATR/BPN Nomor 6/SE-HM.01/IX/2019 hal. 5)
       </div>
       <p>Yang bertanda tangan di bawah ini:</p>
       <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
         <tr><td style="width:34%;">Nama Lengkap</td><td style="width:3%;">:</td><td>${d.nama || '............................................................'}</td></tr>
         <tr><td>NIK / Paspor</td><td>:</td><td>${d.nik || '............................................................'}</td></tr>
         <tr><td>Jabatan</td><td>:</td><td>${d.jabatan || 'Direktur Utama / Pengurus Berwenang'}</td></tr>
-        <tr><td>Bertindak untuk &amp; atas nama</td><td>:</td><td><strong>${d.namaBadanHukum || 'PT ............................................................'}</strong></td></tr>
-        <tr><td>NPWP / NIB / No. AHU</td><td>:</td><td>${d.npwp || '................'} / ${d.nib || '................'} / ${d.noAhu || '................'}</td></tr>
+        <tr><td>Bertindak untuk &amp; atas nama</td><td>:</td><td><strong>${d.namaBadanHukum || 'PT / CV ............................................................'}</strong></td></tr>
+        <tr><td>NPWP / NIB / No. AHU / SKT SABU</td><td>:</td><td>${d.npwp || '................'} / ${d.nib || '................'} / ${d.noAhu || '................'}</td></tr>
         <tr><td>Akta Pendirian / Perubahan</td><td>:</td><td>${d.aktaBh || '............................................................'}</td></tr>
         <tr><td>Kedudukan / Alamat</td><td>:</td><td>${d.alamat || '............................................................'}</td></tr>
       </table>
       <p style="text-align:justify;">
-        Sehubungan dengan permohonan <strong>${d.jenisPermohonan || 'Pemberian / Perpanjangan / Pembaruan Hak Guna Usaha'}</strong>
-        atas bidang tanah seluas <strong>${d.luas || '..........'} m&sup2;</strong> terletak di Kelurahan
+        Sehubungan dengan permohonan <strong>${d.jenisPermohonan || 'Pemberian / Perpanjangan / Pembaruan / Peralihan Hak Atas Tanah'}</strong>
+        atas bidang tanah seluas <strong>${d.luas || '..........'} m&sup2;</strong> terletak di Kelurahan/Desa
         <strong>${d.kelurahan || '....................'}</strong>, Kecamatan
         <strong>${d.kecamatan || '....................'}</strong>, ${d.kabKota}, Provinsi ${d.provinsi},
         dengan ini menyatakan dengan sesungguhnya bahwa:
       </p>
       <ol style="text-align:justify;padding-left:22px;margin-top:6px;margin-bottom:10px;">
-        <li style="margin-bottom:5px;">Korporasi telah menerapkan prinsip mengenali Pemilik Manfaat (<em>Beneficial Owner</em>) dan telah melaporkan informasi Pemilik Manfaat secara benar kepada Kementerian Hukum RI sesuai ketentuan Peraturan Presiden Nomor 13 Tahun 2018;</li>
-        <li style="margin-bottom:5px;">Pemilik Manfaat (<em>Beneficial Owner</em>) dari <strong>${d.namaBadanHukum || 'PT ........................'}</strong> adalah orang perseorangan dengan identitas:<br/>
+        <li style="margin-bottom:5px;">Korporasi telah menerapkan prinsip mengenali Pemilik Manfaat (<em>Beneficial Owner</em>) dan telah melaporkan informasi Pemilik Manfaat secara benar kepada Kementerian Hukum RI sesuai Peraturan Presiden Nomor 13 Tahun 2018 dan SE Menteri ATR/BPN Nomor 6/SE-HM.01/IX/2019;</li>
+        <li style="margin-bottom:5px;">Pemilik Manfaat (<em>Beneficial Owner</em>) dari <strong>${d.namaBadanHukum || 'PT / CV ........................'}</strong> adalah orang perseorangan dengan identitas sebagai berikut:<br/>
           &bull; Nama Lengkap: <strong>${d.boNama || '............................................................'}</strong><br/>
           &bull; NIK / No. Identitas &amp; NPWP: ${d.boNik || '............................................................'}<br/>
           &bull; Kewarganegaraan &amp; Alamat: ${d.boAlamat || '............................................................'}<br/>
           &bull; Hubungan / Kriteria Pemilik Manfaat: ${d.boKriteria || 'Pemegang saham > 25% / Pengendali Akhir'}
         </li>
-        <li style="margin-bottom:5px;">Daftar tanah (baik yang sudah terdaftar maupun belum terdaftar) yang dimiliki/dikuasai oleh Pemilik Manfaat serta Daftar Perusahaan Terafiliasi beserta tanahnya sesuai Lampiran SE Menteri ATR/BPN Nomor 6/SE-HM.01/IX/2019 adalah sebagai berikut:</li>
+        <li style="margin-bottom:5px;">Daftar penguasaan/pemilikan tanah (baik terdaftar maupun belum terdaftar) oleh perusahaan pemohon/Pemilik Manfaat serta Daftar Perusahaan Terafiliasi sesuai Lampiran SE Menteri ATR/BPN No. 6/SE-HM.01/IX/2019 hal. 5 adalah sebagai berikut:</li>
       </ol>
-      <p style="font-weight:bold;font-size:9.5pt;margin:6px 0 3px 0;">I. Daftar Tanah (Terdaftar &amp; Belum Terdaftar) Milik / Penguasaan Pemilik Manfaat</p>
-      <table class="doc-border-table" style="width:100%;border-collapse:collapse;font-size:8.5pt;margin-bottom:8px;">
-        <thead>
-          <tr style="background:#f2f2f2;">
-            <th style="padding:4px;width:6%;">No</th>
-            <th style="padding:4px;">Jenis &amp; No. Hak / Alas Hak (Belum Terdaftar)</th>
-            <th style="padding:4px;">Letak Tanah (Desa/Kec/Kab-Kota/Prov)</th>
-            <th style="padding:4px;width:16%;">Luas (m&sup2;/Ha)</th>
-            <th style="padding:4px;width:20%;">Penggunaan</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td style="padding:4px;text-align:center;">1.</td>
-            <td style="padding:4px;">${d.jenisHak || 'HGU/HGB/HP/TN'} ${d.noHak || '(Permohonan Ini)'}</td>
-            <td style="padding:4px;">Kel. ${d.kelurahan || '..........'}, Kec. ${d.kecamatan || '..........'}, ${d.kabKota}</td>
-            <td style="padding:4px;">${d.luas || '..........'} m&sup2;</td>
-            <td style="padding:4px;">${d.rencanaKegiatan || d.penggunaanSaatIni || '................'}</td>
-          </tr>
-          <tr>
-            <td style="padding:4px;text-align:center;">2.</td>
-            <td style="padding:4px;">............................................</td>
-            <td style="padding:4px;">............................................</td>
-            <td style="padding:4px;">................</td>
-            <td style="padding:4px;">................</td>
-          </tr>
-        </tbody>
-      </table>
-      <p style="font-weight:bold;font-size:9.5pt;margin:6px 0 3px 0;">II. Daftar Perusahaan Terafiliasi (1 Grup Usaha / Pengendali Sama) beserta Penguasaan Tanahnya</p>
-      <table class="doc-border-table" style="width:100%;border-collapse:collapse;font-size:8.5pt;margin-bottom:10px;">
-        <thead>
-          <tr style="background:#f2f2f2;">
-            <th style="padding:4px;width:6%;">No</th>
-            <th style="padding:4px;">Nama Perusahaan Terafiliasi</th>
-            <th style="padding:4px;">Akta &amp; SK Pengesahan AHU</th>
-            <th style="padding:4px;">Bidang Usaha</th>
-            <th style="padding:4px;">No. Hak / Lokasi / Luas Tanah (Terdaftar &amp; Belum Terdaftar)</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td style="padding:4px;text-align:center;">1.</td>
-            <td style="padding:4px;">${d.afiliasiNama || '- / Tidak Ada / PT ........................'}</td>
-            <td style="padding:4px;">${d.afiliasiAkta || '........................'}</td>
-            <td style="padding:4px;">${d.afiliasiBidangUsaha || '........................'}</td>
-            <td style="padding:4px;">${d.afiliasiTanah || '............................................'}</td>
-          </tr>
-        </tbody>
-      </table>
+      <div style="font-weight:bold;font-size:9pt;margin-bottom:3px;">Tabel 1. Tanah yang Dimiliki / Dikuasai Perusahaan Pemohon &amp; Pemilik Manfaat (${d.namaBadanHukum || 'PT / CV ................'})</div>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table" style="width:100%;border-collapse:collapse;font-size:8.5pt;margin-bottom:10px;">
+          <thead>
+            <tr style="background:#f3f4f6;">
+              <th style="width:6%;text-align:center;">No</th>
+              <th style="width:40%;">Tanah Terdaftar<br/><span style="font-weight:normal;">(Jenis &amp; No. Hak, Luas, Lokasi)</span></th>
+              <th style="width:34%;">Tanah Belum Terdaftar<br/><span style="font-weight:normal;">(Alas Hak, Luas, Lokasi)</span></th>
+              <th style="width:20%;">Penggunaan / Ket.</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="text-align:center;">1</td>
+              <td>${d.noHak ? `${d.jenisHak ? d.jenisHak + ' ' : ''}${d.noHak}; ± ${d.luas || '....'} m&sup2;; Kel. ${d.kelurahan || '....'}, Kec. ${d.kecamatan || '....'}, ${d.kabKota}` : '................................................'}</td>
+              <td>${!d.noHak ? `${d.dasarPerolehan || 'Tanah Negara'}; ± ${d.luas || '....'} m&sup2;; Kel. ${d.kelurahan || '....'}, ${d.kabKota}` : '........................................'}</td>
+              <td>${d.rencanaKegiatan || d.penggunaanSaatIni || 'Objek dimohon'}</td>
+            </tr>
+            <tr><td style="text-align:center;">2</td><td style="height:18px;"></td><td></td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="font-weight:bold;font-size:9pt;margin-bottom:3px;">Tabel 2. Daftar Perusahaan Terafiliasi (1 Grup Usaha / Pengendali Sama — Lampiran SE 6/SE-HM.01/IX/2019)</div>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table" style="width:100%;border-collapse:collapse;font-size:8.5pt;margin-bottom:10px;">
+          <thead>
+            <tr style="background:#f3f4f6;">
+              <th style="width:6%;text-align:center;">No</th>
+              <th style="width:24%;">Nama Perusahaan Terafiliasi</th>
+              <th style="width:22%;">Akta &amp; SK Pengesahan AHU</th>
+              <th style="width:18%;">Bidang Usaha</th>
+              <th style="width:30%;">Tanah Terdaftar &amp; Belum Terdaftar<br/><span style="font-weight:normal;">(No. Hak/Alas Hak, Luas, Lokasi)</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="text-align:center;">1</td>
+              <td>${d.afiliasiNama || '- / Tidak Ada / PT ........................'}</td>
+              <td>${d.afiliasiAkta || '........................'}</td>
+              <td>${d.afiliasiBidangUsaha || '........................'}</td>
+              <td>${d.afiliasiTanah || '............................................'}</td>
+            </tr>
+            <tr><td style="text-align:center;">2</td><td style="height:18px;"></td><td></td><td></td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
       <p style="text-align:justify;font-size:9.5pt;">
-        Kami menyatakan penguasaan tanah tersebut tidak melampaui batas maksimum penguasaan tanah grup usaha sesuai peraturan perundang-undangan, serta bertanggung jawab penuh secara perdata dan pidana termasuk pembatalan keputusan hak atas tanah apabila pernyataan ini tidak benar.
+        Kami menyatakan penguasaan tanah tersebut tidak melampaui batas maksimum penguasaan tanah grup usaha sesuai peraturan perundang-undangan, serta bertanggung jawab sepenuhnya secara perdata maupun pidana termasuk pembatalan keputusan hak atas tanah apabila pernyataan ini terbukti tidak benar.
       </p>
-      <table style="width:100%;margin-top:18px;">
+      <table style="width:100%;margin-top:16px;">
         <tr>
           <td style="width:52%;"></td>
           <td style="text-align:center;">
             ${d.shortCity}, ${d.tanggal || '............................ 2026'}<br/>
             Yang Membuat Pernyataan,<br/>
-            <strong>${d.namaBadanHukum || 'PT ........................................'}</strong><br/><br/>
+            <strong>${d.namaBadanHukum || 'PT / CV ........................................'}</strong><br/><br/>
             <div style="border:1px dashed #666;display:inline-block;padding:6px 14px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000 &amp; Cap Perusahaan</div><br/><br/>
             <strong>(${d.nama || '........................................'})</strong><br/>
-            ${d.jabatan || 'Direktur Utama'}
+            ${d.jabatan || 'Direktur Utama / Pesero Pengurus'}
           </td>
         </tr>
       </table>
@@ -1070,22 +1116,24 @@ function renderPermohonanPnbp25(d: TemplateData): string {
         <tr><td>6.</td><td>Pemohon Termasuk Pihak Tertentu ***)</td><td>:</td><td><strong>${d.kategoriPihakTertentu || '............................................'}</strong></td></tr>
       </table>
       <p style="font-weight:bold;margin:8px 0 4px 0;">B. MENGENAI JENIS PELAYANAN DAN BESARAN TARIF ****)</p>
-      <table class="doc-border-table" style="width:100%;border-collapse:collapse;font-size:9.5pt;margin-bottom:10px;">
-        <thead>
-          <tr style="background:#f2f2f2;">
-            <th style="padding:5px;width:6%;">No.</th>
-            <th style="padding:5px;text-align:left;">Jenis Pelayanan</th>
-            <th style="padding:5px;width:30%;text-align:left;">Besaran Tarif</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td style="padding:5px;text-align:center;vertical-align:top;">1.</td><td style="padding:5px;">a. Pengukuran dan Pemetaan Batas Bidang Tanah<br/>b. Pemeriksaan Tanah oleh Panitia A / Petugas Konstatasi<br/>c. Pendaftaran Tanah untuk Pertama Kali</td><td style="padding:5px;">Tarif Rp0,00 (nol rupiah)<br/>Tarif Rp0,00 (nol rupiah)<br/>Tarif Rp0,00 (nol rupiah)</td></tr>
-          <tr><td style="padding:5px;text-align:center;vertical-align:top;">2.</td><td style="padding:5px;">Pendaftaran Hak Tanggungan / APHT Program Perumahan Sederhana (nilai HT s.d. Rp250.000.000,-)</td><td style="padding:5px;">Tarif Rp0,00 (nol rupiah)</td></tr>
-          <tr><td style="padding:5px;text-align:center;vertical-align:top;">3.</td><td style="padding:5px;">Pelayanan Informasi Pertanahan (Instansi Pemerintah penyusun RTR)</td><td style="padding:5px;">Tarif Rp0,00 (nol rupiah)</td></tr>
-          <tr><td style="padding:5px;text-align:center;vertical-align:top;">4.</td><td style="padding:5px;">a. Pengukuran dan Pemetaan Batas Bidang Tanah<br/>b. Pemeriksaan Tanah oleh Panitia A / Petugas Konstatasi<br/>c. Pendaftaran Tanah untuk Pertama Kali</td><td style="padding:5px;">Tarif 50% dari tarif PNBP<br/>Tarif 50% dari tarif PNBP<br/>Tarif 50% dari tarif PNBP</td></tr>
-          <tr><td style="padding:5px;text-align:center;vertical-align:top;">5.</td><td style="padding:5px;">a. Pemeliharaan Data Pendaftaran Tanah (Instansi Pemerintah)<br/>b. Pelayanan Informasi Pertanahan (Instansi Pemerintah)<br/>c. Penetapan Tanah Objek P3MB / Prk.5 Tahun 1965</td><td style="padding:5px;">Tarif Rp0,00 (nol rupiah)<br/>Tarif Rp0,00 (nol rupiah)<br/>Tarif Rp0,00 (nol rupiah)</td></tr>
-        </tbody>
-      </table>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table doc-table-cols-4" style="width:100%;border-collapse:collapse;font-size:9.5pt;">
+          <thead>
+            <tr style="background:#f2f2f2;">
+              <th style="padding:5px;width:7%;">No.</th>
+              <th style="padding:5px;text-align:left;width:63%;">Jenis Pelayanan</th>
+              <th style="padding:5px;width:30%;text-align:left;">Besaran Tarif</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td style="padding:5px;text-align:center;vertical-align:top;">1.</td><td style="padding:5px;">a. Pengukuran dan Pemetaan Batas Bidang Tanah<br/>b. Pemeriksaan Tanah oleh Panitia A / Petugas Konstatasi<br/>c. Pendaftaran Tanah untuk Pertama Kali</td><td style="padding:5px;">Tarif Rp0,00 (nol rupiah)<br/>Tarif Rp0,00 (nol rupiah)<br/>Tarif Rp0,00 (nol rupiah)</td></tr>
+            <tr><td style="padding:5px;text-align:center;vertical-align:top;">2.</td><td style="padding:5px;">Pendaftaran Hak Tanggungan / APHT Program Perumahan Sederhana (nilai HT s.d. Rp250.000.000,-)</td><td style="padding:5px;">Tarif Rp0,00 (nol rupiah)</td></tr>
+            <tr><td style="padding:5px;text-align:center;vertical-align:top;">3.</td><td style="padding:5px;">Pelayanan Informasi Pertanahan (Instansi Pemerintah penyusun RTR)</td><td style="padding:5px;">Tarif Rp0,00 (nol rupiah)</td></tr>
+            <tr><td style="padding:5px;text-align:center;vertical-align:top;">4.</td><td style="padding:5px;">a. Pengukuran dan Pemetaan Batas Bidang Tanah<br/>b. Pemeriksaan Tanah oleh Panitia A / Petugas Konstatasi<br/>c. Pendaftaran Tanah untuk Pertama Kali</td><td style="padding:5px;">Tarif 50% dari tarif PNBP<br/>Tarif 50% dari tarif PNBP<br/>Tarif 50% dari tarif PNBP</td></tr>
+            <tr><td style="padding:5px;text-align:center;vertical-align:top;">5.</td><td style="padding:5px;">a. Pemeliharaan Data Pendaftaran Tanah (Instansi Pemerintah)<br/>b. Pelayanan Informasi Pertanahan (Instansi Pemerintah)<br/>c. Penetapan Tanah Objek P3MB / Prk.5 Tahun 1965</td><td style="padding:5px;">Tarif Rp0,00 (nol rupiah)<br/>Tarif Rp0,00 (nol rupiah)<br/>Tarif Rp0,00 (nol rupiah)</td></tr>
+          </tbody>
+        </table>
+      </div>
       <p style="font-weight:bold;margin:8px 0 4px 0;">C. PERSYARATAN YANG DILAMPIRKAN</p>
       <ol style="padding-left:22px;margin:0 0 10px 0;">
         <li>Fotokopi kartu identitas (KTP);</li>
@@ -1115,23 +1163,25 @@ function renderPermohonanPnbp25(d: TemplateData): string {
         <p style="text-align:justify;font-size:9pt;margin-bottom:8px;">
           Tarif atas jenis Penerimaan Negara Bukan Pajak sesuai dengan Pasal 22, Pasal 24, dan Pasal 25 Peraturan Pemerintah Nomor 128 Tahun 2015 tentang Jenis dan Tarif Atas Jenis Penerimaan Negara Bukan Pajak yang Berlaku pada Kementerian ATR/BPN terhadap Pihak Tertentu:
         </p>
-        <table class="doc-border-table" style="width:100%;border-collapse:collapse;font-size:8.5pt;">
-          <thead>
-            <tr style="background:#f2f2f2;">
-              <th style="padding:4px;width:5%;">No</th>
-              <th style="padding:4px;width:33%;text-align:left;">Jenis Layanan</th>
-              <th style="padding:4px;width:16%;text-align:left;">Besaran Tarif</th>
-              <th style="padding:4px;text-align:left;">Pihak Tertentu ***)</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td style="padding:4px;text-align:center;">1.</td><td style="padding:4px;">a. Pengukuran &amp; Pemetaan Batas Bidang Tanah<br/>b. Pemeriksaan Tanah Panitia A / Konstatasi<br/>c. Pendaftaran Tanah Pertama Kali</td><td style="padding:4px;">Tarif Rp0,00 (nol rupiah)</td><td style="padding:4px;">a. Masyarakat tidak mampu; b. Peserta Program Pemerintah Perumahan Sederhana; c. Badan hukum keagamaan &amp; sosial (ibadah, pesantren, panti, cagar budaya, situs ziarah); d. Veteran, Pensiunan PNS, Purnawirawan TNI/POLRI &amp; Suami/Istri/Janda/Dudanya; e. Instansi Pemerintah &amp; Pemda (tugas non-profit); f. Wakif/Nazhir Tanah Wakaf; g. Masyarakat Hukum Adat.</td></tr>
-            <tr><td style="padding:4px;text-align:center;">2.</td><td style="padding:4px;">Pendaftaran Hak Tanggungan / APHT (nilai HT s.d. Rp250.000.000,-)</td><td style="padding:4px;">Tarif Rp0,00 (nol rupiah)</td><td style="padding:4px;">Masyarakat yang termasuk dalam Program Pemerintah Bidang Perumahan Sederhana.</td></tr>
-            <tr><td style="padding:4px;text-align:center;">3.</td><td style="padding:4px;">Pelayanan Informasi Pertanahan</td><td style="padding:4px;">Tarif Rp0,00 (nol rupiah)</td><td style="padding:4px;">Instansi Pemerintah dan Pemerintah Daerah dalam rangka menyusun Rencana Tata Ruang (RTR).</td></tr>
-            <tr><td style="padding:4px;text-align:center;">4.</td><td style="padding:4px;">a. Pengukuran &amp; Pemetaan Batas Bidang Tanah<br/>b. Pemeriksaan Tanah Panitia A / Konstatasi<br/>c. Pendaftaran Tanah Pertama Kali</td><td style="padding:4px;">50% dari tarif PNBP</td><td style="padding:4px;">a. PNS, Prajurit TNI, Anggota POLRI &amp; Suami/Istri; b. BUMN/BUMD; c. Badan penugasan khusus dari Pemerintah; d. Badan hukum swasta pengelola/pengguna Kawasan Industri atau KEK.</td></tr>
-            <tr><td style="padding:4px;text-align:center;">5.</td><td style="padding:4px;">a. Pemeliharaan Data Pendaftaran Tanah<br/>b. Pelayanan Informasi Pertanahan<br/>c. Penetapan Objek P3MB / Prk.5 Tahun 1965</td><td style="padding:4px;">Tarif Rp0,00 (nol rupiah)</td><td style="padding:4px;">Instansi Pemerintah (Pasal 8 Permen 25/2016).</td></tr>
-          </tbody>
-        </table>
+        <div class="doc-table-scroll">
+          <table class="doc-border-table doc-table-cols-4" style="width:100%;border-collapse:collapse;font-size:8.5pt;">
+            <thead>
+              <tr style="background:#f2f2f2;">
+                <th style="padding:4px;width:6%;">No</th>
+                <th style="padding:4px;width:30%;text-align:left;">Jenis Layanan</th>
+                <th style="padding:4px;width:18%;text-align:left;">Besaran Tarif</th>
+                <th style="padding:4px;width:46%;text-align:left;">Pihak Tertentu ***)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td style="padding:4px;text-align:center;">1.</td><td style="padding:4px;">a. Pengukuran &amp; Pemetaan Batas Bidang Tanah<br/>b. Pemeriksaan Tanah Panitia A / Konstatasi<br/>c. Pendaftaran Tanah Pertama Kali</td><td style="padding:4px;">Tarif Rp0,00 (nol rupiah)</td><td style="padding:4px;">a. Masyarakat tidak mampu; b. Peserta Program Pemerintah Perumahan Sederhana; c. Badan hukum keagamaan &amp; sosial (ibadah, pesantren, panti, cagar budaya, situs ziarah); d. Veteran, Pensiunan PNS, Purnawirawan TNI/POLRI &amp; Suami/Istri/Janda/Dudanya; e. Instansi Pemerintah &amp; Pemda (tugas non-profit); f. Wakif/Nazhir Tanah Wakaf; g. Masyarakat Hukum Adat.</td></tr>
+              <tr><td style="padding:4px;text-align:center;">2.</td><td style="padding:4px;">Pendaftaran Hak Tanggungan / APHT (nilai HT s.d. Rp250.000.000,-)</td><td style="padding:4px;">Tarif Rp0,00 (nol rupiah)</td><td style="padding:4px;">Masyarakat yang termasuk dalam Program Pemerintah Bidang Perumahan Sederhana.</td></tr>
+              <tr><td style="padding:4px;text-align:center;">3.</td><td style="padding:4px;">Pelayanan Informasi Pertanahan</td><td style="padding:4px;">Tarif Rp0,00 (nol rupiah)</td><td style="padding:4px;">Instansi Pemerintah dan Pemerintah Daerah dalam rangka menyusun Rencana Tata Ruang (RTR).</td></tr>
+              <tr><td style="padding:4px;text-align:center;">4.</td><td style="padding:4px;">a. Pengukuran &amp; Pemetaan Batas Bidang Tanah<br/>b. Pemeriksaan Tanah Panitia A / Konstatasi<br/>c. Pendaftaran Tanah Pertama Kali</td><td style="padding:4px;">50% dari tarif PNBP</td><td style="padding:4px;">a. PNS, Prajurit TNI, Anggota POLRI &amp; Suami/Istri; b. BUMN/BUMD; c. Badan penugasan khusus dari Pemerintah; d. Badan hukum swasta pengelola/pengguna Kawasan Industri atau KEK.</td></tr>
+              <tr><td style="padding:4px;text-align:center;">5.</td><td style="padding:4px;">a. Pemeliharaan Data Pendaftaran Tanah<br/>b. Pelayanan Informasi Pertanahan<br/>c. Penetapan Objek P3MB / Prk.5 Tahun 1965</td><td style="padding:4px;">Tarif Rp0,00 (nol rupiah)</td><td style="padding:4px;">Instansi Pemerintah (Pasal 8 Permen 25/2016).</td></tr>
+            </tbody>
+          </table>
+        </div>
         <p style="font-size:8.5pt;margin-top:6px;"><strong>Catatan Regulasi Terbaru:</strong> Untuk <em>Pelayanan Pendaftaran Tanah Pertama Kali</em> telah diperbarui dengan <strong>Permen ATR/BPN Nomor 25 Tahun 2025</strong> (berlaku 24 Januari 2026, membedakan plafon luas Pulau Jawa vs Luar Pulau Jawa termasuk Bali). Sesuai Pasal 10 Permen 25/2016 jo. Permen 25/2025, tarif Rp0 atau 50% untuk Pengukuran dan Pemeriksaan Tanah tidak termasuk biaya transportasi, akomodasi, dan konsumsi (TAK) petugas.</p>
       </div>
     </div>
@@ -1497,14 +1547,16 @@ function renderPernyataanMerger(d: TemplateData): string {
       <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:4px;">SURAT PERNYATAAN PENGGABUNGAN (MERGER) BIDANG TANAH</div>
       <div style="text-align:center;font-size:9.5pt;margin-bottom:16px;">(Sesuai Pasal 50 PP Nomor 24 Tahun 1997 jo. Pasal 42 Permen ATR/BPN Nomor 16 Tahun 2021)</div>
       <p>Yang bertanda tangan di bawah ini: <strong>${d.nama || '....................................'}</strong> (NIK: ${d.nik || '........................'}), Alamat: ${d.alamat || '....................................'}, dengan ini menyatakan mengajukan penggabungan atas bidang-bidang tanah yang <strong>berbatasan langsung dan terdaftar atas nama pemegang hak yang sama</strong> di Kel. <strong>${d.kelurahan || '....................'}</strong>, Kec. <strong>${d.kecamatan || '....................'}</strong>, Kota Bitung:</p>
-      <table class="doc-border-table" style="width:100%;border-collapse:collapse;font-size:9.5pt;margin:10px 0;">
-        <thead><tr style="background:#f2f2f2;"><th style="padding:5px;width:8%;">No</th><th style="padding:5px;">Jenis &amp; Nomor Hak</th><th style="padding:5px;">NIB / Surat Ukur</th><th style="padding:5px;">Luas (m&sup2;)</th></tr></thead>
-        <tbody>
-          <tr><td style="padding:5px;text-align:center;">1.</td><td style="padding:5px;">${d.jenisHak || 'HM/HGB/HP'} No. ${d.noHak || '............'}</td><td style="padding:5px;">${d.nib || '............'}</td><td style="padding:5px;">${d.luas || '............'}</td></tr>
-          <tr><td style="padding:5px;text-align:center;">2.</td><td style="padding:5px;">............................................</td><td style="padding:5px;">........................</td><td style="padding:5px;">............</td></tr>
-          <tr><td style="padding:5px;text-align:center;">3.</td><td style="padding:5px;">............................................</td><td style="padding:5px;">........................</td><td style="padding:5px;">............</td></tr>
-        </tbody>
-      </table>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table doc-table-cols-4" style="width:100%;border-collapse:collapse;font-size:9.5pt;">
+          <thead><tr style="background:#f2f2f2;"><th style="padding:5px;width:8%;">No</th><th style="padding:5px;width:38%;">Jenis &amp; Nomor Hak</th><th style="padding:5px;width:32%;">NIB / Surat Ukur</th><th style="padding:5px;width:22%;">Luas (m&sup2;)</th></tr></thead>
+          <tbody>
+            <tr><td style="padding:5px;text-align:center;">1.</td><td style="padding:5px;">${d.jenisHak || 'HM/HGB/HP'} No. ${d.noHak || '............'}</td><td style="padding:5px;">${d.nib || '............'}</td><td style="padding:5px;">${d.luas || '............'}</td></tr>
+            <tr><td style="padding:5px;text-align:center;">2.</td><td style="padding:5px;">............................................</td><td style="padding:5px;">........................</td><td style="padding:5px;">............</td></tr>
+            <tr><td style="padding:5px;text-align:center;">3.</td><td style="padding:5px;">............................................</td><td style="padding:5px;">........................</td><td style="padding:5px;">............</td></tr>
+          </tbody>
+        </table>
+      </div>
       <ol style="text-align:justify;padding-left:22px;margin-bottom:12px;">
         <li style="margin-bottom:5px;">Seluruh bidang tanah yang digabung berbatasan langsung, memiliki jenis hak, pemegang hak, dan sisa jangka waktu yang sama, serta tidak dibebani Hak Tanggungan/sita/blokir yang berbeda;</li>
         <li style="margin-bottom:5px;">Alasan penggabungan adalah untuk kepentingan pemanfaatan/pengelolaan tanah yang terpadu dan sesuai tata ruang;</li>
@@ -1606,6 +1658,7 @@ function renderNazhirSementaraTora(d: TemplateData): string {
 }
 
 function renderPermohonanLsdLamp6(d: TemplateData): string {
+  const isBerusaha = Boolean(d.dynState?.cond_lsd_berusaha);
   return `
     <div>
       <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Lampiran VI Permen ATR/BPN Nomor 2 Tahun 2024 jo. Perpres Nomor 4 Tahun 2026</div>
@@ -1616,8 +1669,8 @@ function renderPermohonanLsdLamp6(d: TemplateData): string {
         <tr><td style="width:38%;">Nama</td><td style="width:3%;">:</td><td><strong>${d.nama || '............................................................'}</strong></td></tr>
         <tr><td>Nomor Induk Kependudukan (NIK)</td><td>:</td><td>${d.nik || '............................................................'}</td></tr>
         <tr><td>NPWP</td><td>:</td><td>${d.npwp || '............................................................'}</td></tr>
-        <tr><td>Nomor Induk Berusaha (NIB) **)</td><td>:</td><td>${d.nib || '- (diisi bila berkaitan dengan kegiatan berusaha / OSS)'}</td></tr>
-        <tr><td>Kode dan Nama KBLI **)</td><td>:</td><td>${d.kbli || '- (diisi bila berkaitan dengan kegiatan berusaha)'}</td></tr>
+        <tr><td>Nomor Induk Berusaha (NIB OSS) **)</td><td>:</td><td>${d.nib || (isBerusaha ? valOrDots(d.raw?.npwp) : '- (diisi bila berkaitan dengan kegiatan berusaha / OSS)')}</td></tr>
+        <tr><td>Kode dan Nama KBLI **)</td><td>:</td><td>${d.kbli || (isBerusaha ? valOrDots(d.raw?.penggunaan || d.raw?.noDokPendukung) : '- (diisi bila berkaitan dengan kegiatan berusaha)')}</td></tr>
         <tr><td>Alamat &amp; No. Telepon / Email</td><td>:</td><td>${d.alamat || '....................................'} (${d.telepon || '-'}${d.email ? ' / ' + d.email : ''})</td></tr>
         <tr><td>Bertindak untuk dan atas nama</td><td>:</td><td>${d.namaBadanHukum || 'Diri Sendiri / Instansi'}</td></tr>
       </table>
@@ -1631,7 +1684,7 @@ function renderPermohonanLsdLamp6(d: TemplateData): string {
         <tr><td>4. Penggunaan Tanah Saat Ini</td><td>:</td><td>${d.penggunaanSaatIni || 'Lahan Sawah'}</td></tr>
         <tr><td>5. Rencana Kegiatan / Pemanfaatan</td><td>:</td><td><strong>${d.rencanaKegiatan || '........................................................'}</strong></td></tr>
       </table>
-      <p style="margin-bottom:3px;font-size:9.5pt;">Sebagai kelengkapan permohonan sesuai <strong>Pasal 13 &amp; Lampiran VI Permen ATR/BPN Nomor 2 Tahun 2024</strong>, bersama ini kami lampirkan:</p>
+      <p style="margin-bottom:3px;font-size:9.5pt;">Sebagai kelengkapan permohonan sesuai <strong>Pasal 13 &amp; Lampiran VI Permen ATR/BPN Nomor 2 Tahun 2024 jo. Perpres Nomor 4 Tahun 2026</strong>, bersama ini kami lampirkan:</p>
       <ol style="padding-left:22px;margin:0 0 8px 0;font-size:8.9pt;">
         <li>Surat pernyataan komitmen pelaksanaan pembangunan dalam jangka waktu paling lama 3 (tiga) tahun;</li>
         <li>Peta atau sketsa lokasi yang dimohon beserta koordinat batas poligon (format digital .shp/.kml);</li>
@@ -1640,8 +1693,8 @@ function renderPermohonanLsdLamp6(d: TemplateData): string {
         <li>Salinan Kartu Tanda Penduduk (KTP) pemohon;</li>
         <li>Salinan Nomor Pokok Wajib Pajak (NPWP) pemohon;</li>
         <li>Salinan Akta Pendirian dan SK Pengesahan Badan Hukum (apabila pemohon badan hukum);</li>
-        <li>Salinan Nomor Induk Berusaha (NIB) dari sistem OSS (khusus kegiatan berusaha **);</li>
-        <li>Salinan Kode dan Nama KBLI yang dimohonkan (khusus kegiatan berusaha **);</li>
+        <li>${isBerusaha ? '<strong>Salinan Nomor Induk Berusaha (NIB) dari sistem OSS (Wajib Kegiatan Berusaha — Pasal 13 ayat (5) Permen 2/2024)</strong>' : 'Salinan Nomor Induk Berusaha (NIB) dari sistem OSS (khusus kegiatan berusaha **)'};</li>
+        <li>${isBerusaha ? '<strong>Salinan Kode dan Nama KBLI yang dimohonkan (Wajib Kegiatan Berusaha — Pasal 13 ayat (5) Permen 2/2024)</strong>' : 'Salinan Kode dan Nama KBLI yang dimohonkan (khusus kegiatan berusaha **)'};</li>
         <li>Dokumen Kesesuaian Kegiatan Pemanfaatan Ruang (KKPR) atau bukti permohonan KKPR / Informasi Kesesuaian Tata Ruang (apabila ada);</li>
         <li>Dokumen Penetapan Lokasi / persetujuan proyek strategis (khusus Kepentingan Umum / Proyek Strategis Nasional);</li>
         <li>Dokumen ketersediaan alokasi anggaran APBN/APBD atau skema pembiayaan resmi (khusus Instansi Pemerintah); dan</li>
@@ -1656,7 +1709,7 @@ function renderPermohonanLsdLamp6(d: TemplateData): string {
             3. Kepala ${d.kanwilName};<br/>
             4. Bupati/Wali Kota (${d.kabKota});<br/>
             5. Kepala ${d.kantahName}.<br/>
-            <em>**) diisi untuk permohonan berkaitan dengan kegiatan berusaha (Pasal 13 ayat (5) Permen 2/2024)</em>
+            <em>**) diisi untuk permohonan berkaitan dengan kegiatan berusaha (Pasal 13 ayat (5) Permen 2/2024 jo. Perpres 4/2026)</em>
           </td>
           <td style="text-align:center;vertical-align:top;">${d.shortCity}, ${d.tanggal || '............................ 2026'}<br/>Pemohon,<br/><div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000</div><br/><strong>(${d.nama || '........................................'})</strong></td>
         </tr>
@@ -1696,20 +1749,22 @@ function renderPernyataanPerairan198(d: TemplateData): string {
   const s2 = d.s2 || { nama: '..................................', umur: '.......... Tahun', pekerjaan: '..........................' };
   return `
     <div>
-      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Pasal 198 ayat (2) Permen ATR/BPN No. 18 Tahun 2021 jo. SE Menteri ATR/BPN No. HT.03/757/VI/2022</div>
-      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:12px;">SURAT PERNYATAAN PENGUASAAN DAN PEMANFAATAN WILAYAH PERAIRAN<br/>SECARA TURUN-TEMURUN (≥ 20 TAHUN)</div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Pasal 198 ayat (2) Permen ATR/BPN Nomor 18 Tahun 2021 jo. SE Menteri ATR/BPN Nomor HT.03/757/VI/2022</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:12px;">SURAT PERNYATAAN PENGUASAAN DAN PEMANFAATAN WILAYAH PERAIRAN<br/>SECARA TURUN-TEMURUN (&ge; 20 TAHUN) &amp; KESESUAIAN KKPRL</div>
       <p>Yang bertanda tangan di bawah ini:</p>
       <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
-        <tr><td style="width:32%;">Nama Lengkap</td><td style="width:3%;">:</td><td><strong>${d.nama || '............................................................'}</strong></td></tr>
+        <tr><td style="width:34%;">Nama Lengkap</td><td style="width:3%;">:</td><td><strong>${d.nama || '............................................................'}</strong></td></tr>
         <tr><td>NIK / Umur</td><td>:</td><td>${d.nik || '........................'} / ${d.umur || '......'} Tahun</td></tr>
         <tr><td>Pekerjaan &amp; Alamat</td><td>:</td><td>${d.pekerjaan || '..................'} — ${d.alamat || '....................................'}</td></tr>
+        <tr><td>No. &amp; Tgl KKPRL / Izin Ruang Laut (KKP)</td><td>:</td><td><strong>${d.noKkprl || '............................................................'}</strong></td></tr>
+        <tr><td>Kesesuaian Zonasi Wilayah Perairan</td><td>:</td><td>${d.penggunaan || 'Permukiman / Pemanfaatan Ruang Laut sesuai RZWP3K / RTRL'}</td></tr>
       </table>
       <p style="text-align:justify;">
-        Sehubungan dengan permohonan Hak Atas Tanah pada Wilayah Perairan seluas ± <strong>${d.luas || '..........'} m&sup2;</strong> terletak di ${d.lokasiTanah || 'Pesisir / Perairan ..................'}, Kel. <strong>${d.kelurahan || '....................'}</strong>, Kec. <strong>${d.kecamatan || '....................'}</strong>, ${d.kabKota}, Provinsi ${d.provinsi}, dengan ini menyatakan dengan sesungguhnya bahwa:
+        Sehubungan dengan permohonan Hak Atas Tanah pada Wilayah Perairan seluas ± <strong>${d.luas || '..........'} m&sup2;</strong> terletak di ${d.lokasiTanah || 'Pesisir / Perairan ..................'}, Kel./Desa <strong>${d.kelurahan || '....................'}</strong>, Kec. <strong>${d.kecamatan || '....................'}</strong>, ${d.kabKota}, Provinsi ${d.provinsi}, dengan ini menyatakan dengan sesungguhnya bahwa:
       </p>
       <ol style="text-align:justify;padding-left:22px;margin-bottom:10px;">
         <li style="margin-bottom:5px;">Saya dan para pendahulu saya <strong>telah tinggal, menetap, menguasai, dan memanfaatkan bidang pada Wilayah Perairan tersebut secara turun-temurun selama 20 (dua puluh) tahun atau lebih secara berturut-turut</strong> (sejak tahun <strong>${d.tahunKuasai || '........'}</strong>);</li>
-        <li style="margin-bottom:5px;">Penguasaan dan pemanfaatan tersebut dilakukan dengan iktikad baik, tidak mengganggu alur pelayaran umum / kepentingan umum, tidak dalam sengketa/perkara, tidak melakukan reklamasi tanpa izin, serta mematuhi rencana tata ruang / zonasi wilayah pesisir dan kelestarian lingkungan perairan;</li>
+        <li style="margin-bottom:5px;">Penguasaan dan pemanfaatan tersebut dilakukan dengan iktikad baik, telah sesuai dengan <strong>Kesesuaian Kegiatan Pemanfaatan Ruang Laut (KKPRL) / Izin Pemanfaatan Ruang Laut dari Kementerian Kelautan dan Perikanan</strong> Nomor <strong>${d.noKkprl || '................................'}</strong> (apabila dipersyaratkan sesuai SE Menteri ATR/BPN Nomor HT.03/757/VI/2022), sesuai zonasi wilayah perairan (RZWP3K/RTRL), tidak berada pada zona inti konservasi laut, tidak mengganggu alur pelayaran umum / kepentingan umum, tidak melakukan reklamasi tanpa izin, serta tidak dalam sengketa/perkara;</li>
         <li style="margin-bottom:5px;">Sesuai <strong>SE Menteri ATR/BPN Nomor HT.03/757/VI/2022</strong>, saya memahami dan menyetujui bahwa hak atas tanah pada wilayah perairan hanya diberikan dalam bentuk <strong>Hak Guna Bangunan atau Hak Pakai</strong> (bukan Hak Milik), <strong>dilarang diubah/ditingkatkan menjadi Hak Milik</strong>, serta <strong>dilarang dialihkan kepada pihak lain di luar komunitas masyarakat tradisional/pesisir setempat</strong> tanpa izin tertulis pejabat yang berwenang;</li>
         <li style="margin-bottom:5px;">Saya bertanggung jawab penuh secara perdata maupun pidana apabila pernyataan ini terbukti tidak benar dan bersedia menerima pembatalan hak atas tanah oleh pejabat yang berwenang.</li>
       </ol>
@@ -1911,23 +1966,25 @@ function renderDaftarPengeluaranRiilTak(d: TemplateData): string {
       <p style="text-align:justify;font-size:9.5pt;margin-bottom:6px;">
         Menyatakan dengan sesungguhnya bahwa biaya Transportasi, Akomodasi, dan Konsumsi (TAK) di bawah ini adalah pengeluaran riil lapangan di luar tarif PNBP (Pasal 21 PP 128/2015) yang <em>tidak disediakan langsung dalam bentuk natura oleh pemohon</em> dan/atau tidak dapat diperoleh bukti pengeluaran formalnya (sesuai prinsip Pasal 34 ayat (3) PMK 113/2012 jo. Pasal 36D PMK 119/2023):
       </p>
-      <table class="doc-border-table" style="width:100%;border-collapse:collapse;font-size:9.5pt;margin-bottom:10px;">
-        <thead>
-          <tr style="background:#f0f0f0;">
-            <th style="width:6%;text-align:center;">No.</th>
-            <th style="width:42%;text-align:left;">Uraian Komponen TAK</th>
-            <th style="width:24%;text-align:right;">Acuan / Biaya Riil</th>
-            <th style="width:28%;text-align:left;">Bukti / Keterangan</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td style="text-align:center;">1.</td><td>Transportasi (PP / Sewa / Perahu Laut)</td><td style="text-align:right;">${fmt(ts.transpor)}</td><td>Kuitansi / Nota / Tanpa Nota*</td></tr>
-          <tr><td style="text-align:center;">2.</td><td>Uang Harian Lapangan (makan, transpor lokal, saku)</td><td style="text-align:right;">${fmt(ts.uangHarian)}</td><td>PMK 32/2025 (bila &gt;8 jam / luar kota)</td></tr>
-          <tr><td style="text-align:center;">3.</td><td>Akomodasi / Penginapan (Riil hotel / 30% tanpa hotel)</td><td style="text-align:right;">${fmt(ts.penginapan)}</td><td>Bill hotel / Lumpsum 30%</td></tr>
-          <tr><td style="text-align:center;">4.</td><td>Konsumsi Rapat / Sidang Panitia (jika ada)</td><td style="text-align:right;">${fmt(ts.konsumsiRapat)}</td><td>Nota makan/kudapan</td></tr>
-          <tr style="font-weight:bold;background:#fafafa;"><td colspan="2" style="text-align:right;">TOTAL PEMBANDING / BIAYA RIIL</td><td style="text-align:right;">${totalTxt}</td><td>Nominal diminta: ${fmt(ts.diminta)}</td></tr>
-        </tbody>
-      </table>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table doc-table-cols-4" style="width:100%;border-collapse:collapse;font-size:9.5pt;">
+          <thead>
+            <tr style="background:#f0f0f0;">
+              <th style="width:7%;text-align:center;">No.</th>
+              <th style="width:41%;text-align:left;">Uraian Komponen TAK</th>
+              <th style="width:24%;text-align:right;">Acuan / Biaya Riil</th>
+              <th style="width:28%;text-align:left;">Bukti / Keterangan</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td style="text-align:center;">1.</td><td>Transportasi (PP / Sewa / Perahu Laut)</td><td style="text-align:right;">${fmt(ts.transpor)}</td><td>Kuitansi / Nota / Tanpa Nota*</td></tr>
+            <tr><td style="text-align:center;">2.</td><td>Uang Harian Lapangan (makan, transpor lokal, saku)</td><td style="text-align:right;">${fmt(ts.uangHarian)}</td><td>PMK 32/2025 (bila &gt;8 jam / luar kota)</td></tr>
+            <tr><td style="text-align:center;">3.</td><td>Akomodasi / Penginapan (Riil hotel / 30% tanpa hotel)</td><td style="text-align:right;">${fmt(ts.penginapan)}</td><td>Bill hotel / Lumpsum 30%</td></tr>
+            <tr><td style="text-align:center;">4.</td><td>Konsumsi Rapat / Sidang Panitia (jika ada)</td><td style="text-align:right;">${fmt(ts.konsumsiRapat)}</td><td>Nota makan/kudapan</td></tr>
+            <tr style="font-weight:bold;background:#fafafa;"><td colspan="2" style="text-align:right;">TOTAL PEMBANDING / BIAYA RIIL</td><td style="text-align:right;">${totalTxt}</td><td>Nominal diminta: ${fmt(ts.diminta)}</td></tr>
+          </tbody>
+        </table>
+      </div>
       <p style="text-align:justify;font-size:9pt;margin-bottom:10px;">
         <strong>Pernyataan Akuntabilitas (merujuk Pasal 36 PMK 113/2012):</strong> Kami tidak melakukan pemalsuan dokumen, penggelembungan harga (<em>mark up</em>), maupun pembebanan ganda atas biaya yang sudah dibiayai DIPA/APBN atau disediakan langsung oleh pemohon. Apabila terdapat indikasi pungutan tidak wajar di luar ketentuan, pemohon berhak melaporkan melalui WA Pengaduan ATR/BPN <strong>0811-1068-0000</strong>, SP4N-LAPOR! (<strong>lapor.go.id</strong>), atau WBS.
       </p>
@@ -2001,7 +2058,7 @@ function renderPernyataanKurangBayarBphtb(d: TemplateData): string {
   `;
 }
 
-// --- 9 DEDICATED STATUTORY TEMPLATES (ZERO GENERIC FALLBACKS) ---
+// --- 8 DEDICATED STATUTORY TEMPLATES (JDIH ATR/BPN AUDIT) ---
 
 function renderSppfbtPerorangan18(d: TemplateData): string {
   const s1 = d.s1 || { nama: '..................................', umur: '.......... Tahun', pekerjaan: '..........................' };
@@ -2263,64 +2320,6 @@ function renderSppkdPerintis1803(d: TemplateData): string {
   `;
 }
 
-function renderSuratKuasaPertanahan(d: TemplateData): string {
-  const isPengadaan = d.serviceId === 's65';
-  return `
-    <div>
-      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">PMNA/Ka.BPN No. 3 Tahun 1997 jo. SE Ka.BPN No. 500-1731 (2011)${isPengadaan ? ' &amp; Pasal 132 ayat (2) huruf a Permen ATR/BPN No. 19 Tahun 2021' : ''}</div>
-      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:14px;">SURAT KUASA PENGURUSAN PELAYANAN PERTANAHAN</div>
-      <p style="margin-bottom:4px;">Yang bertanda tangan di bawah ini:</p>
-      <p style="margin:4px 0 3px 0;"><strong>I. PEMBERI KUASA (Pemohon / Pemegang Hak):</strong></p>
-      <table style="width:100%;border-collapse:collapse;margin-bottom:8px;">
-        <tr><td style="width:32%;">Nama Lengkap</td><td style="width:3%;">:</td><td><strong>${d.nama || '............................................................'}</strong></td></tr>
-        <tr><td>NIK / No. Identitas</td><td>:</td><td>${d.nik || '............................................................'}</td></tr>
-        <tr><td>Umur / Pekerjaan</td><td>:</td><td>${d.umur || '......'} Tahun / ${d.pekerjaan || '............................................'}</td></tr>
-        ${d.namaBadanHukum ? `<tr><td>Jabatan &amp; Badan Hukum</td><td>:</td><td>${d.jabatan || 'Pengurus Berwenang'} — <strong>${d.namaBadanHukum}</strong></td></tr>` : ''}
-        <tr><td>Alamat &amp; No. Telepon</td><td>:</td><td>${d.alamat || '............................................'} (${d.telepon || '-'})</td></tr>
-      </table>
-      <p style="margin:4px 0 3px 0;">Dengan ini memberikan kuasa kepada:</p>
-      <p style="margin:4px 0 3px 0;"><strong>II. PENERIMA KUASA:</strong></p>
-      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
-        <tr><td style="width:32%;">Nama Lengkap</td><td style="width:3%;">:</td><td><strong>${d.pihak1Nama || '............................................................'}</strong></td></tr>
-        <tr><td>NIK / No. Identitas</td><td>:</td><td>${d.pihak1Nik || '............................................................'}</td></tr>
-        <tr><td>Pekerjaan / Hubungan</td><td>:</td><td>${d.pihak1Pekerjaan || '............................................................'}</td></tr>
-        <tr><td>Alamat</td><td>:</td><td>${d.pihak1Alamat || '............................................................'}</td></tr>
-      </table>
-      <div style="text-align:center;font-weight:bold;margin:8px 0;">---------------------------------------- KHUSUS ----------------------------------------</div>
-      <p style="text-align:justify;">
-        Untuk dan atas nama Pemberi Kuasa menghadap pejabat/petugas loket <strong>${d.kantahName}</strong> guna mengurus, mendaftarkan, menyerahkan dan melengkapi dokumen persyaratan, membayar biaya PNBP sesuai Surat Perintah Setor (SPS) resmi, menandatangani tanda terima administrasi loket, serta menerima produk layanan berupa Sertipikat / Surat Keputusan / Dokumen Hasil Pelayanan untuk permohonan:
-      </p>
-      <table style="width:96%;border-collapse:collapse;margin:6px 0 10px 12px;">
-        <tr><td style="width:32%;">Jenis Layanan</td><td style="width:3%;">:</td><td><strong>${d.jenisPermohonan}</strong></td></tr>
-        <tr><td>Jenis &amp; Nomor Hak / NIB</td><td>:</td><td>${d.jenisHak ? d.jenisHak + ' ' : ''}${d.noHak || '(Alas Hak Terlampir)'} (NIB: ${d.nib || '-'})</td></tr>
-        <tr><td>Luas &amp; Letak Bidang Tanah</td><td>:</td><td>± ${d.luas || '..........'} m&sup2; — ${d.lokasiTanah || '..............'}, Kel./Desa ${d.kelurahan || '..............'}, Kec. ${d.kecamatan || '..............'}, ${d.kabKota}, Provinsi ${d.provinsi}</td></tr>
-      </table>
-      <p style="text-align:justify;font-size:9.5pt;">
-        Surat Kuasa ini diberikan <strong>tanpa hak substitusi</strong> (tidak dapat dilimpahkan kepada pihak lain) dan segala akibat hukum dari tindakan pengurusan administrasi dalam batas kewenangan kuasa ini menjadi tanggung jawab Pemberi Kuasa sepenuhnya.
-      </p>
-      ${
-        isPengadaan
-          ? `<div style="border:1px solid #000;padding:6px;font-size:8.5pt;margin:8px 0;"><strong>Ketentuan Khusus Pengadaan Tanah (Pasal 132 ayat (2) huruf a Permen ATR/BPN No. 19 Tahun 2021):</strong> Penerimaan Ganti Kerugian dan Pelepasan Hak hanya dapat dikuasakan kepada seorang dalam hubungan darah ke atas, ke bawah, atau ke samping sampai derajat kedua, suami/istri, atau Advokat/Pengacara yang sah (bagi Badan Hukum sesuai Anggaran Dasar).</div>`
-          : ''
-      }
-      <table style="width:100%;margin-top:20px;text-align:center;">
-        <tr>
-          <td style="width:50%;vertical-align:bottom;">
-            Penerima Kuasa,<br/><br/><br/><br/><br/>
-            <strong>(${d.pihak1Nama || '........................................'})</strong>
-          </td>
-          <td style="width:50%;vertical-align:bottom;">
-            ${d.shortCity}, ${d.tanggal || '............................ 2026'}<br/>
-            Pemberi Kuasa,<br/>
-            <div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000</div><br/>
-            <strong>(${d.nama || '........................................'})</strong>
-          </td>
-        </tr>
-      </table>
-    </div>
-  `;
-}
-
 function renderPermohonanHplUlayat14(d: TemplateData): string {
   return `
     <div>
@@ -2472,6 +2471,1787 @@ function renderSppfbtKesatuanMha14(d: TemplateData): string {
   `;
 }
 
+// --- UPGRADE v3.0.0: 14 NEW SPECIALIZED COMPANION TEMPLATES ---
+
+function renderDaftarPerolehan18(d: TemplateData): string {
+  const lokasiParts = [d.kelurahan, d.kecamatan, d.kabKota, d.provinsi].filter(Boolean);
+  const lokasiText = lokasiParts.length
+    ? lokasiParts.join(', ')
+    : 'Kel. ................, Kec. ................, Kota Bitung, Provinsi Sulawesi Utara';
+  const rowsHtml = [1, 2, 3, 4, 5, 6]
+    .map((num) => {
+      if (num === 1) {
+        return `
+          <tr>
+            <td style="text-align:center;">1</td>
+            <td>${valOrDots(d.raw?.pihakLain || d.raw?.nama, '............')}</td>
+            <td>${valOrDots(d.raw?.jenisHak, 'TN / Adat / Hak')}</td>
+            <td>${valOrDots(d.raw?.kel, '..........')}</td>
+            <td>${valOrDots(d.raw?.kec, '..........')}</td>
+            <td>${d.kabKota || 'Kota Bitung'}</td>
+            <td>${d.provinsi || 'Sulawesi Utara'}</td>
+            <td style="text-align:right;">${valOrDots(d.raw?.luas, '......')}</td>
+            <td style="text-align:right;">${valOrDots(d.raw?.luas, '......')}</td>
+            <td style="text-align:right;">......</td>
+            <td>${valOrDots(d.raw?.dasarPerolehan || d.raw?.noDokPendukung, '..................')}</td>
+          </tr>`;
+      }
+      return `
+          <tr style="height:24px;">
+            <td style="text-align:center;">${num}</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+          </tr>`;
+    })
+    .join('');
+
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Lampiran I.A Peraturan Menteri ATR/Kepala BPN Nomor 18 Tahun 2021 (Pasal 18 ayat (1))</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">DAFTAR PEROLEHAN TANAH</div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:12px;">(Lampiran I.A Permen ATR/Kepala BPN Nomor 18 Tahun 2021 — Perolehan &gt; 5 Bidang)</div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:8px;font-size:9.5pt;">
+        <tr><td style="width:22%;">Nama Pemohon / Badan Hukum</td><td style="width:2%;">:</td><td><strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong></td></tr>
+        <tr><td>NPWP / NIK</td><td>:</td><td>${valOrDots(d.raw?.npwp || d.raw?.nik)}</td></tr>
+        <tr><td>Lokasi Permohonan</td><td>:</td><td>${lokasiText}</td></tr>
+      </table>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table doc-table-cols-11" style="width:100%;border-collapse:collapse;font-size:8.5pt;">
+          <thead>
+            <tr style="background:#f0f0f0;text-align:center;">
+              <th style="width:4%;">1.<br/>No.</th>
+              <th style="width:13%;">2. Nama Pemilik / Yang Melepaskan Hak</th>
+              <th style="width:11%;">3. Status Tanah (TN / Adat / Hak / Lainnya)</th>
+              <th style="width:8%;">4. Desa / Kel.</th>
+              <th style="width:7.5%;">5. Kec.</th>
+              <th style="width:8%;">6. Kab. / Kota</th>
+              <th style="width:7.5%;">7. Provinsi</th>
+              <th style="width:7.5%;">8. Luas Alas Hak (m&sup2;/ha)</th>
+              <th style="width:7.5%;">9. Luas Pelepasan (m&sup2;/ha)</th>
+              <th style="width:8.5%;">10. Luas Ukur Kadastral (m&sup2;/ha)</th>
+              <th style="width:17.5%;">11. Dasar Perolehan Tanah / Pelepasan Hak (Tgl, No., Pejabat)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+            <tr style="font-weight:bold;background:#fafafa;">
+              <td colspan="7" style="text-align:right;">JUMLAH TOTAL LUAS PEROLEHAN</td>
+              <td style="text-align:right;">${d.luas || '......'}</td>
+              <td style="text-align:right;">......</td>
+              <td style="text-align:right;">......</td>
+              <td>Total ...... bidang</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="font-size:8.5pt;border:1px dashed #666;padding:6px 8px;margin-bottom:12px;">
+        <strong>Catatan Lampiran I.A:</strong>
+        <ul style="margin:3px 0 0 16px;padding:0;">
+          <li>Lampiran ini wajib disertai <strong>Peta Perolehan Tanah berskala</strong> yang menunjukkan letak seluruh bidang tanah yang dimohon.</li>
+          <li>Total luas perolehan dijumlahkan pada baris <strong>JUMLAH</strong> di bagian bawah tabel (tambahkan lembar lanjutan bila bidang lebih dari 6).</li>
+        </ul>
+      </div>
+      <table style="width:100%;margin-top:14px;">
+        <tr>
+          <td style="width:55%;"></td>
+          <td style="text-align:center;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Pemohon / Kuasa,<br/><br/><br/><br/>
+            <strong>(${valOrDots(d.raw?.namaBH || d.raw?.nama, '....................................')})</strong>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderPelepasanHakIxf(d: TemplateData): string {
+  const lokasiFull = [
+    d.lokasiTanah || '........................',
+    d.kelurahan ? `Kel. ${d.kelurahan}` : 'Kel. ............',
+    d.kecamatan ? `Kec. ${d.kecamatan}` : 'Kec. ............',
+    d.kabKota || 'Kota Bitung',
+    d.provinsi || 'Provinsi Sulawesi Utara',
+  ].join(', ');
+
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Lampiran IX.F Permen ATR/BPN Nomor 18 Tahun 2021 jo. Pasal 20 ayat (1) huruf b Permen 5/2025 jo. 9/2025</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        SURAT PERNYATAAN PELEPASAN HAK ATAS TANAH / HAK PENGELOLAAN *)
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:14px;">
+        (Format Resmi Lampiran IX.F Permen ATR/Kepala BPN Nomor 18 Tahun 2021)
+      </div>
+      <p style="text-align:justify;">
+        Yang bertanda tangan di bawah ini <strong>${valOrDots(d.raw?.nama)}</strong>, bertempat tinggal di ${valOrDots(d.raw?.alamat)}, dalam hal ini bertindak untuk dan atas nama <strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong>, dengan ini menyatakan melepaskan Hak Pengelolaan / Hak Milik / Hak Guna Usaha / Hak Guna Bangunan / Hak Pakai *) kepada Negara dengan keterangan sebagai berikut:
+      </p>
+      <p style="margin:8px 0 4px 0;"><strong>A. MENGENAI DIRI PEMOHON</strong></p>
+      <table style="width:96%;border-collapse:collapse;margin:0 0 8px 12px;">
+        <tr><td style="width:36%;">1. Nama Lengkap / Badan Hukum</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong></td></tr>
+        <tr><td>2. NIK / Akta Pendirian</td><td>:</td><td>${valOrDots(d.raw?.nik || d.raw?.noDokPendukung)}</td></tr>
+        <tr><td>3. Pekerjaan / Jabatan</td><td>:</td><td>${valOrDots(d.raw?.jabatan || d.raw?.pekerjaan)}</td></tr>
+        <tr><td>4. Alamat / Domisili</td><td>:</td><td>${valOrDots(d.raw?.alamat)}</td></tr>
+      </table>
+      <p style="margin:8px 0 4px 0;"><strong>B. MENGENAI TANAHNYA</strong></p>
+      <table style="width:96%;border-collapse:collapse;margin:0 0 8px 12px;">
+        <tr><td style="width:36%;">1. Letak Tanah</td><td style="width:3%;">:</td><td>${lokasiFull}</td></tr>
+        <tr><td>2. Luas / Nomor Hak / NIB</td><td>:</td><td>± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong> / No. Hak: <strong>${valOrDots(d.raw?.noHak, '............')}</strong> / NIB: ${valOrDots(d.raw?.nib, '............')}</td></tr>
+        <tr><td>3. Status Tanah</td><td>:</td><td>${valOrDots(d.raw?.jenisHak, 'Hak Milik / HGB / HGU / Hak Pakai / HPL')}</td></tr>
+        <tr><td>4. Penggunaan Sekarang</td><td>:</td><td>${valOrDots(d.raw?.penggunaan)}</td></tr>
+        <tr><td>5. Rencana Penggunaan</td><td>:</td><td>${valOrDots(d.raw?.penggunaan)}</td></tr>
+      </table>
+      <p style="margin:8px 0 4px 0;"><strong>C. ALASAN PEMOHON MELEPASKAN HAK</strong></p>
+      <ol style="text-align:justify;padding-left:24px;margin:0 0 10px 0;">
+        <li style="margin-bottom:4px;">Untuk diproses perubahan / pemberian hak baru sesuai ketentuan peraturan perundang-undangan (antara lain Pasal 183 ayat (4) Permen ATR/BPN 18/2021 atau Pasal 20 ayat (1) huruf b Permen ATR/BPN 5/2025 jo. Permen ATR/BPN 9/2025);</li>
+        <li style="margin-bottom:4px;">........................................................................................................................;</li>
+        <li style="margin-bottom:4px;">........................................................................................................................</li>
+      </ol>
+      <p style="text-align:justify;">
+        Demikian surat pernyataan pelepasan hak ini dibuat dengan sebenarnya di atas meterai cukup untuk dipergunakan sebagaimana mestinya. Apabila sertipikat asli tidak dapat diserahkan, pemohon bersedia mengikuti pengumuman 30 (tiga puluh) hari kalender sesuai ketentuan.
+      </p>
+      <p style="font-size:8.5pt;font-style:italic;margin-top:4px;">*) Coret yang tidak perlu.</p>
+      <table style="width:100%;margin-top:18px;text-align:center;">
+        <tr>
+          <td style="width:50%;vertical-align:top;">
+            Mengetahui,<br/>
+            Pejabat yang Berwenang /<br/>Kepala Kantor Pertanahan Kota Bitung,<br/><br/><br/><br/>
+            <strong>(........................................)</strong><br/>
+            NIP. ..................................
+          </td>
+          <td style="width:50%;vertical-align:top;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Pemohon / Yang Melepaskan Hak,<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000</div><br/>
+            <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderUbahPoligonPtp20(d: TemplateData): string {
+  const lokasiDimohon = [
+    d.lokasiTanah || '........................',
+    d.kelurahan ? `Kel. ${d.kelurahan}` : 'Kel. ............',
+    d.kecamatan ? `Kec. ${d.kecamatan}` : 'Kec. ............',
+  ].join(', ');
+
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Lampiran 20 Juknis Layanan Pertimbangan Teknis Pertanahan (PTP) TA 2025/2026</div>
+      <div style="border:1px dashed #888;padding:6px;text-align:center;font-size:8.5pt;color:#444;margin-bottom:10px;">
+        <strong>KOP SURAT PERUSAHAAN / PEMOHON</strong> (apabila Pemohon Badan Hukum)
+      </div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        SURAT PERMOHONAN PERUBAHAN DATA POLIGON PERMOHONAN PTP
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:12px;">
+        (Format Resmi Lampiran 20 Juknis Layanan Pertimbangan Teknis Pertanahan TA 2025/2026)
+      </div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr>
+          <td style="width:55%;vertical-align:top;">
+            Hal : <strong>Permohonan Perubahan Data Poligon Permohonan PTP</strong>
+          </td>
+          <td style="width:45%;text-align:right;vertical-align:top;">
+            Bitung, ${d.tanggal || '............................ 2026'}
+          </td>
+        </tr>
+      </table>
+      <p style="margin-bottom:10px;">
+        Yth. <strong>Kepala Kantor Pertanahan Kota Bitung</strong><br/>
+        di Tempat
+      </p>
+      <p style="text-align:justify;">
+        Sehubungan dengan telah dilaksanakannya peninjauan lapangan pada hari ............ tanggal ............ bulan ............ tahun ............ terhadap permohonan Pertimbangan Teknis Pertanahan (PTP) dalam rangka penerbitan PKKPR Kegiatan Berusaha dengan keterangan di bawah ini:
+      </p>
+      <table style="width:96%;border-collapse:collapse;margin:0 0 10px 12px;">
+        <tr><td style="width:42%;">1. Nomor Berkas</td><td style="width:3%;">:</td><td>${valOrDots(d.raw?.noDokPendukung)}</td></tr>
+        <tr><td>2. Lokasi Proyek ID (OSS / GISTARU)</td><td>:</td><td>........................................</td></tr>
+        <tr><td>3. Lokasi yang Dimohon (Jalan/RT/RW, Desa/Kel., Kec.)</td><td>:</td><td>${lokasiDimohon}</td></tr>
+        <tr><td>4. Luas Tanah yang Dimohon (OSS-RBA &amp; GISTARU-KKPR)</td><td>:</td><td>± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong></td></tr>
+        <tr><td>5. KBLI (Kode dan Nama KBLI)</td><td>:</td><td>${valOrDots(d.raw?.penggunaan)}</td></tr>
+      </table>
+      <p style="margin-bottom:4px;">Maka saya yang bertanda tangan di bawah ini:</p>
+      <table style="width:96%;border-collapse:collapse;margin:0 0 10px 12px;">
+        <tr><td style="width:42%;">1. Nama</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.nama)}</strong></td></tr>
+        <tr><td>2. Nomor Induk Kependudukan (NIK)</td><td>:</td><td>${valOrDots(d.raw?.nik)}</td></tr>
+        <tr><td>3. Bertindak untuk dan atas nama</td><td>:</td><td>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</td></tr>
+        <tr><td>4. Nomor Induk Berusaha (NIB)</td><td>:</td><td>${valOrDots(d.raw?.nib || d.raw?.npwp)}</td></tr>
+        <tr><td>5. Alamat</td><td>:</td><td>${valOrDots(d.raw?.alamat)}</td></tr>
+      </table>
+      <p style="text-align:justify;">
+        menyampaikan permohonan perubahan data poligon permohonan PTP agar disesuaikan dengan ........................................ (contoh: Peta Bidang Tanah Terdaftar Nomor <strong>${valOrDots(d.raw?.noHak, '............')}</strong> / hasil pengukuran lapang). Dalam hal terjadi penambahan luas poligon akibat selisih luas permohonan, maka kami <strong>bersedia melakukan pembayaran atas kekurangan Penerimaan Negara Bukan Pajak (PNBP)</strong>.
+      </p>
+      <div style="font-size:8.5pt;border:1px dashed #666;padding:6px 8px;margin:10px 0;">
+        <strong>Catatan:</strong> Tanggal surat permohonan disesuaikan dengan tanggal peninjauan lapangan dan akan ditindaklanjuti dengan <em>Berita Acara Perubahan Data Poligon Permohonan PTP (Lampiran 21)</em>.
+      </div>
+      <table style="width:100%;margin-top:16px;">
+        <tr>
+          <td style="width:55%;"></td>
+          <td style="text-align:center;">
+            Pemohon,<br/><br/><br/><br/>
+            <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong><br/>
+            <span style="font-size:9pt;">${d.jabatan || 'Pemohon / Jabatan'}</span>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderKesediaanRrrSempadan(d: TemplateData): string {
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Juklak Kegiatan Redistribusi Tanah Tahun 2026 (hal. 61 &amp; 68–69)</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        SURAT PERNYATAAN KESEDIAAN MEMATUHI KETENTUAN RRR<br/>
+        (RIGHT, RESTRICTION, AND RESPONSIBILITY) KAWASAN LINDUNG SEMPADAN
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:12px;">
+        (Juklak Kegiatan Redistribusi Tanah Tahun 2026 — Kawasan Sempadan Pantai / Sungai / Danau-Waduk)
+      </div>
+      <p>Yang bertanda tangan di bawah ini:</p>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:8px;">
+        <tr><td style="width:32%;">Nama</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.nama)}</strong></td></tr>
+        <tr><td>NIK / Umur</td><td>:</td><td>${valOrDots(d.raw?.nik, '........................')} / ${valOrDots(d.raw?.umur, '......')} Tahun</td></tr>
+        <tr><td>Pekerjaan</td><td>:</td><td>${valOrDots(d.raw?.pekerjaan)}</td></tr>
+        <tr><td>Alamat</td><td>:</td><td>${valOrDots(d.raw?.alamat)}</td></tr>
+      </table>
+      <p style="text-align:justify;margin-bottom:6px;">
+        Selaku calon penerima Hak Pakai Perorangan Berjangka Waktu melalui kegiatan Redistribusi Tanah (TORA) atas bidang tanah pada kawasan lindung sempadan yang terletak di ${valOrDots(d.raw?.letak, '........................')}, Kel. <strong>${valOrDots(d.raw?.kel, '....................')}</strong>, Kec. <strong>${valOrDots(d.raw?.kec, '....................')}</strong>, Kota Bitung, luas ± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong>, penggunaan saat ini: ${valOrDots(d.raw?.penggunaan, '..................')}, dengan ini menyatakan dengan sesungguhnya bersedia mematuhi seluruh ketentuan pembatasan dan kewajiban (<em>Right, Restriction, and Responsibility</em> / RRR) sebagai berikut:
+      </p>
+      <ol style="text-align:justify;padding-left:22px;margin:0 0 10px 0;font-size:9.8pt;">
+        <li style="margin-bottom:4px;">Dilarang mendirikan bangunan yang mengurangi fungsi konservasi tanggul, fungsi konservasi sempadan, atau fungsi konservasi lainnya;</li>
+        <li style="margin-bottom:4px;">Penggunaan dan pemanfaatan tanah di kawasan lindung tidak boleh mengganggu fungsi alam, tidak mengubah bentang alam dan ekosistem alami;</li>
+        <li style="margin-bottom:4px;">Dilarang merusak sumber daya alam dan kelestarian kemampuan lingkungan hidup;</li>
+        <li style="margin-bottom:4px;">Wajib memelihara tanah, termasuk menambah kesuburannya dan mencegah kerusakannya serta menjaga kelestarian lingkungan hidup;</li>
+        <li style="margin-bottom:4px;">Wajib menjaga fungsi konservasi sempadan badan air atau fungsi konservasi lainnya;</li>
+        <li style="margin-bottom:4px;">Penggunaan dan pemanfaatan tanah di kawasan lindung harus sesuai dengan fungsi kawasan dalam Rencana Tata Ruang Wilayah (RTRW/RDTR);</li>
+        <li style="margin-bottom:4px;">Mematuhi ketentuan lain sesuai peraturan perundang-undangan serta menyadari bahwa Hak Pakai Perorangan Berjangka Waktu yang diberikan <strong>DAPAT DIBATALKAN</strong> apabila pemegang hak melanggar ketentuan dan/atau larangan RRR tersebut di atas.</li>
+      </ol>
+      <p style="text-align:justify;">Demikian Surat Pernyataan ini saya buat dengan sebenarnya tanpa paksaan dari pihak mana pun untuk dipergunakan sebagai kelengkapan berkas Redistribusi Tanah.</p>
+      <table style="width:100%;margin-top:16px;">
+        <tr>
+          <td style="width:55%;"></td>
+          <td style="text-align:center;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Yang Membuat Pernyataan,<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000</div><br/>
+            <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderPersetujuanKrediturHt(d: TemplateData): string {
+  const sid = String(d.activeServiceId || '');
+  const isPeralihan = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8'].includes(sid);
+  const isPecahGabung = ['s9', 's10', 's11'].includes(sid);
+
+  const modeSubtitle = isPeralihan
+    ? '(Pasal 104A Permen ATR/BPN Nomor 16 Tahun 2021 — Peralihan Hak atas Objek yang Dibebani Hak Tanggungan)'
+    : isPecahGabung
+    ? '(Pasal 48–50 PP Nomor 24 Tahun 1997 — Pemecahan / Pemisahan / Penggabungan Bidang Tanah Terbebani HT)'
+    : '(Permen ATR/BPN Nomor 18 Tahun 2021 & Perkaban Nomor 1 Tahun 2010 — Peningkatan / Perpanjangan / Pembaruan Hak Terbebani HT)';
+
+  const modeStatement = isPeralihan
+    ? `menyatakan <strong>MENYETUJUI</strong> pelaksanaan <strong>${d.jenisPermohonan}</strong> atas objek jaminan tersebut di atas sebelum pembuatan Akta PPAT, dengan ketentuan bahwa sesuai <strong>Pasal 104A ayat (3) Permen ATR/BPN Nomor 16 Tahun 2021</strong>, Hak Tanggungan tersebut <strong>tetap melekat dan mengikuti objek Hak Atas Tanah / HMSRS yang dialihkan</strong> serta diketahui dan disetujui oleh Penerima Peralihan Hak.`
+    : isPecahGabung
+    ? `menyatakan <strong>MENYETUJUI</strong> pelaksanaan <strong>${d.jenisPermohonan}</strong> atas bidang tanah jaminan tersebut di atas sesuai Pasal 48–50 PP Nomor 24 Tahun 1997, dengan ketentuan pembebanan Hak Tanggungan tetap berlaku dan tercatat pada bidang-bidang hasil pemecahan/pemisahan/penggabungan sesuai kesepakatan kredit.`
+    : `menyatakan <strong>MENYETUJUI</strong> permohonan <strong>${d.jenisPermohonan}</strong> atas bidang tanah jaminan tersebut di atas, agar Hak Tanggungan <strong>tetap dipertahankan dan melekat</strong> pada hak atas tanah hasil peningkatan/perpanjangan/pembaruan hak, serta menyetujui pencatatan perubahan luas apabila dilakukan pengukuran ulang oleh Kantor Pertanahan.`;
+
+  const rightSignTitle = isPeralihan
+    ? 'Diketahui oleh,<br/>Penerima Peralihan Hak / Debitur,'
+    : 'Diketahui oleh,<br/>Debitur / Pemegang Hak,';
+
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Draft Persetujuan Tertulis Pemegang HT — Pasal 104A Permen 16/2021 · Pasal 48–50 PP 24/1997</div>
+      <div style="border:1px dashed #888;padding:6px;text-align:center;font-size:8.5pt;color:#444;margin-bottom:10px;">
+        <strong>KOP SURAT BANK / KREDITUR PEMEGANG HAK TANGGUNGAN</strong>
+      </div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        SURAT PERSETUJUAN TERTULIS PEMEGANG HAK TANGGUNGAN (KREDITUR)
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:14px;">${modeSubtitle}</div>
+      <p>Yang bertanda tangan di bawah ini:</p>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr><td style="width:36%;">Nama Kreditur / Bank Pemegang HT</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.pihakLain, '............................................................')}</strong></td></tr>
+        <tr><td>Jabatan / Pejabat Berwenang</td><td>:</td><td>............................................................</td></tr>
+        <tr><td>Alamat Kantor Kreditur</td><td>:</td><td>............................................................</td></tr>
+      </table>
+      <p style="margin-bottom:4px;">Selaku Pemegang Hak Tanggungan berdasarkan:</p>
+      <table style="width:96%;border-collapse:collapse;margin:0 0 10px 12px;">
+        <tr><td style="width:36%;">Nomor Sertipikat Hak Tanggungan (SHT)</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.noDokPendukung)}</strong></td></tr>
+        <tr><td>Nama Debitur / Pemegang Hak</td><td>:</td><td><strong>${valOrDots(d.raw?.nama)}</strong></td></tr>
+        <tr><td>Jenis &amp; Nomor Hak Objek HT</td><td>:</td><td><strong>${valOrDots(d.raw?.jenisHak, 'HM/HGB/HP/HMSRS')} No. ${valOrDots(d.raw?.noHak, '..........')}</strong> (NIB: ${valOrDots(d.raw?.nib, '-')})</td></tr>
+        <tr><td>Luas &amp; Lokasi Bidang Tanah</td><td>:</td><td>± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong> — ${valOrDots(d.raw?.letak, '..................')}, Kel. ${valOrDots(d.raw?.kel, '............')}, Kec. ${valOrDots(d.raw?.kec, '............')}, Kota Bitung</td></tr>
+      </table>
+      <p style="text-align:justify;">Dengan ini ${modeStatement}</p>
+      <p style="text-align:justify;">Demikian Surat Persetujuan Tertulis ini dibuat dengan sebenarnya untuk dipergunakan sebagai kelengkapan persyaratan pada Kantor Pertanahan Kota Bitung.</p>
+      <table style="width:100%;margin-top:20px;text-align:center;">
+        <tr>
+          <td style="width:50%;vertical-align:top;">
+            ${rightSignTitle}<br/><br/><br/><br/>
+            <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong>
+          </td>
+          <td style="width:50%;vertical-align:top;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Pemegang Hak Tanggungan / Kreditur,<br/>
+            <span style="font-size:8.5pt;font-style:italic;">(Cap Bank / Kreditur &amp; Tanda Tangan)</span><br/><br/><br/>
+            <strong>(${valOrDots(d.raw?.pihakLain, '....................................')})</strong>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderPersetujuanRoyaParsial(d: TemplateData): string {
+  const rowsHtml = [1, 2, 3, 4]
+    .map((n) => {
+      if (n === 1) {
+        return `
+          <tr>
+            <td style="text-align:center;">1</td>
+            <td>${valOrDots(d.raw?.jenisHak, 'HM/HGB/HMSRS')} No. ${valOrDots(d.raw?.noHak, '..........')}</td>
+            <td>${valOrDots(d.raw?.nib, '..................')}</td>
+            <td style="text-align:right;">${valOrDots(d.raw?.luas, '......')}</td>
+            <td>Dihapus dari HT (Roya Parsial)</td>
+          </tr>`;
+      }
+      return `
+          <tr style="height:24px;">
+            <td style="text-align:center;">${n}</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+          </tr>`;
+    })
+    .join('');
+
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Pasal 2 ayat (2) UU No. 4 Tahun 1996 (UUHT) jo. Juknis PMNA/KBPN No. 3/1997 Buku III</div>
+      <div style="border:1px dashed #888;padding:6px;text-align:center;font-size:8.5pt;color:#444;margin-bottom:10px;">
+        <strong>KOP SURAT BANK / KREDITUR PEMEGANG HAK TANGGUNGAN</strong>
+      </div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        SURAT PERSETUJUAN ROYA PARSIAL<br/>(PENGHAPUSAN SEBAGIAN OBJEK HAK TANGGUNGAN)
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:12px;">
+        (Pasal 2 ayat (2) UU No. 4 Tahun 1996 tentang Hak Tanggungan jo. Juknis PMNA 3/1997 Buku III)
+      </div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr><td style="width:36%;">Nama Kreditur / Bank Pemegang HT</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.pihakLain)}</strong></td></tr>
+        <tr><td>Nama Debitur / Pemegang Hak</td><td>:</td><td><strong>${valOrDots(d.raw?.nama)}</strong></td></tr>
+        <tr><td>Nomor &amp; Peringkat SHT</td><td>:</td><td><strong>${valOrDots(d.raw?.noDokPendukung)}</strong></td></tr>
+        <tr><td>Sertipikat Induk / Objek Utama</td><td>:</td><td>${valOrDots(d.raw?.jenisHak, 'HM/HGB/HP')} No. ${valOrDots(d.raw?.noHak, '..........')} (Kel. ${valOrDots(d.raw?.kel, '........')}, Kec. ${valOrDots(d.raw?.kec, '........')})</td></tr>
+      </table>
+      <p style="margin-bottom:6px;"><strong>Daftar Bidang / Unit yang Dihapus dari Pembebanan Hak Tanggungan:</strong></p>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table doc-table-cols-5" style="width:100%;border-collapse:collapse;font-size:9pt;">
+          <thead>
+            <tr style="background:#f0f0f0;text-align:center;">
+              <th style="width:7%;">No.</th>
+              <th style="width:28%;">Jenis &amp; Nomor Hak</th>
+              <th style="width:20%;">Nomor SU / NIB</th>
+              <th style="width:14%;">Luas (m&sup2;)</th>
+              <th style="width:31%;">Keterangan Status Penghapusan HT</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+      <ol style="text-align:justify;padding-left:22px;margin:0 0 12px 0;font-size:9.8pt;">
+        <li style="margin-bottom:5px;">Menyatakan bahwa berdasarkan pelunasan sebagian utang yang dijamin, Kreditur menyetujui penghapusan (<strong>Roya Parsial</strong>) Hak Tanggungan atas bidang/unit sebagaimana tercantum dalam tabel di atas, sedangkan sisa objek lainnya tetap terikat sebagai jaminan Hak Tanggungan.</li>
+        <li style="margin-bottom:5px;">Tarif PNBP pencatatan Roya Parsial mengacu PP No. 128 Tahun 2015 (<strong>Rp50.000 per Sertipikat Hak Tanggungan</strong>).</li>
+      </ol>
+      <table style="width:100%;margin-top:18px;">
+        <tr>
+          <td style="width:50%;"></td>
+          <td style="width:50%;text-align:center;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Pemegang Hak Tanggungan / Kreditur,<br/>
+            <span style="font-size:8.5pt;font-style:italic;">(Cap &amp; TTD Pejabat Berwenang)</span><br/><br/><br/>
+            <strong>(${valOrDots(d.raw?.pihakLain, '....................................')})</strong>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderAktaPembagianWaris111(d: TemplateData): string {
+  const s1 = d.saksi1 || parseWitness('');
+  const s2 = d.saksi2 || parseWitness('');
+  const rowsHtml = [1, 2, 3, 4]
+    .map((n) => {
+      if (n === 1) {
+        return `
+          <tr>
+            <td style="text-align:center;">1</td>
+            <td><strong>${valOrDots(d.raw?.nama, '........................')}</strong></td>
+            <td>${valOrDots(d.raw?.nik, '..................')}</td>
+            <td>Ahli Waris / Penerima</td>
+            <td style="text-align:center;">1. ..........</td>
+          </tr>`;
+      }
+      return `
+          <tr style="height:26px;">
+            <td style="text-align:center;">${n}</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td style="text-align:center;">${n}. ..........</td>
+          </tr>`;
+    })
+    .join('');
+
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Pasal 111 ayat (2)–(5) Permen ATR/Kepala BPN Nomor 16 Tahun 2021</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        AKTA PEMBAGIAN WARIS DI BAWAH TANGAN
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:14px;">
+        (Pasal 111 ayat (2)–(5) Permen ATR/Kepala BPN Nomor 16 Tahun 2021)
+      </div>
+      <p style="text-align:justify;">
+        Pada hari ini ................ tanggal <strong>${d.tanggal || '............................ 2026'}</strong>, kami para ahli waris yang sah dari almarhum/almarhumah <strong>${valOrDots(d.raw?.pihakLain, '....................................')}</strong> (Pewaris), sepakat melakukan pembagian harta warisan berupa sebidang tanah Sertipikat <strong>${valOrDots(d.raw?.jenisHak, 'HM/HGB/HP')} Nomor ${valOrDots(d.raw?.noHak, '..........')}</strong>, NIB <strong>${valOrDots(d.raw?.nib, '............')}</strong>, seluas ± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong>, terletak di ${valOrDots(d.raw?.letak, '........................')}, Kel. <strong>${valOrDots(d.raw?.kel, '....................')}</strong>, Kec. <strong>${valOrDots(d.raw?.kec, '....................')}</strong>, Kota Bitung.
+      </p>
+      <p style="margin-bottom:5px;"><strong>Daftar Para Ahli Waris yang Menyepakati Pembagian:</strong></p>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table doc-table-cols-5" style="width:100%;border-collapse:collapse;font-size:9pt;">
+          <thead>
+            <tr style="background:#f0f0f0;text-align:center;">
+              <th style="width:7%;">No.</th>
+              <th style="width:30%;">Nama Ahli Waris</th>
+              <th style="width:23%;">NIK</th>
+              <th style="width:22%;">Hubungan dengan Pewaris</th>
+              <th style="width:18%;">Tanda Tangan</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+      <ol style="text-align:justify;padding-left:22px;margin:0 0 12px 0;">
+        <li style="margin-bottom:5px;">Seluruh ahli waris sepakat bahwa bidang tanah tersebut di atas jatuh dan diserahkan sepenuhnya kepada 1 (satu) penerima warisan tertentu atas nama <strong>${valOrDots(d.raw?.nama)}</strong> (NIK: ${valOrDots(d.raw?.nik)}) untuk didaftarkan peralihan haknya pada Kantor Pertanahan Kota Bitung.</li>
+        <li style="margin-bottom:5px;">Kesepakatan ini dibuat dengan sadar tanpa paksaan pihak mana pun dan kami bertanggung jawab penuh secara perdata dan pidana.</li>
+      </ol>
+      <table style="width:100%;margin-top:16px;text-align:center;font-size:9.5pt;">
+        <tr>
+          <td style="width:34%;vertical-align:top;">
+            Saksi 1,<br/><br/><br/><br/>
+            <strong>(${esc(s1.nama)})</strong><br/>
+            <span style="font-size:8.5pt;">${esc(s1.pekerjaan)}</span>
+          </td>
+          <td style="width:33%;vertical-align:top;">
+            Saksi 2,<br/><br/><br/><br/>
+            <strong>(${esc(s2.nama)})</strong><br/>
+            <span style="font-size:8.5pt;">${esc(s2.pekerjaan)}</span>
+          </td>
+          <td style="width:33%;vertical-align:top;">
+            Penerima Warisan,<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:4px 10px;font-size:8pt;margin:5px 0;">Meterai Rp10.000</div><br/>
+            <strong>(${valOrDots(d.raw?.nama, '............................')})</strong>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderPernyataanAhliWaris111(d: TemplateData): string {
+  const s1 = d.saksi1 || parseWitness('');
+  const s2 = d.saksi2 || parseWitness('');
+  const rowsHtml = [1, 2, 3, 4]
+    .map((n) => {
+      if (n === 1) {
+        return `
+          <tr>
+            <td style="text-align:center;">1</td>
+            <td><strong>${valOrDots(d.raw?.nama, '....................')}</strong></td>
+            <td>${valOrDots(d.raw?.nik, '..................')}</td>
+            <td>Ahli Waris</td>
+            <td>${valOrDots(d.raw?.alamat, '..................')}</td>
+            <td style="text-align:center;">1. ......</td>
+          </tr>`;
+      }
+      return `
+          <tr style="height:24px;">
+            <td style="text-align:center;">${n}</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td style="text-align:center;">${n}. ......</td>
+          </tr>`;
+    })
+    .join('');
+
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Pasal 111 ayat (1) huruf c angka 4 Permen ATR/BPN 16/2021 jo. Pasal 150 &amp; 154–155 Permen 18/2021</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        SURAT PERNYATAAN AHLI WARIS
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:12px;">
+        (Dibuat di Bawah Tangan dengan 2 Saksi, Diketahui Lurah/Kepala Desa &amp; Dikuatkan Camat Tempat Tinggal Pewaris)
+      </div>
+      <p style="text-align:justify;">
+        Kami yang bertanda tangan di bawah ini adalah para ahli waris yang sah dari almarhum/almarhumah <strong>${valOrDots(d.raw?.pihakLain, '....................................')}</strong> yang telah meninggal dunia pada tanggal ................ sebagaimana Surat Keterangan Kematian Nomor <strong>${valOrDots(d.raw?.noDokPendukung, '........................')}</strong>, bertempat tinggal terakhir di ${valOrDots(d.raw?.alamat)}.
+      </p>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table doc-table-cols-6" style="width:100%;border-collapse:collapse;font-size:8.5pt;">
+          <thead>
+            <tr style="background:#f0f0f0;text-align:center;">
+              <th style="width:6%;">No.</th>
+              <th style="width:21%;">Nama Ahli Waris</th>
+              <th style="width:22%;">Tempat/Tgl Lahir &amp; NIK</th>
+              <th style="width:14%;">Status Hubungan</th>
+              <th style="width:24%;">Alamat</th>
+              <th style="width:13%;">TTD</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+      <ol style="text-align:justify;padding-left:22px;margin:0 0 10px 0;font-size:9.5pt;">
+        <li style="margin-bottom:4px;">Bahwa selain nama-nama tersebut di atas tidak ada lagi ahli waris lain dari almarhum/almarhumah.</li>
+        <li style="margin-bottom:4px;">Surat pernyataan ini dibuat untuk keperluan pendaftaran peralihan hak karena pewarisan / peningkatan hak sekaligus balik nama ahli waris atas bidang tanah <strong>${valOrDots(d.raw?.jenisHak, 'HGB/HP/HM')} Nomor ${valOrDots(d.raw?.noHak, '..........')}</strong> seluas ± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong> di ${valOrDots(d.raw?.letak, '..................')}, Kel. ${valOrDots(d.raw?.kel, '............')}, Kec. ${valOrDots(d.raw?.kec, '............')}, Kota Bitung.</li>
+        <li style="margin-bottom:4px;">Apabila di kemudian hari pernyataan ini tidak benar, kami bertanggung jawab penuh secara hukum tanpa melibatkan aparat Kelurahan/Kecamatan maupun Kantor Pertanahan.</li>
+      </ol>
+      <table style="width:100%;margin-top:12px;text-align:center;font-size:9pt;">
+        <tr>
+          <td style="width:33%;vertical-align:top;">
+            Saksi 1,<br/><br/><br/>
+            <strong>(${esc(s1.nama)})</strong>
+          </td>
+          <td style="width:33%;vertical-align:top;">
+            Saksi 2,<br/><br/><br/>
+            <strong>(${esc(s2.nama)})</strong>
+          </td>
+          <td style="width:34%;vertical-align:top;">
+            Bitung, ${d.tanggal || '.................... 2026'}<br/>
+            Para Ahli Waris,<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:3px 8px;font-size:7.5pt;margin:4px 0;">Meterai Rp10.000</div><br/>
+            <strong>(${valOrDots(d.raw?.nama, '........................')})</strong>
+          </td>
+        </tr>
+      </table>
+      <table style="width:100%;margin-top:16px;text-align:center;font-size:9pt;">
+        <tr>
+          <td style="width:50%;vertical-align:top;">
+            Mengetahui,<br/>
+            Kepala Desa / Lurah ${valOrDots(d.raw?.kel, '................')},<br/><br/><br/>
+            <strong>(....................................)</strong><br/>
+            NIP. ..................................
+          </td>
+          <td style="width:50%;vertical-align:top;">
+            Menguatkan,<br/>
+            Camat ${valOrDots(d.raw?.kec, '................')},<br/><br/><br/>
+            <strong>(....................................)</strong><br/>
+            NIP. ..................................
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderPemberitahuanPersetujuanHpl(d: TemplateData): string {
+  const sid = String(d.activeServiceId || '');
+  const isLelang = sid === 's7';
+  const isPerpanjangan = ['s29', 's30', 's31', 's32', 's33', 's34'].includes(sid);
+  const isWakaf = sid === 's13b';
+
+  const title = isLelang
+    ? 'SURAT PEMBERITAHUAN PELAKSANAAN LELANG KEPADA PEMEGANG HPL'
+    : isPerpanjangan
+    ? 'SURAT PERMOHONAN REKOMENDASI PERPANJANGAN / PEMBARUAN HAK DI ATAS HPL'
+    : isWakaf
+    ? 'SURAT PERMOHONAN IZIN TERTULIS / PELEPASAN PEMEGANG HPL ATAU HAK MILIK UNTUK WAKAF'
+    : 'SURAT PERMOHONAN PERSETUJUAN / REKOMENDASI PEMEGANG HAK PENGELOLAAN (HPL)';
+
+  const subtitle = isLelang
+    ? '(Pasal 49 ayat (2) Permen ATR/BPN Nomor 18 Tahun 2021 — Peralihan karena Lelang Cukup Pemberitahuan)'
+    : isPerpanjangan
+    ? '(Pasal 125 ayat (2) huruf c & Pasal 49 Permen ATR/BPN Nomor 18 Tahun 2021)'
+    : isWakaf
+    ? '(Pasal 3 ayat (3) & Pasal 9 Permen ATR/BPN Nomor 2 Tahun 2017 — Wakaf di Atas HPL / HM)'
+    : '(Pasal 49 ayat (1) & (3) Permen ATR/BPN Nomor 18 Tahun 2021 — Rekomendasi Tanpa Tarif/UWT/Biaya Lainnya)';
+
+  const bodyHtml = isLelang
+    ? `<p style="text-align:justify;">Bersama ini kami menyampaikan <strong>Pemberitahuan Pelaksanaan Lelang</strong> atas bidang Hak Atas Tanah di atas Hak Pengelolaan (HPL) tersebut di atas sebagai pemenuhan ketentuan <strong>Pasal 49 ayat (2) Permen ATR/BPN Nomor 18 Tahun 2021</strong>, bahwa peralihan hak atas tanah di atas HPL karena lelang cukup diberitahukan kepada Pemegang HPL dan tidak memerlukan persetujuan.</p>`
+    : isPerpanjangan
+    ? `<p style="text-align:justify;">Sehubungan dengan akan/telah berakhirnya jangka waktu hak atas bidang tanah tersebut di atas, kami mohon kiranya Pemegang HPL berkenan menerbitkan <strong>Surat Rekomendasi Perpanjangan / Pembaruan Hak</strong>. Khusus untuk Hak Pakai di atas HPL, mohon dicantumkan keterangan bahwa pemanfaatan tanah dan/atau bangunan telah terlaksana seluruhnya sesuai <strong>Pasal 125 ayat (2) huruf c Permen ATR/BPN Nomor 18 Tahun 2021</strong>.</p>`
+    : isWakaf
+    ? `<p style="text-align:justify;">Sehubungan dengan rencana perwakafan bidang tanah di atas HPL / Hak Milik tersebut untuk kepentingan ibadah/sosial selama-lamanya, kami mohon kiranya Pemegang HPL / Pemegang Hak Milik berkenan menerbitkan <strong>Surat Izin Tertulis / Pelepasan Hak</strong> sesuai <strong>Pasal 3 ayat (3) dan Pasal 9 Permen ATR/BPN Nomor 2 Tahun 2017</strong>.</p>`
+    : `<p style="text-align:justify;">Sehubungan dengan permohonan layanan <strong>${d.jenisPermohonan}</strong> atas bidang tanah di atas Hak Pengelolaan (HPL) tersebut di atas, kami mohon kiranya Pemegang HPL berkenan menerbitkan <strong>Surat Rekomendasi / Persetujuan Tertulis</strong> sesuai <strong>Pasal 49 ayat (1) dan ayat (3) Permen ATR/BPN Nomor 18 Tahun 2021</strong> (penerbitan rekomendasi/persetujuan tidak dikenakan tarif/UWT/biaya lainnya).</p>`;
+
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Pasal 49 &amp; Pasal 125 Permen ATR/BPN 18/2021 jo. Pasal 3(3) &amp; Pasal 9 Permen 2/2017</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">${title}</div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:14px;">${subtitle}</div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr>
+          <td style="width:58%;vertical-align:top;">
+            Kepada Yth.<br/>
+            <strong>Pemegang ${isWakaf ? 'HPL / Hak Milik' : 'Hak Pengelolaan (HPL)'}: ${valOrDots(d.raw?.pihakLain, '....................................')}</strong><br/>
+            di Tempat
+          </td>
+          <td style="width:42%;text-align:right;vertical-align:top;">
+            Bitung, ${d.tanggal || '............................ 2026'}
+          </td>
+        </tr>
+      </table>
+      <p>Yang bertanda tangan di bawah ini:</p>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr><td style="width:36%;">Nama Pemohon / Badan Hukum</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong>${d.namaBH && d.nama ? ` (u.p. ${d.nama})` : ''}</td></tr>
+        <tr><td>NIK / NPWP</td><td>:</td><td>${valOrDots(d.raw?.nik || d.raw?.npwp)}</td></tr>
+        <tr><td>Alamat</td><td>:</td><td>${valOrDots(d.raw?.alamat)}</td></tr>
+        <tr><td>Objek Sertipikat Hak Atas Tanah</td><td>:</td><td><strong>${valOrDots(d.raw?.jenisHak, 'HGB/HP/HGU')} No. ${valOrDots(d.raw?.noHak, '..........')}</strong> — Luas ± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong></td></tr>
+        <tr><td>Lokasi Bidang Tanah</td><td>:</td><td>${valOrDots(d.raw?.letak, '..................')}, Kel. ${valOrDots(d.raw?.kel, '............')}, Kec. ${valOrDots(d.raw?.kec, '............')}, Kota Bitung</td></tr>
+        <tr><td>Nomor Perjanjian Pemanfaatan Tanah (PPT)</td><td>:</td><td>${valOrDots(d.raw?.noDokPendukung)}</td></tr>
+      </table>
+      ${bodyHtml}
+      <p style="text-align:justify;">Demikian surat ini kami sampaikan. Atas perhatian dan kerja samanya kami ucapkan terima kasih.</p>
+      <table style="width:100%;margin-top:20px;">
+        <tr>
+          <td style="width:55%;"></td>
+          <td style="text-align:center;">
+            Hormat kami,<br/>Pemohon,<br/><br/><br/><br/>
+            <strong>(${valOrDots(d.raw?.namaBH || d.raw?.nama, '....................................')})</strong>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderKesediaanSerah20PersenHgu(d: TemplateData): string {
+  const isPlasmaMode = Boolean(d.dynState?.cond_hgu_plasma_20persen);
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">
+        ${
+          isPlasmaMode
+            ? 'SE Menteri ATR/BPN Nomor 11/SE-HK.02.02/VIII/2020 jo. Permen ATR/BPN Nomor 18 Tahun 2021'
+            : 'Pasal 165 Permen ATR/Kepala BPN Nomor 18 Tahun 2021'
+        }
+      </div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        ${
+          isPlasmaMode
+            ? 'SURAT PERNYATAAN KEWAJIBAN FASILITASI PEMBANGUNAN KEBUN MASYARAKAT SEKITAR (PLASMA) MINIMAL 20% &amp; KEMITRAAN'
+            : 'SURAT PERNYATAAN KESEDIAAN MENYERAHKAN PALING SEDIKIT 20% LUAS HGU KEPADA NEGARA'
+        }
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:14px;">
+        ${
+          isPlasmaMode
+            ? '(Varian Klausul SE Menteri ATR/BPN No. 11/SE-HK.02.02/VIII/2020 — Fasilitasi Kebun Plasma Minimal 20%)'
+            : '(Varian Klausul Pasal 165 Permen ATR/Kepala BPN No. 18/2021 — Perubahan HGU akibat Revisi Rencana Tata Ruang)'
+        }
+      </div>
+      <p>Yang bertanda tangan di bawah ini:</p>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr><td style="width:34%;">Nama Lengkap</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.nama)}</strong></td></tr>
+        <tr><td>Jabatan</td><td>:</td><td>${valOrDots(d.raw?.jabatan, 'Direktur / Pemegang Hak')}</td></tr>
+        <tr><td>Nama Badan Hukum / Perusahaan</td><td>:</td><td><strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong></td></tr>
+        <tr><td>NPWP</td><td>:</td><td>${valOrDots(d.raw?.npwp)}</td></tr>
+        <tr><td>Alamat</td><td>:</td><td>${valOrDots(d.raw?.alamat)}</td></tr>
+      </table>
+      <p style="margin-bottom:4px;">Sehubungan dengan permohonan hak atas bidang tanah HGU:</p>
+      <table style="width:96%;border-collapse:collapse;margin:0 0 10px 12px;">
+        <tr><td style="width:34%;">Nomor HGU / NIB</td><td style="width:3%;">:</td><td><strong>HGU Nomor ${valOrDots(d.raw?.noHak, '..........')}</strong> / NIB: ${valOrDots(d.raw?.nib, '............')}</td></tr>
+        <tr><td>Luas Bidang HGU</td><td>:</td><td>± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong></td></tr>
+        <tr><td>Lokasi Bidang Tanah</td><td>:</td><td>${valOrDots(d.raw?.letak, '..................')}, Kel./Desa ${valOrDots(d.raw?.kel, '............')}, Kec. ${valOrDots(d.raw?.kec, '............')}, Kota Bitung</td></tr>
+      </table>
+      <p style="margin-bottom:4px;">Dengan ini menyatakan dengan sesungguhnya bahwa:</p>
+      ${
+        isPlasmaMode
+          ? `
+        <ol style="text-align:justify;padding-left:22px;margin:0 0 12px 0;">
+          <li style="margin-bottom:6px;">Bahwa pemegang/pemohon HGU sanggup dan wajib melaksanakan <strong>fasilitasi pembangunan kebun masyarakat sekitar (Plasma) paling sedikit 20% (dua puluh persen)</strong> dari total luas areal kebun yang diusahakan sesuai ketentuan <strong>SE Menteri ATR/BPN Nomor 11/SE-HK.02.02/VIII/2020</strong> dan peraturan perundang-undangan sektor perkebunan.</li>
+          <li style="margin-bottom:6px;">Bahwa rencana dan/atau <strong>Perjanjian Kerja Sama (PKS) Kemitraan</strong> dengan Koperasi/Kelompok Tani masyarakat sekitar (berdasarkan daftar CPCL yang ditetapkan Bupati/Wali Kota) beserta bukti progres realisasinya telah/akan dilaksanakan dan dilaporkan secara berkala kepada instansi teknis dan Kantor Pertanahan setempat.</li>
+          <li style="margin-bottom:6px;">Pemohon bertanggung jawab penuh secara perdata dan pidana atas kebenaran pernyataan ini serta bersedia menerima sanksi sesuai ketentuan peraturan perundang-undangan apabila melalaikan kewajiban fasilitasi 20% tersebut.</li>
+        </ol>
+      `
+          : `
+        <ol style="text-align:justify;padding-left:22px;margin:0 0 12px 0;">
+          <li style="margin-bottom:6px;">Bahwa perubahan Hak Guna Usaha Nomor <strong>${valOrDots(d.raw?.noHak, '..........')}</strong> menjadi Hak Guna Bangunan / Hak Pakai disebabkan oleh adanya <strong>Revisi Rencana Tata Ruang Wilayah (RTRW/RDTR)</strong> setempat.</li>
+          <li style="margin-bottom:6px;">Bahwa pemohon <strong>bersedia menyerahkan paling sedikit 20% (dua puluh persen) dari luas bidang tanah HGU yang diubah haknya kepada Negara</strong> sesuai Pasal 165 Permen ATR/BPN No. 18 Tahun 2021 (bagi aset BUMN/BUMD mengikuti ketentuan peraturan perundang-undangan pengelolaan aset BUMN/BUMD).</li>
+          <li style="margin-bottom:6px;">Pemohon bertanggung jawab penuh secara perdata dan pidana atas kebenaran pernyataan ini.</li>
+        </ol>
+      `
+      }
+      <div style="border:1px dashed #666;background:#f8fafc;padding:6px 8px;font-size:8.5pt;margin-bottom:10px;">
+        <strong>Catatan Varian Klausul:</strong> Centang opsi <em>Varian Klausul 20% Plasma (SE 11/2020)</em> pada Langkah 3 untuk beralih antara (a) Penyerahan min. 20% HGU akibat Revisi RTR (Pasal 165 Permen 18/2021) dan (b) Kewajiban Fasilitasi Kebun Masyarakat Sekitar (Plasma) min. 20% &amp; Kemitraan (SE 11/SE-HK.02.02/VIII/2020).
+      </div>
+      <table style="width:100%;margin-top:16px;">
+        <tr>
+          <td style="width:50%;"></td>
+          <td style="width:50%;text-align:center;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Yang Membuat Pernyataan,<br/>Direksi / Pemegang Hak,<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000</div><br/>
+            <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong><br/>
+            <span style="font-size:9pt;">${d.namaBH || ''}</span>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderSuratKeteranganMbrLurah(d: TemplateData): string {
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">SEB Menteri ATR/BPN No. 13/SE-HR.01/VII/2026 · Menteri PKP No. 01/SE/M/2026 · Kepala BPS No. 2/2026</div>
+      <div style="text-align:center;border-bottom:2.5px double #111;padding-bottom:6px;margin-bottom:10px;">
+        <div style="font-weight:bold;font-size:11pt;text-transform:uppercase;">PEMERINTAH Kota Bitung</div>
+        <div style="font-weight:bold;font-size:10.5pt;text-transform:uppercase;">KECAMATAN ${valOrDots(d.raw?.kec, '........................')}</div>
+        <div style="font-weight:bold;font-size:11.5pt;text-transform:uppercase;">KELURAHAN / DESA ${valOrDots(d.raw?.kel, '........................')}</div>
+      </div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:2px;">
+        SURAT KETERANGAN MASYARAKAT BERPENGHASILAN RENDAH (MBR)
+      </div>
+      <div style="text-align:center;font-size:9.5pt;margin-bottom:12px;">
+        Nomor: ........ / ........ / 2026
+      </div>
+      <p style="text-align:justify;">
+        Yang bertanda tangan di bawah ini Kepala Desa / Lurah <strong>${valOrDots(d.raw?.kel, '........................')}</strong>, Kecamatan <strong>${valOrDots(d.raw?.kec, '........................')}</strong>, Kota Bitung, dengan ini menerangkan bahwa:
+      </p>
+      <table style="width:96%;border-collapse:collapse;margin:0 0 10px 12px;">
+        <tr><td style="width:32%;">Nama Lengkap</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.nama)}</strong></td></tr>
+        <tr><td>NIK / No. KTP</td><td>:</td><td>${valOrDots(d.raw?.nik)}</td></tr>
+        <tr><td>Umur</td><td>:</td><td>${valOrDots(d.raw?.umur, '......')} Tahun</td></tr>
+        <tr><td>Pekerjaan</td><td>:</td><td>${valOrDots(d.raw?.pekerjaan)}</td></tr>
+        <tr><td>Alamat</td><td>:</td><td>${valOrDots(d.raw?.alamat)}</td></tr>
+      </table>
+      <p style="text-align:justify;margin-bottom:6px;">
+        adalah benar warga kami yang termasuk dalam kategori <strong>Masyarakat Berpenghasilan Rendah (MBR)</strong> sesuai pelaksanaan <em>SEB Menteri ATR/BPN No. 13/SE-HR.01/VII/2026 (Bagian V.A.2.c), Menteri PKP No. 01/SE/M/2026, dan Kepala BPS No. 2 Tahun 2026</em>, dengan klasifikasi sebagai berikut <em>(beri tanda ✓ pada kotak yang sesuai)</em>:
+      </p>
+      <div style="border:1px solid #444;padding:8px 10px;margin-bottom:12px;font-size:9.5pt;text-align:justify;">
+        <p style="margin:0 0 8px 0;">
+          <strong>[ &nbsp; ] Pekerja Sektor Formal</strong> — memiliki keterangan penghasilan dan memenuhi batas penghasilan MBR Zona 2 Sulawesi / Kota Bitung: maks. <strong>Rp9.000.000/bulan</strong> (tidak kawin) atau <strong>Rp11.000.000/bulan</strong> (kawin) sesuai Permen PKP No. 5/2025 jo. Permen PKP No. 11/2025 jo. Permen PKP No. 1/2026.
+        </p>
+        <p style="margin:0;">
+          <strong>[ &nbsp; ] Pekerja Sektor Nonformal</strong> — tidak memiliki keterangan penghasilan tetap, tercatat memenuhi kriteria MBR berdasarkan <strong>Data Tunggal Sosial dan Ekonomi Nasional (DTSEN)</strong> sesuai Inpres Nomor 4 Tahun 2025.
+        </p>
+      </div>
+      <p style="text-align:justify;">
+        Demikian Surat Keterangan ini dibuat dengan sebenarnya untuk dipergunakan sebagai kelengkapan persyaratan <strong>Program Pendaftaran Tanah Lintas Sektor bagi MBR</strong> pada Kantor Pertanahan Kota Bitung.
+      </p>
+      <table style="width:100%;margin-top:20px;">
+        <tr>
+          <td style="width:50%;"></td>
+          <td style="width:50%;text-align:center;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Kepala Desa / Lurah ${valOrDots(d.raw?.kel, '................')},<br/>
+            <span style="font-size:8.5pt;font-style:italic;">(Cap Dinas &amp; Tanda Tangan)</span><br/><br/><br/>
+            <strong>(........................................)</strong><br/>
+            NIP. ..................................
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderPermohonanUbahBatalPbt(d: TemplateData): string {
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Pasal 35B ayat (1) huruf b Permen ATR/Kepala BPN Nomor 16 Tahun 2021</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        SURAT PERMOHONAN PERUBAHAN / PEMBATALAN PETA BIDANG TANAH (PBT)
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:14px;">
+        (Pasal 35B ayat (1) huruf b Permen ATR/Kepala BPN Nomor 16 Tahun 2021)
+      </div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr>
+          <td style="width:58%;vertical-align:top;">
+            Hal : <strong>Permohonan Perubahan / Pembatalan PBT NIB ${valOrDots(d.raw?.nib, '............')}</strong><br/><br/>
+            Yth. <strong>Kepala Kantor Pertanahan Kota Bitung</strong><br/>di Tempat
+          </td>
+          <td style="width:42%;text-align:right;vertical-align:top;">
+            Bitung, ${d.tanggal || '............................ 2026'}
+          </td>
+        </tr>
+      </table>
+      <p>Yang bertanda tangan di bawah ini:</p>
+      <table style="width:96%;border-collapse:collapse;margin:0 0 8px 12px;">
+        <tr><td style="width:34%;">Nama Pemohon</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.nama)}</strong></td></tr>
+        <tr><td>NIK / No. KTP</td><td>:</td><td>${valOrDots(d.raw?.nik)}</td></tr>
+        <tr><td>Pekerjaan</td><td>:</td><td>${valOrDots(d.raw?.pekerjaan)}</td></tr>
+        <tr><td>Alamat</td><td>:</td><td>${valOrDots(d.raw?.alamat)}</td></tr>
+        <tr><td>No. Telepon / WhatsApp</td><td>:</td><td>${valOrDots(d.raw?.hp)}</td></tr>
+      </table>
+      <p style="margin-bottom:4px;">Dengan ini mengajukan permohonan <strong>Perubahan / Pembatalan *) Peta Bidang Tanah (PBT)</strong> dengan data objek sebagai berikut:</p>
+      <table style="width:96%;border-collapse:collapse;margin:0 0 8px 12px;">
+        <tr><td style="width:34%;">NIB (Nomor Identifikasi Bidang)</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.nib)}</strong></td></tr>
+        <tr><td>Nomor &amp; Tanggal PBT</td><td>:</td><td>${valOrDots(d.raw?.noDokPendukung)}</td></tr>
+        <tr><td>Luas Bidang Tanah</td><td>:</td><td>± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong></td></tr>
+        <tr><td>Lokasi Bidang Tanah</td><td>:</td><td>${valOrDots(d.raw?.letak, '..................')}, Kel. ${valOrDots(d.raw?.kel, '............')}, Kec. ${valOrDots(d.raw?.kec, '............')}, Kota Bitung</td></tr>
+      </table>
+      <p style="margin-bottom:4px;"><strong>Alasan Permohonan Perubahan / Pembatalan PBT</strong> <em>(centang yang sesuai)</em>:</p>
+      <div style="border:1px solid #555;padding:8px 10px;margin-bottom:10px;font-size:9.5pt;">
+        <p style="margin:0 0 5px 0;">[ &nbsp; ] Perubahan batas / luas berdasarkan permohonan pemilik tanah yang disetujui pihak berbatasan;</p>
+        <p style="margin:0 0 5px 0;">[ &nbsp; ] Keberatan dari pihak yang berbatasan mengenai letak / tanda batas bidang tanah;</p>
+        <p style="margin:0;">[ &nbsp; ] Penyesuaian hasil reviu kajian teknis / rekomendasi Panitia Pemeriksaan Tanah.</p>
+      </div>
+      <p style="text-align:justify;">Demikian permohonan ini kami sampaikan dengan sebenarnya disertai bukti pendukung untuk diproses sesuai ketentuan Pasal 35B Permen ATR/BPN Nomor 16 Tahun 2021.</p>
+      <table style="width:100%;margin-top:16px;">
+        <tr>
+          <td style="width:55%;font-size:8.5pt;vertical-align:bottom;">*) Coret yang tidak perlu.</td>
+          <td style="text-align:center;">
+            Pemohon,<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000</div><br/>
+            <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderPermohonanIzinMenteriWna(d: TemplateData): string {
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Pasal 186 ayat (2) Permen ATR/Kepala BPN Nomor 18 Tahun 2021</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        SURAT PERMOHONAN IZIN MENTERI ATR/KEPALA BPN<br/>ATAS PEMILIKAN HUNIAN RUMAH TAPAK OLEH ORANG ASING (WNA)
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:12px;">
+        (Pasal 186 ayat (2) Permen ATR/Kepala BPN Nomor 18 Tahun 2021 — Melebihi 1 Bidang dan/atau &gt; 2.000 m&sup2;)
+      </div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr>
+          <td style="width:60%;vertical-align:top;">
+            Hal : <strong>Permohonan Izin Kepemilikan Rumah Tempat Tinggal/Hunian bagi Orang Asing (&gt; 1 Bidang / &gt; 2.000 m&sup2;)</strong>
+          </td>
+          <td style="width:40%;text-align:right;vertical-align:top;">
+            Bitung, ${d.tanggal || '............................ 2026'}
+          </td>
+        </tr>
+      </table>
+      <p style="margin-bottom:10px;">
+        Yth. <strong>Menteri Agraria dan Tata Ruang / Kepala Badan Pertanahan Nasional</strong><br/>
+        di Jakarta<br/>
+        melalui <strong>Kepala Kantor Pertanahan Kota Bitung</strong>
+      </p>
+      <p>Yang bertanda tangan di bawah ini:</p>
+      <table style="width:96%;border-collapse:collapse;margin:0 0 8px 12px;">
+        <tr><td style="width:36%;">Nama Lengkap (WNA)</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.nama)}</strong></td></tr>
+        <tr><td>Nomor Paspor / KITAS / KITAP</td><td>:</td><td>${valOrDots(d.raw?.nik)}</td></tr>
+        <tr><td>Pekerjaan</td><td>:</td><td>${valOrDots(d.raw?.pekerjaan)}</td></tr>
+        <tr><td>Alamat Domisili</td><td>:</td><td>${valOrDots(d.raw?.alamat)}</td></tr>
+        <tr><td>No. Telepon / WhatsApp</td><td>:</td><td>${valOrDots(d.raw?.hp)}</td></tr>
+      </table>
+      <p style="margin-bottom:4px;">Data Bidang Tanah Rumah Tapak yang Dimohon:</p>
+      <table style="width:96%;border-collapse:collapse;margin:0 0 8px 12px;">
+        <tr><td style="width:36%;">Nomor Hak / Alas Hak</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.jenisHak, 'Hak Pakai')} No. ${valOrDots(d.raw?.noHak, '..........')}</strong></td></tr>
+        <tr><td>Luas Tanah</td><td>:</td><td>± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong></td></tr>
+        <tr><td>Letak Bidang Tanah</td><td>:</td><td>${valOrDots(d.raw?.letak, '..................')}, Kel. ${valOrDots(d.raw?.kel, '............')}, Kec. ${valOrDots(d.raw?.kec, '............')}, Kota Bitung</td></tr>
+      </table>
+      <ol style="text-align:justify;padding-left:22px;margin:0 0 12px 0;">
+        <li style="margin-bottom:5px;">Bahwa pemohon bermaksud memiliki rumah tempat tinggal/hunian berupa rumah tapak di atas tanah Hak Pakai dengan luas melebihi 2.000 m&sup2; dan/atau lebih dari 1 (satu) bidang per orang/keluarga.</li>
+        <li style="margin-bottom:5px;">Bahwa penguasaan/pemilikan hunian tersebut diharapkan memberikan <strong>dampak positif terhadap ekonomi dan sosial</strong> di wilayah Kota Bitung sesuai ketentuan Pasal 186 ayat (2) Permen ATR/BPN No. 18 Tahun 2021.</li>
+        <li style="margin-bottom:5px;">Bersama permohonan ini kami melampirkan fotokopi dokumen keimigrasian (Paspor/Visa/KITAS/KITAP), bukti pemenuhan batasan harga minimal hunian rumah mewah WNA, dan data bidang tanah.</li>
+      </ol>
+      <table style="width:100%;margin-top:16px;">
+        <tr>
+          <td style="width:55%;"></td>
+          <td style="text-align:center;">
+            Hormat saya,<br/>Pemohon,<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000</div><br/>
+            <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderPermohonanIzinWakafPasal5(d: TemplateData): string {
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Pasal 5 Permen ATR/Kepala BPN Nomor 2 Tahun 2017</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        SURAT PERMOHONAN IZIN TERTULIS UNTUK MEWAKAFKAN TANAH
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:14px;">
+        (Pasal 5 Permen ATR/Kepala BPN Nomor 2 Tahun 2017 — Sertipikat HGU/HGB/HP Memuat Catatan Wajib Izin)
+      </div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr>
+          <td style="width:58%;vertical-align:top;">
+            Hal : <strong>Permohonan Izin Tertulis Peralihan / Perwakafan Hak Atas Tanah ${valOrDots(d.raw?.noHak, '..........')}</strong>
+          </td>
+          <td style="width:42%;text-align:right;vertical-align:top;">
+            Bitung, ${d.tanggal || '............................ 2026'}
+          </td>
+        </tr>
+      </table>
+      <p style="margin-bottom:10px;">
+        Yth. <strong>Pejabat yang Berwenang</strong><br/>
+        (Kepala Kantor Pertanahan Kota Bitung / Kepala Kanwil BPN / Menteri ATR/BPN)<br/>
+        di Tempat
+      </p>
+      <p>Yang bertanda tangan di bawah ini:</p>
+      <table style="width:96%;border-collapse:collapse;margin:0 0 8px 12px;">
+        <tr><td style="width:36%;">Nama Wakif / Pemohon</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.nama)}</strong></td></tr>
+        <tr><td>NIK / No. KTP</td><td>:</td><td>${valOrDots(d.raw?.nik)}</td></tr>
+        <tr><td>Alamat</td><td>:</td><td>${valOrDots(d.raw?.alamat)}</td></tr>
+        <tr><td>Nama Nazhir / Lembaga Wakaf</td><td>:</td><td><strong>${valOrDots(d.raw?.pihakLain, '....................................')}</strong></td></tr>
+      </table>
+      <p style="margin-bottom:4px;">Data Bidang Tanah yang Akan Diwakafkan:</p>
+      <table style="width:96%;border-collapse:collapse;margin:0 0 8px 12px;">
+        <tr><td style="width:36%;">Jenis &amp; Nomor Hak / NIB</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.jenisHak, 'HGU/HGB/HP')} No. ${valOrDots(d.raw?.noHak, '..........')}</strong> / NIB: ${valOrDots(d.raw?.nib, '-')}</td></tr>
+        <tr><td>Luas Bidang Tanah</td><td>:</td><td>± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong></td></tr>
+        <tr><td>Lokasi Bidang Tanah</td><td>:</td><td>${valOrDots(d.raw?.letak, '..................')}, Kel. ${valOrDots(d.raw?.kel, '............')}, Kec. ${valOrDots(d.raw?.kec, '............')}, Kota Bitung</td></tr>
+      </table>
+      <ol style="text-align:justify;padding-left:22px;margin:0 0 12px 0;">
+        <li style="margin-bottom:5px;">Bahwa pada Sertipikat <strong>${valOrDots(d.raw?.jenisHak, 'HGU/HGB/HP')} Nomor ${valOrDots(d.raw?.noHak, '..........')}</strong> tercantum catatan pembatasan bahwa hak atas tanah hanya dapat dialihkan setelah memperoleh izin dari pejabat yang berwenang.</li>
+        <li style="margin-bottom:5px;">Bahwa pemegang hak bermaksud mewakafkan bidang tanah tersebut untuk kepentingan ibadah/sosial melalui Akta Ikrar Wakaf (AIW) kepada Nazhir tersebut di atas.</li>
+        <li style="margin-bottom:5px;">Mohon kiranya diterbitkan <strong>Surat Izin Tertulis untuk dapat diwakafkan</strong> sesuai Pasal 5 Permen ATR/BPN No. 2 Tahun 2017.</li>
+      </ol>
+      <table style="width:100%;margin-top:18px;">
+        <tr>
+          <td style="width:55%;"></td>
+          <td style="text-align:center;">
+            Pemohon / Wakif,<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000</div><br/>
+            <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+// --- UPGRADE GELOMBANG 2 (v2.13.0-wave2-addon): 4 NEW COMPANION TEMPLATES ---
+
+function renderPernyataanCsrTjsl(d: TemplateData): string {
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Pasal 74 UU No. 40 Tahun 2007 jo. Pasal 73 ayat (1) huruf h &amp; Lampiran VIII Permen ATR/BPN No. 18 Tahun 2021</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        SURAT PERNYATAAN KESANGGUPAN / LAPORAN PELAKSANAAN<br/>TANGGUNG JAWAB SOSIAL DAN LINGKUNGAN (TJSL / CSR)
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:14px;">
+        (Pasal 74 UU No. 40 Tahun 2007 jo. Pasal 73 ayat (1) huruf h &amp; Lampiran VIII Permen ATR/BPN No. 18 Tahun 2021)
+      </div>
+      <p style="text-align:justify;">
+        Yang bertanda tangan di bawah ini <strong>${valOrDots(d.raw?.nama)}</strong>, jabatan <strong>${valOrDots(d.raw?.jabatan, 'Direktur / Kuasa')}</strong>, NIK <strong>${valOrDots(d.raw?.nik)}</strong>, bertindak untuk dan atas nama Badan Hukum <strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong>, berkedudukan di ${valOrDots(d.raw?.alamat)}, dalam rangka permohonan <strong>${d.jenisPermohonan}</strong> atas bidang tanah seluas ± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong> yang terletak di ${valOrDots(d.raw?.letak, '........................')}, Desa/Kelurahan <strong>${valOrDots(d.raw?.kel, '....................')}</strong>, Kecamatan <strong>${valOrDots(d.raw?.kec, '....................')}</strong>, Kota Bitung, dengan ini menyatakan dengan sesungguhnya bahwa:
+      </p>
+      <ol style="text-align:justify;padding-left:22px;margin:8px 0 12px 0;">
+        <li style="margin-bottom:6px;">Badan Hukum kami menjalankan kegiatan usaha di bidang dan/atau berkaitan dengan sumber daya alam (SDA);</li>
+        <li style="margin-bottom:6px;"><strong>[Untuk Pemberian Hak Baru]</strong> Kami bersedia dan sanggup menganggarkan serta melaksanakan program Tanggung Jawab Sosial dan Lingkungan (TJSL/CSR) secara berkelanjutan dan mencantumkan kesanggupan tersebut dalam Akta Notariil / SPPFBT;</li>
+        <li style="margin-bottom:6px;"><strong>[Untuk Perpanjangan/Pembaruan Hak]</strong> Kami telah melaksanakan program TJSL/CSR selama masa berlaku hak sebelumnya dengan ringkasan kegiatan dan bukti pelaksanaan sebagaimana terlampir (dokumentasi, laporan keuangan, atau berita acara penyerahan program);</li>
+        <li style="margin-bottom:6px;">Apabila pernyataan ini tidak benar atau kewajiban TJSL/CSR tidak dipenuhi sesuai ketentuan peraturan perundang-undangan, kami bersedia menerima sanksi sesuai ketentuan hukum yang berlaku.</li>
+      </ol>
+      <p style="text-align:justify;">
+        Demikian Surat Pernyataan ini dibuat dengan sebenarnya di atas meterai cukup untuk dipergunakan sebagai kelengkapan permohonan pada Kantor Pertanahan Kota Bitung.
+      </p>
+      <table style="width:100%;margin-top:20px;">
+        <tr>
+          <td style="width:48%;"></td>
+          <td style="width:52%;text-align:center;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Yang Membuat Pernyataan,<br/>
+            Direksi / Kuasa ${valOrDots(d.raw?.namaBH || d.raw?.nama, '............................')},<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000 &amp; Cap Perusahaan</div><br/>
+            <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong><br/>
+            <span style="font-size:9pt;">${valOrDots(d.raw?.jabatan, 'Direktur / Kuasa')}</span>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderPernyataanPulauKecil17(d: TemplateData): string {
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Pasal 9 ayat (2) Permen ATR/Kepala BPN Nomor 17 Tahun 2016</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        SURAT PERNYATAAN KEPATUHAN BATAS PENGUASAAN PULAU KECIL<br/>DAN KAWASAN LINDUNG
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:14px;">
+        (Pasal 9 ayat (2) Permen ATR/Kepala BPN Nomor 17 Tahun 2016 tentang Penataan Pertanahan di Wilayah Pesisir dan Pulau-Pulau Kecil)
+      </div>
+      <p style="text-align:justify;">
+        Yang bertanda tangan di bawah ini <strong>${valOrDots(d.raw?.nama)}</strong>, NIK <strong>${valOrDots(d.raw?.nik)}</strong>, pekerjaan ${valOrDots(d.raw?.pekerjaan)}, alamat ${valOrDots(d.raw?.alamat)}, bertindak untuk diri sendiri / atas nama <strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong>, mengajukan permohonan hak atas bidang tanah yang terletak di wilayah pesisir / pulau kecil (seperti Pulau Lembeh) pada ${valOrDots(d.raw?.letak, '........................')}, Desa/Kelurahan <strong>${valOrDots(d.raw?.kel, '....................')}</strong>, Kecamatan <strong>${valOrDots(d.raw?.kec, '....................')}</strong>, Kota Bitung, seluas ± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong>, dengan ini menyatakan dengan sesungguhnya bahwa:
+      </p>
+      <ol style="text-align:justify;padding-left:22px;margin:8px 0 12px 0;">
+        <li style="margin-bottom:6px;">Penguasaan tanah yang dimohon beserta bidang tanah lain milik saya/Badan Hukum di pulau kecil yang bersangkutan (luas pulau &le; 2.000 km&sup2;) <strong>tidak melampaui batas maksimal 70% (tujuh puluh persen)</strong> dari luas pulau atau sesuai arahan RTRW/RZWP3K;</li>
+        <li style="margin-bottom:6px;">Saya/Badan Hukum mendukung dan menghormati kewajiban penyediaan sisa <strong>paling sedikit 30% (tiga puluh persen)</strong> luas pulau kecil yang dikuasai langsung oleh Negara untuk kawasan lindung, area publik, atau kepentingan masyarakat;</li>
+        <li style="margin-bottom:6px;">Pemanfaatan tanah yang dimohon tidak menghalangi akses publik ke pantai, mematuhi ketentuan sempadan pantai minimal 100 (seratus) meter dari titik pasang tertinggi ke arah darat (kecuali sesuai pengecualian RTRW), serta bukan termasuk larangan pada Pasal 8 Permen ATR/BPN 17/2016 (bangunan terapung, instalasi kabel/pipa bawah laut, atau di luar batas laut provinsi);</li>
+        <li style="margin-bottom:6px;">Apabila di kemudian hari diperlukan untuk kepentingan nasional (pertahanan, kedaulatan, atau kepentingan umum), saya/Badan Hukum bersedia mematuhi ketentuan peraturan perundang-undangan yang berlaku.</li>
+      </ol>
+      <p style="text-align:justify;">
+        Demikian Surat Pernyataan ini dibuat dengan sebenarnya di atas meterai cukup dan dapat dipertanggungjawabkan secara perdata maupun pidana.
+      </p>
+      <table style="width:100%;margin-top:20px;">
+        <tr>
+          <td style="width:52%;"></td>
+          <td style="width:48%;text-align:center;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Yang Membuat Pernyataan,<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000</div><br/>
+            <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderPermohonanUbahKomoditasHgu(d: TemplateData): string {
+  const tahun = String(d.raw?.tanggal || '').slice(0, 4) || '2026';
+  const lokasiHgu = `${valOrDots(d.raw?.noHak, '..........')} — ${valOrDots(d.raw?.letak, '..................')}, Kel. ${valOrDots(d.raw?.kel, '............')}, Kec. ${valOrDots(d.raw?.kec, '............')}, Kota Bitung`;
+
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Kelengkapan Pasal 73 ayat (1) huruf c angka 2 Permen ATR/Kepala BPN Nomor 18 Tahun 2021</div>
+      <div style="border:1px dashed #888;padding:6px;text-align:center;font-size:8.5pt;color:#444;margin-bottom:10px;">
+        <strong>KOP SURAT PERUSAHAAN / PEMEGANG HGU</strong>
+      </div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        DRAFT SURAT PERMOHONAN PERSETUJUAN PERUBAHAN KOMODITAS USAHA HGU
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:12px;">
+        (Kelengkapan Pasal 73 ayat (1) huruf c angka 2 Permen ATR/Kepala BPN Nomor 18 Tahun 2021)
+      </div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr>
+          <td style="width:62%;vertical-align:top;">
+            <table style="width:100%;border-collapse:collapse;">
+              <tr><td style="width:24%;">Nomor</td><td style="width:4%;">:</td><td>........ / ........ / ${esc(tahun)}</td></tr>
+              <tr><td>Lampiran</td><td>:</td><td>1 (satu) berkas</td></tr>
+              <tr><td style="vertical-align:top;">Perihal</td><td style="vertical-align:top;">:</td><td><strong>Permohonan Persetujuan Perubahan Komoditas Usaha pada HGU Nomor ${valOrDots(d.raw?.noHak, '..........')}</strong></td></tr>
+            </table>
+          </td>
+          <td style="width:38%;text-align:right;vertical-align:top;">
+            Bitung, ${d.tanggal || '............................ 2026'}
+          </td>
+        </tr>
+      </table>
+      <p style="margin-bottom:10px;">
+        Yth. <strong>Kepala Dinas Pertanian / Perkebunan / Instansi Teknis Terkait</strong><br/>
+        Kota Bitung / Provinsi Sulawesi Utara<br/>
+        di Tempat
+      </p>
+      <p style="text-align:justify;">Dengan hormat, bersama ini kami mengajukan permohonan persetujuan perubahan komoditas usaha pada bidang Hak Guna Usaha (HGU) dengan keterangan sebagai berikut:</p>
+      <table style="width:96%;border-collapse:collapse;margin:6px 0 12px 12px;">
+        <tr><td style="width:38%;">1. Nama Perusahaan / Pemegang Hak</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong></td></tr>
+        <tr><td>2. NIB / Akta Pendirian</td><td>:</td><td>${valOrDots(d.raw?.nib || d.raw?.noDokPendukung)}</td></tr>
+        <tr><td>3. Nomor &amp; Letak Sertipikat HGU</td><td>:</td><td><strong>HGU No. ${lokasiHgu}</strong></td></tr>
+        <tr><td>4. Luas HGU</td><td>:</td><td>± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong></td></tr>
+        <tr><td>5. Komoditas Awal (sesuai SK/Perizinan)</td><td>:</td><td>........................................</td></tr>
+        <tr><td>6. Komoditas Baru yang Dimohon</td><td>:</td><td><strong>${valOrDots(d.raw?.penggunaan)}</strong></td></tr>
+        <tr><td>7. Alasan Teknis / Ekonomis Perubahan</td><td>:</td><td>........................................</td></tr>
+      </table>
+      <p style="text-align:justify;">
+        Persetujuan perubahan komoditas ini akan kami lampirkan sebagai kelengkapan permohonan Perpanjangan / Pembaruan Hak Guna Usaha pada Kantor Pertanahan Kota Bitung / Kantor Wilayah BPN Provinsi Sulawesi Utara. Atas perhatian dan persetujuannya, kami ucapkan terima kasih.
+      </p>
+      <table style="width:100%;margin-top:20px;">
+        <tr>
+          <td style="width:48%;"></td>
+          <td style="width:52%;text-align:center;">
+            Hormat kami,<br/>
+            Pemohon / Direksi ${valOrDots(d.raw?.namaBH || d.raw?.nama, '............................')},<br/>
+            <span style="font-size:8.5pt;font-style:italic;">(Cap Perusahaan &amp; Tanda Tangan)</span><br/><br/><br/>
+            <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong><br/>
+            <span style="font-size:9pt;">${valOrDots(d.raw?.jabatan, 'Direktur / Kuasa')}</span>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderPernyataanHgbMbrBh(d: TemplateData): string {
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">PP No. 64 Tahun 2016 jo. Pasal 12 ayat (1) huruf c Permen ATR/BPN No. 9 Tahun 2025</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        SURAT PERNYATAAN PERUNTUKAN PEMBANGUNAN RUMAH<br/>BAGI MASYARAKAT BERPENGHASILAN RENDAH (MBR)
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:14px;">
+        (PP No. 64 Tahun 2016 jo. Pasal 12 ayat (1) huruf c Permen ATR/BPN No. 9 Tahun 2025)
+      </div>
+      <p style="text-align:justify;">
+        Yang bertanda tangan di bawah ini <strong>${valOrDots(d.raw?.nama)}</strong>, jabatan <strong>${valOrDots(d.raw?.jabatan, 'Direktur / Kuasa')}</strong>, NIK <strong>${valOrDots(d.raw?.nik)}</strong>, bertindak untuk dan atas nama Badan Hukum <strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong>, berkedudukan di ${valOrDots(d.raw?.alamat)}, dalam rangka permohonan Pemberian Hak Guna Bangunan (HGB) atas bidang tanah seluas ± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong> yang terletak di ${valOrDots(d.raw?.letak, '........................')}, Desa/Kelurahan <strong>${valOrDots(d.raw?.kel, '....................')}</strong>, Kecamatan <strong>${valOrDots(d.raw?.kec, '....................')}</strong>, Kota Bitung, dengan ini menyatakan dengan sesungguhnya bahwa:
+      </p>
+      <ol style="text-align:justify;padding-left:22px;margin:8px 0 12px 0;">
+        <li style="margin-bottom:6px;">Bidang tanah yang dimohon seluruhnya diperuntukkan bagi pembangunan <strong>Perumahan Masyarakat Berpenghasilan Rendah (MBR)</strong> sebagaimana dimaksud dalam PP No. 64 Tahun 2016;</li>
+        <li style="margin-bottom:6px;">Lokasi bidang tanah merupakan 1 (satu) hamparan lokasi sesuai proposal pembangunan perumahan MBR dan pengesahan <em>site plan</em> yang diajukan/diterbitkan instansi berwenang;</li>
+        <li style="margin-bottom:6px;">Kami sanggup mematuhi ketentuan batasan harga jual, luas lantai, serta kriteria penerima manfaat MBR sesuai Permen PKP No. 5 Tahun 2025 jo. Permen PKP No. 11 Tahun 2025 jo. Permen PKP No. 1 Tahun 2026;</li>
+        <li style="margin-bottom:6px;">Pernyataan ini dibuat sebagai dasar penentuan <strong>kewenangan Kepala Kantor Pertanahan Kota Bitung tanpa batas luas</strong> sesuai Pasal 12 ayat (1) huruf c Permen ATR/BPN No. 9 Tahun 2025.</li>
+      </ol>
+      <p style="text-align:justify;">
+        Demikian Surat Pernyataan ini dibuat dengan sebenarnya di atas meterai cukup. Apabila di kemudian hari peruntukannya menyimpang dari pembangunan rumah MBR, kami bersedia menerima sanksi dan pembatalan sesuai ketentuan peraturan perundang-undangan.
+      </p>
+      <table style="width:100%;margin-top:20px;">
+        <tr>
+          <td style="width:46%;"></td>
+          <td style="width:54%;text-align:center;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Yang Membuat Pernyataan,<br/>
+            Direksi / Pengembang ${valOrDots(d.raw?.namaBH || d.raw?.nama, '............................')},<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000 &amp; Cap Perusahaan</div><br/>
+            <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong><br/>
+            <span style="font-size:9pt;">${valOrDots(d.raw?.jabatan, 'Direktur / Kuasa')}</span>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+// --- UPGRADE JUKNIS & SE AKTIF (v3.0.0-juknis-se-upgrade: +11 F4 Renderers -> 72 Total) ---
+
+function renderPermohonanKkprNonberusaha(d: TemplateData): string {
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Lampiran I Petunjuk Teknis No. 13/Juknis-PF.01/XII/2023 (hal. 116–117)</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        SURAT PERMOHONAN KKPR UNTUK KEGIATAN NONBERUSAHA
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:14px;">
+        (Kewenangan Daerah / Pusat — Petunjuk Teknis No. 13/Juknis-PF.01/XII/2023)
+      </div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr>
+          <td style="width:52%;vertical-align:top;">
+            Nomor : ${valOrDots(d.raw?.noDokPendukung, '....................................')}<br/>
+            Perihal : <strong>Permohonan KKPR Kegiatan Nonberusaha</strong>
+          </td>
+          <td style="width:48%;vertical-align:top;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Yth. <strong>Kepala Daerah Cq. Kepala OPD yang membidangi urusan penanaman modal dan investasi</strong><br/>
+            di – Tempat<br/>
+            <span style="font-size:8.5pt;"><em>Tembusan: Kepala OPD Tata Ruang</em></span>
+          </td>
+        </tr>
+      </table>
+      <p style="text-align:justify;">Yang bertanda tangan di bawah ini mengajukan permohonan Kesesuaian Kegiatan Pemanfaatan Ruang (KKPR) untuk Kegiatan Nonberusaha dengan data sebagai berikut:</p>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr><td style="width:36%;">Nama Pemohon</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong></td></tr>
+        <tr><td>Bukti Identitas Pemohon (NIK/KTP)</td><td>:</td><td>${valOrDots(d.raw?.nik)}</td></tr>
+        <tr><td>NPWP</td><td>:</td><td>${valOrDots(d.raw?.npwp)}</td></tr>
+        <tr><td>Nomor Telepon</td><td>:</td><td>${valOrDots(d.raw?.hp)}</td></tr>
+        <tr><td>Alamat</td><td>:</td><td>${valOrDots(d.raw?.alamat)}</td></tr>
+        <tr><td>Alamat E-mail</td><td>:</td><td>${valOrDots(d.raw?.email, '....................................')}</td></tr>
+        <tr><td>Rencana Kegiatan</td><td>:</td><td>${valOrDots(d.raw?.penggunaan, 'Rumah Tinggal / Sosial / Ibadah / Infrastruktur')}</td></tr>
+        <tr><td>Lokasi &amp; Luas Lahan Dimohon</td><td>:</td><td>${valOrDots(d.raw?.letak, '..................')}, Kel./Desa ${valOrDots(d.raw?.kel, '............')}, Kec. ${valOrDots(d.raw?.kec, '............')}, Kota Bitung (± ${valOrDots(d.raw?.luas, '........')} m&sup2;)</td></tr>
+      </table>
+      <p style="margin-bottom:4px;"><strong>Kelengkapan Dokumen Usulan yang Dilampirkan:</strong></p>
+      <ol style="padding-left:20px;margin:0 0 10px 0;font-size:9.5pt;">
+        <li>[ &nbsp; ] Koordinat lokasi (SHP / polygon)${d.koordinat ? ` — Titik tengah: ${d.koordinat}` : ''}</li>
+        <li>[ &nbsp; ] Kebutuhan luas lahan kegiatan pemanfaatan ruang (m&sup2; atau ha): ± ${valOrDots(d.raw?.luas, '............')}</li>
+        <li>[ &nbsp; ] Informasi penguasaan tanah (${valOrDots(d.raw?.dasarPerolehan, 'HM/HGB/Alas Hak')})</li>
+        <li>[ &nbsp; ] Informasi jenis kegiatan (${valOrDots(d.raw?.penggunaan, '................................')})</li>
+        <li>[ &nbsp; ] Rencana jumlah lantai bangunan: ........ lantai</li>
+        <li>[ &nbsp; ] Rencana luas lantai bangunan: .............. m&sup2;</li>
+        <li>[ &nbsp; ] Rencana teknis bangunan dan/atau rencana induk kawasan (RIK)</li>
+        <li>[ &nbsp; ] Tautan unduh dokumen persyaratan: https://....................................................</li>
+        ${(() => {
+          const isKuasa = Boolean(d.dynState?.pakaiKuasa || d.raw?.kuasaNama?.trim());
+          const kNama = cleanKuasaNama(d.raw?.kuasaNama, d.raw?.pihakLain);
+          const noSk = (d.raw?.noSuratKuasa || '').trim();
+          const tglSk = formatIndoDate(d.raw?.tglSuratKuasa || d.raw?.tanggal);
+          return isKuasa
+            ? `<li>[ &#10003; ] Surat Kuasa Khusus bermeterai cukup (${noSk ? `Nomor: <strong>${esc(noSk)}</strong>, ` : ''}tanggal ${esc(tglSk)}${kNama ? ` — Penerima Kuasa: <strong>${esc(kNama)}</strong>` : ''}).</li>`
+            : `<li>[ &nbsp; ] Surat Kuasa bermeterai cukup (apabila dikuasakan).</li>`;
+        })()}
+      </ol>
+      <p style="text-align:justify;">
+        <strong>Dengan ini menyatakan bahwa seluruh persyaratan data dan dokumen yang kami berikan adalah benar.</strong>
+      </p>
+      <table style="width:100%;margin-top:18px;">
+        <tr>
+          <td style="width:52%;"></td>
+          <td style="width:48%;text-align:center;">
+            Hormat kami,<br/>
+            ${valOrDots(d.raw?.jabatan, 'Pemohon')},<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000</div><br/>
+            <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong><br/>
+            <span style="font-size:9pt;">${d.namaBH || ''}</span>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderPermohonanPerpanjanganPemutakhiranKkpr(d: TemplateData): string {
+  const jenisLabel =
+    d.activeSchemeId === 'kkpr_pemutakhiran'
+      ? 'Pemutakhiran KKPR'
+      : d.activeSchemeId === 'kkpr_perpanjangan'
+      ? 'Perpanjangan KKPR'
+      : 'Perpanjangan KKPR / Pemutakhiran KKPR';
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Lampiran II SE Menteri ATR/BPN No. 3/SE-PF.01/I/2025 (hal. 28–33)</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        SURAT PERMOHONAN PERPANJANGAN / PEMUTAKHIRAN KKPR
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:14px;">
+        (Secara Non-Elektronik — Kegiatan Berusaha / Nonberusaha / PSN)
+      </div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr><td style="width:38%;">Jenis Permohonan</td><td style="width:3%;">:</td><td><strong>${jenisLabel}</strong></td></tr>
+        <tr><td>Kategori Kegiatan</td><td>:</td><td>[ &nbsp; ] Berusaha &nbsp;&nbsp; [ &nbsp; ] Nonberusaha &nbsp;&nbsp; [ &nbsp; ] PSN</td></tr>
+        <tr><td>Nomor &amp; Tanggal KKPR Sebelumnya</td><td>:</td><td>${valOrDots(d.raw?.noDokPendukung, '............................................................')}</td></tr>
+        <tr><td>Alasan Permohonan (Kriteria SE 3/2025)</td><td>:</td><td>${valOrDots(d.raw?.dasarPerolehan, 'Perolehan tanah telah mencapai syarat / penyesuaian data & poligon')}</td></tr>
+        <tr><td>Nama Pemegang KKPR</td><td>:</td><td><strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong></td></tr>
+        <tr><td>NPWP / NIK &amp; Alamat</td><td>:</td><td>${valOrDots(d.raw?.npwp || d.raw?.nik)} — ${valOrDots(d.raw?.alamat)}</td></tr>
+        <tr><td>Lokasi Kegiatan</td><td>:</td><td>Kel./Desa ${valOrDots(d.raw?.kel, '............')}, Kec. ${valOrDots(d.raw?.kec, '............')}, Kota Bitung</td></tr>
+        <tr><td>Total Luas Sudah Diperoleh / Dimohonkan</td><td>:</td><td>± <strong>${valOrDots(d.raw?.luas, '............')} m&sup2;</strong></td></tr>
+      </table>
+      <p style="margin-bottom:4px;"><strong>Daftar Dokumen Lampiran Wajib (SE Menteri ATR/BPN No. 3/SE-PF.01/I/2025):</strong></p>
+      <ol style="padding-left:20px;margin:0 0 10px 0;font-size:9.5pt;">
+        <li>[ &nbsp; ] Dokumen KKPR yang dimohonkan perpanjangan/pemutakhiran;</li>
+        <li>[ &nbsp; ] Bukti pemilikan/penguasaan tanah dilampiri peta (sesuai format Tabel Lampiran VI — [KKPR-03C]);</li>
+        <li>[ &nbsp; ] Koordinat lokasi tanah yang sudah dimiliki/dikuasai dalam format <code>.shp</code>;</li>
+        <li>[ &nbsp; ] Dokumen rencana pengadaan tanah (untuk kegiatan Nonberusaha/PSN jika tersedia);</li>
+        <li>[ &nbsp; ] Surat Pernyataan Tanggung Jawab Mutlak (SPTJM) kebenaran data dan informasi bermeterai ([KKPR-03B]);</li>
+        ${(() => {
+          const isKuasa = Boolean(d.dynState?.pakaiKuasa || d.raw?.kuasaNama?.trim());
+          const kNama = cleanKuasaNama(d.raw?.kuasaNama, d.raw?.pihakLain);
+          const noSk = (d.raw?.noSuratKuasa || '').trim();
+          const tglSk = formatIndoDate(d.raw?.tglSuratKuasa || d.raw?.tanggal);
+          return isKuasa
+            ? `<li>[ &#10003; ] Surat Kuasa Khusus bermeterai cukup (${noSk ? `Nomor: <strong>${esc(noSk)}</strong>, ` : ''}tanggal ${esc(tglSk)}${kNama ? ` — Penerima Kuasa: <strong>${esc(kNama)}</strong>` : ''}).</li>`
+            : `<li>[ &nbsp; ] Surat Kuasa bermeterai cukup (apabila dikuasakan).</li>`;
+        })()}
+      </ol>
+      <p style="text-align:justify;font-size:9.5pt;">
+        Demikian permohonan ini kami sampaikan untuk dapat diproses sesuai ketentuan SE Menteri ATR/BPN Nomor 3/SE-PF.01/I/2025 (perbaikan berkas atas Surat Tanggapan 1A hanya diperkenankan maksimal 1 kali).
+      </p>
+      <table style="width:100%;margin-top:18px;">
+        <tr>
+          <td style="width:52%;"></td>
+          <td style="width:48%;text-align:center;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Pemegang KKPR / Kuasa,<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000 &amp; Cap</div><br/>
+            <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong><br/>
+            <span style="font-size:9pt;">${valOrDots(d.raw?.jabatan, d.namaBH || 'Pemegang KKPR')}</span>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderSptjmKkpr32025(d: TemplateData): string {
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Lampiran II SE Menteri ATR/BPN No. 3/SE-PF.01/I/2025 (hal. 28–33)</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        SURAT PERNYATAAN TANGGUNG JAWAB MUTLAK (SPTJM)
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:14px;">
+        Kebenaran Data &amp; Informasi Usulan Perpanjangan / Pemutakhiran KKPR
+      </div>
+      <p>Saya yang bertanda tangan di bawah ini:</p>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr><td style="width:36%;">Nama Pemohon / Pimpinan Badan Hukum</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.nama)}</strong></td></tr>
+        <tr><td>Jabatan / Badan Hukum</td><td>:</td><td>${valOrDots(d.raw?.jabatan, 'Pimpinan / Pemegang KKPR')} — <strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong></td></tr>
+        <tr><td>NIK / NPWP</td><td>:</td><td>${valOrDots(d.raw?.nik || d.raw?.npwp)}</td></tr>
+        <tr><td>Nomor KKPR yang Dimohonkan</td><td>:</td><td>${valOrDots(d.raw?.noDokPendukung, '....................................')}</td></tr>
+        <tr><td>Lokasi Kegiatan</td><td>:</td><td>Kel./Desa ${valOrDots(d.raw?.kel, '............')}, Kec. ${valOrDots(d.raw?.kec, '............')}, Kota Bitung</td></tr>
+      </table>
+      <p style="margin-bottom:4px;">Dengan ini menyatakan dengan sesungguhnya dan penuh tanggung jawab bahwa:</p>
+      <ol style="text-align:justify;padding-left:22px;margin:0 0 12px 0;">
+        <li style="margin-bottom:6px;">Seluruh data, koordinat lokasi (<code>.shp</code>), daftar bukti pemilikan/penguasaan tanah, dan dokumen pendukung usulan perpanjangan/pemutakhiran KKPR yang disampaikan adalah benar dan sesuai kondisi faktual di lapangan.</li>
+        <li style="margin-bottom:6px;">Bertanggung jawab penuh secara hukum baik perdata maupun pidana apabila di kemudian hari ditemukan ketidaksesuaian data, tumpang tindih penguasaan, atau dokumen yang tidak sah, serta bersedia menerima pembatalan KKPR tanpa menuntut ganti kerugian kepada Pemerintah.</li>
+      </ol>
+      <p style="text-align:justify;">Demikian Surat Pernyataan Tanggung Jawab Mutlak ini dibuat dengan sebenarnya di atas meterai cukup untuk dipergunakan sebagaimana mestinya.</p>
+      <table style="width:100%;margin-top:20px;">
+        <tr>
+          <td style="width:52%;"></td>
+          <td style="width:48%;text-align:center;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Yang Membuat Pernyataan<br/>(Pemegang KKPR),<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000</div><br/>
+            <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong><br/>
+            <span style="font-size:9pt;">${d.namaBH || ''}</span>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderDaftarBuktiTanahKkprVi(d: TemplateData): string {
+  const emptyRows = [2, 3, 4, 5]
+    .map(
+      (n) =>
+        `<tr><td style="text-align:center;">${n}</td><td style="height:22px;"></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`
+    )
+    .join('');
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Lampiran VI SE Menteri ATR/BPN No. 3/SE-PF.01/I/2025 (hal. 44–45)</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:2px;">
+        TABEL DAFTAR BUKTI PEMILIKAN / PENGUASAAN TANAH
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:10px;">
+        (Lampiran VI SE Menteri ATR/BPN Nomor 3/SE-PF.01/I/2025 — Beserta Standar Atribut File SHP)
+      </div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:8px;font-size:9.5pt;">
+        <tr><td style="width:26%;">Nama Pelaku Usaha / Pemegang KKPR</td><td style="width:2%;">:</td><td><strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong></td></tr>
+        <tr><td>Nomor &amp; Tanggal Penerbitan KKPR</td><td>:</td><td>${valOrDots(d.raw?.noDokPendukung, '............................................................')}</td></tr>
+      </table>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table doc-table-cols-8" style="font-size:8.5pt;margin-bottom:10px;">
+          <thead>
+            <tr style="background:#f0f2f5;">
+              <th style="width:5%;text-align:center;">1. No</th>
+              <th style="width:15%;">2. Asal Pemilikan / Penguasaan</th>
+              <th style="width:21%;">3. Bukti Pemilikan / Penguasaan<br/><span style="font-weight:normal;">(HAT / Non-HAT / AJB / PPJB)</span></th>
+              <th style="width:12%;">4. NIB</th>
+              <th style="width:13%;">5. Desa / Kelurahan</th>
+              <th style="width:12%;">6. Kecamatan</th>
+              <th style="width:9%;text-align:right;">7. Luas (Ha)</th>
+              <th style="width:13%;">8. Keterangan</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="text-align:center;">1</td>
+              <td>${valOrDots(d.raw?.dasarPerolehan, '............')}</td>
+              <td>${d.noHak ? `${d.jenisHak ? d.jenisHak + ' ' : ''}${d.noHak}` : '....................'}</td>
+              <td>${valOrDots(d.raw?.nib, '............')}</td>
+              <td>${valOrDots(d.raw?.kel, '............')}</td>
+              <td>${valOrDots(d.raw?.kec, '............')}</td>
+              <td style="text-align:right;">${valOrDots(d.raw?.luas, '......')}</td>
+              <td>${valOrDots(d.raw?.penggunaan, 'Sudah diperoleh')}</td>
+            </tr>
+            ${emptyRows}
+          </tbody>
+        </table>
+      </div>
+      <div style="border:1px solid #94a3b8;background:#f8fafc;padding:7px 9px;font-size:8pt;margin-bottom:10px;">
+        <strong>Spesifikasi Standar 14 Kolom Atribut Shapefile (<code>.shp</code>) — Lampiran VI SE 3/2025:</strong><br/>
+        <code>FID</code> | <code>No</code> | <code>Asal_Penguasaan</code> | <code>Pemilikan</code> | <code>Tanda_Bukti</code> | <code>NIB</code> | <code>Desa</code> | <code>Kecamatan</code> | <code>Luas</code> | <code>HAT</code> | <code>Non_HAT</code> | <code>AJB_PPJB_Lainnya</code> | <code>Nilai</code> | <code>Keterangan</code>
+      </div>
+      <table style="width:100%;margin-top:10px;">
+        <tr>
+          <td style="width:62%;"></td>
+          <td style="width:38%;text-align:center;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Pemegang KKPR / Kuasa,<br/><br/><br/>
+            <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong><br/>
+            <span style="font-size:8.5pt;">${d.namaBH || ''}</span>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderSlaKjsb172022(d: TemplateData): string {
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Lampiran I SE Dirjen SPPR No. 17/SE-PU.04.01/VIII/2022 (hal. 5)</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        SERVICE LEVEL AGREEMENT (SLA)<br/>SURVEYOR BERLISENSI DAN PEMOHON
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:14px;">
+        (Pelayanan Permohonan Langsung Pengukuran Bidang Tanah melalui KJSB)
+      </div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:12px;">
+        <tr><td style="width:36%;">Jenis Permohonan</td><td style="width:3%;">:</td><td><strong>Pengukuran bidang tanah</strong></td></tr>
+        <tr><td>Nama KJSB &amp; Alamat KJSB</td><td>:</td><td>${valOrDots(d.raw?.pihakLain, 'KJSB ............................................................')}</td></tr>
+        <tr><td>Nama Surveyor Berlisensi &amp; No. Lisensi</td><td>:</td><td>............................................ / No. Lisensi: ........................</td></tr>
+        <tr><td>Nama Pemohon &amp; NIK</td><td>:</td><td><strong>${valOrDots(d.raw?.nama)}</strong> / NIK: ${valOrDots(d.raw?.nik)}</td></tr>
+        <tr><td>Alamat Pemohon</td><td>:</td><td>${valOrDots(d.raw?.alamat)}</td></tr>
+        <tr><td>Letak Tanah</td><td>:</td><td>${valOrDots(d.raw?.letak, '..................')}, Kel./Desa ${valOrDots(d.raw?.kel, '............')}, Kec. ${valOrDots(d.raw?.kec, '............')}, Kota Bitung (Luas ± ${valOrDots(d.raw?.luas, '........')} m&sup2;)</td></tr>
+      </table>
+      <p style="margin-bottom:6px;">Para pihak sepakat mengikatkan diri dalam perjanjian tingkat layanan (<em>Service Level Agreement</em>) pekerjaan pengukuran kadaster sebagai berikut:</p>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table" style="font-size:9.5pt;margin-bottom:12px;">
+          <tbody>
+            <tr>
+              <td style="width:32%;font-weight:bold;background:#f8fafc;">I. WAKTU</td>
+              <td>Waktu Pekerjaan: <strong>............. Hari</strong> (disepakati Surveyor Berlisensi &amp; Pemohon terhitung sejak patok terpasang &amp; berkas lengkap).</td>
+            </tr>
+            <tr>
+              <td style="font-weight:bold;background:#f8fafc;">II. BIAYA</td>
+              <td>Biaya Pekerjaan: <strong>Rp ........................................</strong> (disepakati Surveyor Berlisensi &amp; Pemohon sesuai struktur jasa KJSB).</td>
+            </tr>
+            <tr>
+              <td style="font-weight:bold;background:#f8fafc;">III. KETELITIAN HASIL AKHIR</td>
+              <td>Ketelitian Titik Hasil Ukur: <strong>............. cm / m</strong> (disepakati Surveyor Berlisensi &amp; Pemohon sesuai ketentuan teknis kadaster ATR/BPN).</td>
+            </tr>
+            <tr>
+              <td style="font-weight:bold;background:#f8fafc;">IV. CATATAN</td>
+              <td style="height:44px;">Catatan tambahan sesuai kebutuhan pekerjaan (foto geo-tagging patok, siteplan, dan pengunggahan PBT ber-TTE Pemimpin KJSB ke KKP dengan QR Code).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <table style="width:100%;margin-top:20px;">
+        <tr>
+          <td style="width:50%;text-align:center;">
+            Surveyor Berlisensi,<br/><br/><br/><br/>
+            ( ........................................ )<br/>
+            <span style="font-size:8.5pt;">No. Lisensi: ..............................</span>
+          </td>
+          <td style="width:50%;text-align:center;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Pemohon,<br/><br/><br/>
+            <strong>( ${valOrDots(d.raw?.nama, '....................................')} )</strong>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderSuratKetPsrNonHgu(d: TemplateData): string {
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Lampiran I SE Dirjen SPPR No. 2/SE-300.UK.05/III/2023 (hal. 2–3)</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        PERMOHONAN &amp; KONSEP SURAT KETERANGAN TIDAK BERADA DI LAHAN HGU
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:12px;">
+        (Program Peremajaan Sawit Rakyat / PSR — SE Dirjen SPPR No. 2/SE-300.UK.05/III/2023)
+      </div>
+
+      <div style="font-weight:bold;font-size:9.5pt;background:#f1f5f9;padding:4px 8px;border-left:3px solid #183a63;margin-bottom:8px;">
+        BAGIAN A — SURAT PERMOHONAN KELEMBAGAAN PEKEBUN
+      </div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:8px;font-size:9.5pt;">
+        <tr><td style="width:38%;">Nama Kelembagaan Pekebun</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.namaBH || d.raw?.nama, 'Koperasi / Poktan / Gapoktan ..................')}</strong></td></tr>
+        <tr><td>No. &amp; Tgl Surat Permohonan Kelembagaan</td><td>:</td><td>${valOrDots(d.raw?.noDokPendukung, '....................................')}</td></tr>
+        <tr><td>Tanggal &amp; Pukul Cek di bhumi.atrbpn.go.id</td><td>:</td><td>${d.tanggal || '................ 2026'} · Pukul ........ WITA/WIB</td></tr>
+        <tr><td>Tahun Anggaran Program PSR</td><td>:</td><td><strong>2026</strong></td></tr>
+        <tr><td>Lokasi Lahan &amp; File Poligon (.shp)</td><td>:</td><td>Kel./Desa ${valOrDots(d.raw?.kel, '............')}, Kec. ${valOrDots(d.raw?.kec, '............')}, Kota Bitung (Luas ± ${valOrDots(d.raw?.luas, '........')} m&sup2;)</td></tr>
+      </table>
+
+      <div style="font-weight:bold;font-size:9.5pt;background:#f1f5f9;padding:4px 8px;border-left:3px solid #183a63;margin:10px 0 8px 0;">
+        BAGIAN B — KONSEP SURAT KETERANGAN KANTOR PERTANAHAN (LAMPIRAN I SE 2/2023)
+      </div>
+      <p style="text-align:justify;font-size:9.5pt;">
+        Menindaklanjuti permohonan Kelembagaan Pekebun <strong>${valOrDots(d.raw?.namaBH || d.raw?.nama, '........................')}</strong>, dengan ini Kepala Kantor Pertanahan Kota Bitung menerangkan bahwa:
+      </p>
+      <ol style="text-align:justify;padding-left:20px;margin:0 0 10px 0;font-size:9.5pt;">
+        <li style="margin-bottom:4px;">Hasil telaah file data titik koordinat lahan (<code>.shp</code>) terhadap laman <strong>bhumi.atrbpn.go.id</strong> menyatakan status lahan Kelembagaan Pekebun untuk Program PSR berada di luar Hak Guna Usaha (HGU).</li>
+        <li style="margin-bottom:4px;">Hasil pengecekan semata-mata dipergunakan untuk Program Peremajaan Sawit Rakyat (PSR) Tahun Anggaran berjalan.</li>
+        <li style="margin-bottom:4px;">Apabila terdapat perbedaan pada hasil pengecekan akan dilakukan klarifikasi bersama-sama.</li>
+        <li style="margin-bottom:4px;">Hasil pengecekan <strong>bukan merupakan tanda bukti hak atas tanah</strong> dan tidak dapat dijadikan dasar perolehan maupun penguasaan hak atas tanah.</li>
+      </ol>
+      <table style="width:100%;margin-top:16px;">
+        <tr>
+          <td style="width:50%;text-align:center;vertical-align:top;">
+            Pemohon (Bagian A),<br/>
+            Ketua Kelembagaan Pekebun,<br/><br/><br/><br/>
+            <strong>( ${valOrDots(d.raw?.nama, '....................................')} )</strong>
+          </td>
+          <td style="width:50%;text-align:center;vertical-align:top;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Konsep Penerbit (Bagian B),<br/>
+            Kepala Kantor Pertanahan Kota Bitung,<br/><br/><br/>
+            ( ........................................ )<br/>
+            <span style="font-size:8.5pt;">NIP. ..................................</span>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderFormulirPendaftaranPtsl(d: TemplateData): string {
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Petunjuk Teknis No. 3/Juknis-HK.02/III/2023 (hal. 95)</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        FORMULIR PENDAFTARAN (PTSL)
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:12px;">
+        Konversi / Penegasan Hak / Pengakuan Hak / Pemberian Hak
+      </div>
+      <p style="margin-bottom:6px;">Kepada Yth. <strong>Ketua Panitia Ajudikasi PTSL Kantor Pertanahan Kota Bitung</strong><br/>di – Tempat</p>
+      <p style="margin-bottom:4px;">Yang bertanda tangan di bawah ini mengajukan pendaftaran bidang tanah melalui Pendaftaran Tanah Sistematis Lengkap (PTSL):</p>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr><td style="width:36%;">Nama Lengkap Pemohon</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.nama)}</strong></td></tr>
+        <tr><td>Tempat / Tanggal Lahir &amp; Umur</td><td>:</td><td>${d.tanggalLahir || '........................'} (${valOrDots(d.raw?.umur, '...... Tahun')})</td></tr>
+        <tr><td>Nomor Identitas (KTP / SIM)</td><td>:</td><td>${valOrDots(d.raw?.nik)}</td></tr>
+        <tr><td>Alamat &amp; Nomor Telepon</td><td>:</td><td>${valOrDots(d.raw?.alamat)} · Telp: ${valOrDots(d.raw?.hp, '................')}</td></tr>
+        <tr><td>Identitas Kuasa &amp; No./Tgl Surat Kuasa</td><td>:</td><td>${
+          Boolean(d.dynState?.pakaiKuasa || d.raw?.kuasaNama?.trim())
+            ? formatKuasaInlineSummary(d.raw, true)
+            : '- (diajukan langsung oleh pemohon)'
+        }</td></tr>
+        <tr><td>Jenis Permohonan PTSL</td><td>:</td><td>[ &nbsp; ] Konversi / Penegasan Hak &nbsp; [ &nbsp; ] Pengakuan Hak &nbsp; [ &nbsp; ] Pemberian Hak</td></tr>
+        <tr><td>Letak Bidang Tanah</td><td>:</td><td>${valOrDots(d.raw?.letak, '..................')}, Kel./Desa ${valOrDots(d.raw?.kel, '............')}, Kec. ${valOrDots(d.raw?.kec, '............')}, Kota Bitung</td></tr>
+        <tr><td>Luas / Penggunaan Tanah</td><td>:</td><td>± ${valOrDots(d.raw?.luas, '........')} m&sup2; · Penggunaan: ${valOrDots(d.raw?.penggunaan, '........................')}</td></tr>
+      </table>
+      <p style="margin-bottom:4px;"><strong>Kelengkapan Persyaratan Terlampir (Juknis No. 3/Juknis-HK.02/III/2023 hal. 95):</strong></p>
+      <ol style="padding-left:20px;margin:0 0 10px 0;font-size:9.5pt;">
+        <li>[ &nbsp; ] Fotokopi KTP Pemohon</li>
+        <li>[ &nbsp; ] Fotokopi Kartu Keluarga (KK)</li>
+        <li>[ &nbsp; ] Alas hak (${valOrDots(d.raw?.dasarPerolehan, 'Akta/Surat Jual Beli, Surat Keterangan, atau alas hak lainnya')})</li>
+        <li>[ &nbsp; ] SPPT PBB Tahun berjalan</li>
+        <li>[ &nbsp; ] Bukti Pembayaran BPHTB atau Surat Pernyataan BPHTB Terutang</li>
+        <li>[ &nbsp; ] Bukti Pembayaran PPh atau Surat Pernyataan PPh Terutang</li>
+        <li>[ &nbsp; ] Surat Pernyataan Penguasaan Fisik Bidang Tanah (SPPFBT PTSL)</li>
+        ${Boolean(d.dynState?.pakaiKuasa || d.raw?.kuasaNama?.trim()) ? '<li>[ &#10003; ] Surat Kuasa Khusus bermeterai cukup &amp; fotokopi KTP Penerima Kuasa</li>' : ''}
+      </ol>
+      <table style="width:100%;margin-top:16px;">
+        <tr>
+          <td style="width:54%;"></td>
+          <td style="width:46%;text-align:center;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            ${Boolean(d.dynState?.pakaiKuasa) && cleanKuasaNama(d.raw?.kuasaNama, d.raw?.pihakLain) ? 'Kuasa Pemohon,' : 'Pemohon / Kuasa,'}<br/><br/><br/><br/>
+            <strong>( ${
+              Boolean(d.dynState?.pakaiKuasa) && cleanKuasaNama(d.raw?.kuasaNama, d.raw?.pihakLain)
+                ? esc(cleanKuasaNama(d.raw?.kuasaNama, d.raw?.pihakLain))
+                : valOrDots(d.raw?.nama, '....................................')
+            } )</strong>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderBaTandabatasGemapatas(d: TemplateData): string {
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Lampiran 5 Petunjuk Teknis No. 3/Juknis-HK.02/III/2023 (hal. 86)</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        BERITA ACARA PEMASANGAN DAN PERSETUJUAN TANDA BATAS (GEMAPATAS)
+      </div>
+      <div style="text-align:center;font-size:9.5pt;margin-bottom:14px;">
+        Nomor: ${valOrDots(d.raw?.noDokPendukung, '........ / BA-GEMAPATAS / 2026')}
+      </div>
+      <p style="text-align:justify;">
+        Pada hari ini, tanggal <strong>${d.tanggal || '............................ 2026'}</strong>, bertempat di Desa/Kelurahan <strong>${valOrDots(d.raw?.kel, '........................')}</strong>, Kecamatan <strong>${valOrDots(d.raw?.kec, '........................')}</strong>, Kota Bitung, Provinsi Sulawesi Utara, kami yang bertanda tangan di bawah ini menyatakan bahwa:
+      </p>
+      <ol style="text-align:justify;padding-left:22px;margin:0 0 12px 0;">
+        <li style="margin-bottom:6px;">Telah dilakukan pemasangan patok batas pada lokasi PTSL melalui <strong>Gerakan Bersama Pemasangan Tanda Batas (GEMAPATAS)</strong> termasuk pada bidang tanah milik/dikuasai <strong>${valOrDots(d.raw?.nama, '........................')}</strong> (letak: ${valOrDots(d.raw?.letak, '..................')}, luas ± ${valOrDots(d.raw?.luas, '........')} m&sup2;).</li>
+        <li style="margin-bottom:6px;">Terhadap tanda batas yang dipasang tersebut sudah disetujui batas-batasnya oleh tetangga berbatasan (Utara: ${valOrDots(d.raw?.batasU, '..........')}; Timur: ${valOrDots(d.raw?.batasT, '..........')}; Selatan: ${valOrDots(d.raw?.batasS, '..........')}; Barat: ${valOrDots(d.raw?.batasB, '..........')}) dan tidak ada pihak yang berkeberatan.</li>
+      </ol>
+      <p style="text-align:justify;">Demikian Berita Acara Pemasangan dan Persetujuan Tanda Batas ini dibuat dengan sebenarnya untuk dipergunakan dalam pelaksanaan kegiatan PTSL.</p>
+      <table style="width:100%;margin-top:16px;font-size:9.5pt;">
+        <tr>
+          <td style="width:50%;vertical-align:top;">
+            <strong>Masyarakat Pengumpul Data Fisik:</strong><br/><br/>
+            1. .................................... ( ...................... )<br/><br/>
+            2. .................................... ( ...................... )<br/><br/>
+            3. .................................... ( ...................... )
+          </td>
+          <td style="width:50%;text-align:center;vertical-align:top;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Kepala Desa / Lurah ${valOrDots(d.raw?.kel, '................')},<br/><br/><br/><br/>
+            ( ........................................ )<br/>
+            <span style="font-size:8.5pt;">NIP. ..................................</span>
+          </td>
+        </tr>
+      </table>
+      <div style="text-align:center;margin-top:20px;font-size:9.5pt;">
+        Mengetahui,<br/>
+        <strong>Wakil Ketua Bidang Fisik Panitia Ajudikasi PTSL</strong><br/>
+        Kantor Pertanahan Kota Bitung<br/><br/><br/>
+        ( ........................................ )<br/>
+        <span style="font-size:8.5pt;">NIP. ..................................</span>
+      </div>
+    </div>
+  `;
+}
+
+function renderSanggahanPengumumanPtsl(d: TemplateData): string {
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Petunjuk Teknis No. 3/Juknis-HK.02/III/2023 (hal. 103)</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:14px;">
+        SURAT SANGGAHAN / KEBERATAN ATAS PENGUMUMAN<br/>DATA FISIK DAN DATA YURIDIS
+      </div>
+      <p style="margin-bottom:10px;">
+        Kepada Yth.<br/>
+        <strong>Kepala Kantor Pertanahan Kota Bitung Cq. Ketua Panitia Ajudikasi</strong><br/>
+        di – Tempat
+      </p>
+      <p>Saya yang bertanda tangan di bawah ini (Penyanggah):</p>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr><td style="width:36%;">Nama Penyanggah</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.nama)}</strong></td></tr>
+        <tr><td>Tempat / Tanggal Lahir &amp; Umur</td><td>:</td><td>${d.tanggalLahir || '........................'} (${valOrDots(d.raw?.umur, '...... Tahun')})</td></tr>
+        <tr><td>Nomor Identitas (KTP / SIM)</td><td>:</td><td>${valOrDots(d.raw?.nik)}</td></tr>
+        <tr><td>Alamat &amp; No. Telepon</td><td>:</td><td>${valOrDots(d.raw?.alamat)} · Telp: ${valOrDots(d.raw?.hp, '................')}</td></tr>
+        <tr><td>Identitas Kuasa &amp; No. Surat Kuasa</td><td>:</td><td>${
+          Boolean(d.dynState?.pakaiKuasa || d.raw?.kuasaNama?.trim())
+            ? formatKuasaInlineSummary(d.raw, true)
+            : '- (diajukan langsung oleh penyanggah)'
+        }</td></tr>
+      </table>
+      <p style="margin-bottom:4px;">Dengan ini mengajukan sanggahan / keberatan atas Pengumuman Data Fisik dan Data Yuridis sebagai berikut:</p>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr><td style="width:36%;">Nomor &amp; Tanggal Pengumuman</td><td style="width:3%;">:</td><td>${valOrDots(d.raw?.noDokPendukung, '............................................................')}</td></tr>
+        <tr><td>Nama Terdaftar pada Pengumuman</td><td>:</td><td><strong>${valOrDots(d.raw?.pihakLain, '............................................................')}</strong></td></tr>
+        <tr><td>Objek Sanggahan</td><td>:</td><td>[ &nbsp; ] Letak / Batas Bidang Tanah &nbsp;&nbsp; [ &nbsp; ] Luas Bidang &nbsp;&nbsp; [ &nbsp; ] Pemilikan / Penguasaan Hak</td></tr>
+        <tr><td>Letak Bidang Tanah</td><td>:</td><td>${valOrDots(d.raw?.letak, '..................')}, Kel./Desa ${valOrDots(d.raw?.kel, '............')}, Kec. ${valOrDots(d.raw?.kec, '............')}, Kota Bitung (NIB: ${valOrDots(d.raw?.nib, '............')})</td></tr>
+      </table>
+      <div style="border:1px solid #64748b;padding:8px 10px;min-height:68px;margin-bottom:10px;font-size:9.5pt;">
+        <strong>Alasan Sanggahan &amp; Bukti Pendukung yang Dilampirkan:</strong><br/>
+        ${d.dasarPerolehan ? `Dasar bukti penyanggah: ${d.dasarPerolehan}.` : '........................................................................................................................................'}
+      </div>
+      <p style="text-align:justify;">Demikian surat sanggahan/keberatan ini disampaikan agar dapat ditindaklanjuti sesuai ketentuan peraturan perundang-undangan sebelum penetapan hak/penerbitan sertipikat.</p>
+      <table style="width:100%;margin-top:16px;">
+        <tr>
+          <td style="width:54%;"></td>
+          <td style="width:46%;text-align:center;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            ${Boolean(d.dynState?.pakaiKuasa) && cleanKuasaNama(d.raw?.kuasaNama, d.raw?.pihakLain) ? 'Kuasa Penyanggah,' : 'Penyanggah / Kuasa,'}<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000</div><br/>
+            <strong>( ${
+              Boolean(d.dynState?.pakaiKuasa) && cleanKuasaNama(d.raw?.kuasaNama, d.raw?.pihakLain)
+                ? esc(cleanKuasaNama(d.raw?.kuasaNama, d.raw?.pihakLain))
+                : valOrDots(d.raw?.nama, '....................................')
+            } )</strong>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderPernyataanPenggunaanInfoEl(d: TemplateData): string {
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Petunjuk Teknis No. 5/Juknis-100.HK.02/VIII/2021 (hal. 27)</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        SURAT PERNYATAAN PENGGUNAAN INFORMASI PERTANAHAN / NILAI TANAH ELEKTRONIK
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:14px;">
+        (Khusus Pemohon Bukan Pemegang Sertipikat — Juknis No. 5/Juknis-100.HK.02/VIII/2021)
+      </div>
+      <p>Saya yang bertanda tangan di bawah ini:</p>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr><td style="width:36%;">Nama Pemohon &amp; NIK</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.nama)}</strong> / NIK: ${valOrDots(d.raw?.nik)}</td></tr>
+        <tr><td>Alamat &amp; Nomor Telepon</td><td>:</td><td>${valOrDots(d.raw?.alamat)} · Telp: ${valOrDots(d.raw?.hp, '................')}</td></tr>
+        <tr><td>Objek Informasi (NIB / Koordinat / Cek Plot)</td><td>:</td><td>${d.nib || d.koordinat || valOrDots(d.raw?.noHak, '............................................')}</td></tr>
+        <tr><td>Lokasi Bidang</td><td>:</td><td>Kel./Desa ${valOrDots(d.raw?.kel, '............')}, Kec. ${valOrDots(d.raw?.kec, '............')}, Kota Bitung</td></tr>
+        <tr><td>Tujuan Permohonan Informasi</td><td>:</td><td>${valOrDots(d.raw?.penggunaan, 'Keperluan verifikasi nilai tanah / informasi pertanahan')}</td></tr>
+      </table>
+      <p style="margin-bottom:4px;">Dengan ini menyatakan dengan sesungguhnya bahwa:</p>
+      <ol style="text-align:justify;padding-left:22px;margin:0 0 12px 0;">
+        <li style="margin-bottom:6px;">Informasi pertanahan / nilai tanah yang diperoleh melalui layanan elektronik Kementerian ATR/BPN <strong>hanya digunakan sesuai tujuan permohonan yang dinyatakan</strong> di atas.</li>
+        <li style="margin-bottom:6px;">Saya <strong>dilarang menyebarluaskan, menggandakan kepada pihak yang tidak berhak, atau memanipulasi dokumen elektronik hasil layanan</strong> sesuai ketentuan <strong>Pasal 263 KUHP</strong> dan <strong>Undang-Undang Informasi dan Transaksi Elektronik (UU ITE)</strong>, serta bertanggung jawab penuh atas segala akibat hukum yang timbul.</li>
+      </ol>
+      <table style="width:100%;margin-top:20px;">
+        <tr>
+          <td style="width:54%;"></td>
+          <td style="width:46%;text-align:center;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Pemohon,<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000</div><br/>
+            <strong>( ${valOrDots(d.raw?.nama, '....................................')} )</strong>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderBaAlihMediaWarkah(d: TemplateData): string {
+  const emptyRows = [2, 3, 4, 5]
+    .map(
+      (n) =>
+        `<tr><td style="text-align:center;">${n}</td><td style="height:20px;"></td><td></td><td></td><td></td><td></td><td></td></tr>`
+    )
+    .join('');
+  return `
+    <div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Lampiran III &amp; IV SE No. 5/SE-100.TU.02.01/VIII/2019 (hal. 10–11) — Internal Kantah</div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
+        BERITA ACARA ALIH MEDIA WARKAH &amp; DAFTAR ARSIP ALIH MEDIA
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:12px;">
+        Kantor Pertanahan Kota Bitung (Standar Digitalisasi SE No. 5/SE-100.TU.02.01/VIII/2019)
+      </div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;font-size:9.5pt;">
+        <tr><td style="width:34%;">Nomor Berita Acara &amp; Tanggal</td><td style="width:3%;">:</td><td>${valOrDots(d.raw?.noDokPendukung, '........ / BA-AMW / 2026')} · Tanggal: ${d.tanggal || '................ 2026'}</td></tr>
+        <tr><td>Unit Kerja / Seksi Pelaksana</td><td>:</td><td>Seksi Penetapan Hak dan Pendaftaran / Subbagian Tata Usaha</td></tr>
+        <tr><td>Standar Penamaan File Digital</td><td>:</td><td><code>BT / SU / GU / SK / DI208</code> sesuai SE No. 5/SE-100.TU.02.01/VIII/2019</td></tr>
+      </table>
+      <p style="text-align:justify;font-size:9.5pt;">
+        Telah dilaksanakan kegiatan alih media (digitalisasi) warkah pertanahan dari media analog ke format digital beserta validasi keutuhan halaman dan penamaan file arsip sesuai daftar berikut:
+      </p>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table doc-table-cols-7" style="font-size:8.5pt;margin-bottom:12px;">
+          <thead>
+            <tr style="background:#f0f2f5;">
+              <th style="width:5%;text-align:center;">1. No</th>
+              <th style="width:14%;">2. Jenis Warkah<br/><span style="font-weight:normal;">(BT/SU/GU/SK/DI208)</span></th>
+              <th style="width:17%;">3. Nomor Hak / No. DI 208</th>
+              <th style="width:19%;">4. Desa/Kel. &amp; Kecamatan</th>
+              <th style="width:10%;text-align:center;">5. Jml Hal.</th>
+              <th style="width:20%;">6. Nama File Digital</th>
+              <th style="width:15%;">7. Ket. Validasi</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="text-align:center;">1</td>
+              <td>BT / SU</td>
+              <td>${valOrDots(d.raw?.noHak, '................')}</td>
+              <td>${valOrDots(d.raw?.kel, '........')}, ${valOrDots(d.raw?.kec, '........')}</td>
+              <td style="text-align:center;">......</td>
+              <td>BT_${valOrDots(d.raw?.nib, 'NIB')}.pdf</td>
+              <td>Valid / Sesuai</td>
+            </tr>
+            ${emptyRows}
+          </tbody>
+        </table>
+      </div>
+      <table style="width:100%;margin-top:18px;">
+        <tr>
+          <td style="width:50%;text-align:center;">
+            Mengetahui,<br/>
+            Pejabat Pengawas / Kepala Seksi,<br/><br/><br/><br/>
+            ( ........................................ )<br/>
+            <span style="font-size:8.5pt;">NIP. ..................................</span>
+          </td>
+          <td style="width:50%;text-align:center;">
+            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            Petugas Pelaksana Alih Media,<br/><br/><br/><br/>
+            ( ........................................ )<br/>
+            <span style="font-size:8.5pt;">NIP. ..................................</span>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
 const PATCH_RENDER_MAP: Record<string, (d: TemplateData, opts?: RenderDocOptions) => string> = {
   pernyataan_pertanian_99: renderPernyataanPertanian99,
   pernyataan_perkara_126: renderPernyataanPerkara126,
@@ -2510,13 +4290,45 @@ const PATCH_RENDER_MAP: Record<string, (d: TemplateData, opts?: RenderDocOptions
   daftar_pengeluaran_riil_tak: renderDaftarPengeluaranRiilTak,
   pernyataan_tutup_berkas_ukur: renderPernyataanTutupBerkasUkur,
   pernyataan_kurang_bayar_bphtb: renderPernyataanKurangBayarBphtb,
+  // Dedicated JDIH statutory templates (+6 upgraded/new)
   sppfbt: renderSppfbtPerorangan18,
   sppfbt_aset_instansi: renderSppfbtAsetInstansi,
   akta_hgu: renderAktaHguPerorangan18,
   perintis: renderPernyataanKesanggupanTora,
   keaslian: renderSptjmKeaslianElektronik,
   sppkd_perintis_1803: renderSppkdPerintis1803,
-  kuasa: renderSuratKuasaPertanahan,
+  // Upgrade v3.0.0 (+14 templates)
+  daftar_perolehan_18: renderDaftarPerolehan18,
+  pelepasan_hak_ixf: renderPelepasanHakIxf,
+  ubah_poligon_ptp_20: renderUbahPoligonPtp20,
+  kesediaan_rrr_sempadan: renderKesediaanRrrSempadan,
+  persetujuan_kreditur_ht: renderPersetujuanKrediturHt,
+  persetujuan_roya_parsial: renderPersetujuanRoyaParsial,
+  akta_pembagian_waris_111: renderAktaPembagianWaris111,
+  pernyataan_ahli_waris_111: renderPernyataanAhliWaris111,
+  pemberitahuan_persetujuan_hpl: renderPemberitahuanPersetujuanHpl,
+  kesediaan_serah_20persen_hgu: renderKesediaanSerah20PersenHgu,
+  surat_keterangan_mbr_lurah: renderSuratKeteranganMbrLurah,
+  permohonan_ubah_batal_pbt: renderPermohonanUbahBatalPbt,
+  permohonan_izin_menteri_wna: renderPermohonanIzinMenteriWna,
+  permohonan_izin_wakaf_pasal5: renderPermohonanIzinWakafPasal5,
+  // Upgrade Gelombang 2 v2.13.0-wave2-addon (+4 templates)
+  pernyataan_csr_tjsl: renderPernyataanCsrTjsl,
+  pernyataan_pulau_kecil_17: renderPernyataanPulauKecil17,
+  permohonan_ubah_komoditas_hgu: renderPermohonanUbahKomoditasHgu,
+  pernyataan_hgb_mbr_bh: renderPernyataanHgbMbrBh,
+  // Upgrade Juknis & SE Aktif v3.0.0-juknis-se-upgrade (+11 templates)
+  permohonan_kkpr_nonberusaha: renderPermohonanKkprNonberusaha,
+  permohonan_perpanjangan_pemutakhiran_kkpr: renderPermohonanPerpanjanganPemutakhiranKkpr,
+  sptjm_kkpr_3_2025: renderSptjmKkpr32025,
+  daftar_bukti_tanah_kkpr_vi: renderDaftarBuktiTanahKkprVi,
+  sla_kjsb_17_2022: renderSlaKjsb172022,
+  surat_ket_psr_non_hgu: renderSuratKetPsrNonHgu,
+  formulir_pendaftaran_ptsl: renderFormulirPendaftaranPtsl,
+  ba_tandabatas_gemapatas: renderBaTandabatasGemapatas,
+  sanggahan_pengumuman_ptsl: renderSanggahanPengumumanPtsl,
+  pernyataan_penggunaan_info_el: renderPernyataanPenggunaanInfoEl,
+  ba_alih_media_warkah: renderBaAlihMediaWarkah,
 };
 
 // --- PRIMARY DOCUMENT RENDERERS ---
@@ -2524,6 +4336,7 @@ const PATCH_RENDER_MAP: Record<string, (d: TemplateData, opts?: RenderDocOptions
 export function hasDedicatedCompanionRenderer(key: string): boolean {
   return Boolean(
     PATCH_RENDER_MAP[key] ||
+      key === 'kuasa' ||
       key === 'tandabatas16' ||
       key === 'sppfbt16' ||
       key === 'tidaksengketa_besar'
@@ -2568,6 +4381,27 @@ export function renderSuratPermohonanHTML(state: AppState): string {
     f.batasB ? `Barat: ${esc(f.batasB)}` : '',
   ].filter(Boolean);
 
+  const isKuasa = Boolean(state.dynState.pakaiKuasa);
+  const kNamaRaw = cleanKuasaNama(f.kuasaNama, f.pihakLain);
+  const kNamaDisplay = valOrDots(kNamaRaw, '........................................');
+  const kTglSurat = formatIndoDate(f.tglSuratKuasa || f.tanggal) || '............................ 2026';
+  const kNoSurat = (f.noSuratKuasa || '').trim();
+  const kuasaBlockHtml = isKuasa
+    ? `
+      <p style="text-align:justify; margin-top:6pt; margin-bottom:4pt;">
+        Dalam hal ini bertindak selaku <strong>Kuasa</strong> dari <strong>${f.namaBH ? `${esc(f.namaBH)} (diwakili ${valOrDots(f.nama)})` : valOrDots(f.nama)}</strong> berdasarkan Surat Kuasa Khusus${kNoSurat ? ` Nomor <strong>${esc(kNoSurat)}</strong>` : ''} tanggal <strong>${esc(kTglSurat)}</strong>:
+      </p>
+      <table style="margin-left:10pt; width:97%;">
+        <tr><td style="width:148pt;">Nama Penerima Kuasa</td><td style="width:10pt;">:</td><td><strong>${kNamaDisplay}</strong></td></tr>
+        <tr><td>NIK Penerima Kuasa</td><td>:</td><td>${valOrDots(f.kuasaNik || f.pihak1Nik, '........................................')}</td></tr>
+        <tr><td>Pekerjaan / Hubungan</td><td>:</td><td>${valOrDots(f.kuasaPekerjaan || f.pihak1Pekerjaan, '........................')}${f.kuasaHubungan?.trim() ? ` (${esc(f.kuasaHubungan.trim())})` : ''}</td></tr>
+        <tr><td>Alamat Penerima Kuasa</td><td>:</td><td>${valOrDots(f.kuasaAlamat || f.pihak1Alamat, '........................................')}</td></tr>
+        ${f.kuasaHp?.trim() ? `<tr><td>No. HP / WhatsApp Kuasa</td><td>:</td><td>${esc(f.kuasaHp.trim())}</td></tr>` : ''}
+      </table>`
+    : '';
+  const signerRole = isKuasa ? 'Kuasa Pemohon,' : 'Pemohon,';
+  const signerName = isKuasa && kNamaRaw ? esc(kNamaRaw) : valOrDots(f.nama, '................................');
+
   return localizeInstitutionalText(`
     <div class="paper-sheet size-${state.paperSize}">
       <div style="text-align:right; margin-bottom:8pt;">${esc(loc.shortCity)}, ${esc(tgl)}</div>
@@ -2594,6 +4428,7 @@ export function renderSuratPermohonanHTML(state: AppState): string {
         <tr><td>Alamat Domisili / Kedudukan</td><td>:</td><td>${valOrDots(f.alamat)}</td></tr>
         <tr><td>No. Telepon (WA) / E-mail</td><td>:</td><td>${valOrDots(f.hp)}${f.email ? ' / ' + esc(f.email) : ''}</td></tr>
       </table>
+      ${kuasaBlockHtml}
       <p style="font-weight:bold; margin:7pt 0 3pt 0; font-size:9.8pt;">B. MENGENAI TANAH YANG DIMOHON (${esc(srv.dasar)})</p>
       <table style="margin-left:10pt; width:97%;">
         <tr><td style="width:148pt;">Letak Jalan / Lingkungan</td><td style="width:10pt;">:</td><td>${valOrDots(f.letak)}</td></tr>
@@ -2616,9 +4451,9 @@ export function renderSuratPermohonanHTML(state: AppState): string {
           <td style="width:55%; vertical-align:bottom;">${tembusanHtml}</td>
           <td style="width:45%; text-align:center;">
             Hormat saya,<br/>
-            Pemohon,<br/>
+            ${signerRole}<br/>
             <div class="meterai-box">Meterai Rp10.000</div><br/>
-            <strong>( ${valOrDots(f.nama, '................................')} )</strong>
+            <strong>( ${signerName} )</strong>
           </td>
         </tr>
       </table>
@@ -2660,19 +4495,21 @@ export function renderCeklisLoketHTML(state: AppState): string {
         <tr><td>Letak Bidang</td><td>: Kel./Desa ${valOrDots(f.kel)}, Kec. ${valOrDots(f.kec)}, ${esc(loc.kabKotaLabel)}${loc.provinsi ? `, ${esc(loc.provinsi)}` : ''}</td></tr>
         <tr><td>Standar Waktu (SLA)</td><td>: ${esc(cfg.sla)} · Dasar: ${esc(cfg.service.dasar)}</td></tr>
       </table>
-      <table class="doc-border-table">
-        <thead>
-          <tr style="background:#f0f0f0;">
-            <th style="width:7%; text-align:center;">No</th>
-            <th style="width:55%;">Uraian Persyaratan Berkas</th>
-            <th style="width:18%; text-align:center;">Status</th>
-            <th style="width:20%;">Catatan Loket</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table doc-table-cols-4" style="font-size:9.5pt;">
+          <thead>
+            <tr style="background:#f0f0f0;">
+              <th style="width:7%; text-align:center;">No</th>
+              <th style="width:55%;">Uraian Persyaratan Berkas</th>
+              <th style="width:18%; text-align:center;">Status</th>
+              <th style="width:20%;">Catatan Loket</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
       <div style="font-size:8.3pt;border:1px dashed #666;padding:5pt 7pt;margin-top:8pt;line-height:1.35;">
-        <strong>Ketentuan Verifikasi Loket &amp; Alih Media Elektronik:</strong> (1) Salinan/fotokopi dokumen wajib dilegalisir pejabat berwenang atau ditunjukkan dokumen aslinya kepada petugas loket untuk dicocokkan (Pasal 170 ayat (2) Permen ATR/BPN No. 18/2021); (2) Untuk layanan elektronik/terintegrasi, unggahan hasil pindai wajib berformat <strong>PDF berwarna resolusi ≥ 150 DPI</strong> sesuai dokumen asli (Permen ATR/BPN No. 3/2023).
+        <strong>Ketentuan Verifikasi Loket &amp; Alih Media Elektronik:</strong> (1) Salinan/fotokopi dokumen wajib dilegalisir pejabat berwenang atau ditunjukkan dokumen aslinya kepada petugas loket untuk dicocokkan (Pasal 170 ayat (2) Permen ATR/BPN No. 18/2021); (2) Untuk layanan elektronik/terintegrasi, unggahan hasil pindai wajib berformat <strong>PDF berwarna resolusi &ge; 150 DPI</strong> sesuai dokumen asli (Permen ATR/BPN No. 3/2023).
       </div>
       <table style="margin-top:16pt;">
         <tr>
@@ -2699,6 +4536,15 @@ export function renderCompanionDocHTML(
   return localizeInstitutionalText(renderCompanionDocHTMLRaw(state, key, opts), loc, esc);
 }
 
+export const LANDSCAPE_COMPANION_KEYS = new Set<string>([
+  'daftar_perolehan_18',
+  'daftar_bukti_tanah_kkpr_vi',
+]);
+
+export function isLandscapeCompanion(key: string): boolean {
+  return LANDSCAPE_COMPANION_KEYS.has(key);
+}
+
 function renderCompanionDocHTMLRaw(
   state: AppState,
   key: string,
@@ -2711,9 +4557,14 @@ function renderCompanionDocHTMLRaw(
   const isLargeOrHgu =
     Boolean(state.dynState.luasBesar1000) || ['s19', 's20', 's31', 's32'].includes(state.activeServiceId);
 
+  if (key === 'kuasa') {
+    return renderSuratKuasaKhusus(state);
+  }
+
   if (PATCH_RENDER_MAP[key]) {
     const d = buildTemplateData(state);
-    return `<div class="paper-sheet size-${state.paperSize}">${PATCH_RENDER_MAP[key](d, opts)}</div>`;
+    const isLandscape = isLandscapeCompanion(key);
+    return `<div class="paper-sheet size-${state.paperSize}${isLandscape ? ' is-landscape' : ''}" data-orientation="${isLandscape ? 'landscape' : 'portrait'}">${PATCH_RENDER_MAP[key](d, opts)}</div>`;
   }
 
   if (key === 'tandabatas16') {
@@ -2856,12 +4707,21 @@ function renderCompanionDocHTMLRaw(
   }
 
   if (key === 'sppfbt16') {
+    const isPtslMode = state.activeServiceId === 's74' || Boolean(state.dynState.cond_sppfbt_mode_ptsl);
     return `
       <div class="paper-sheet size-${state.paperSize}">
         <div style="text-align:right; font-size:8.5pt; font-style:italic; margin-bottom:4pt;">
-          Lampiran III Permen ATR/BPN No. 16 Tahun 2021 (Pasal 76A ayat 4–7)
+          ${
+            isPtslMode
+              ? 'Petunjuk Teknis No. 3/Juknis-HK.02/III/2023 (hal. 96–97) jo. Lampiran III Permen ATR/BPN No. 16 Tahun 2021'
+              : 'Lampiran III Permen ATR/BPN No. 16 Tahun 2021 (Pasal 76A ayat 4–7)'
+          }
         </div>
-        <div class="doc-title">SURAT PERNYATAAN PENGUASAAN FISIK BIDANG TANAH<br/>(SPORADIK: MEMUAT KLAUSUL TIDAK SENGKETA)</div>
+        <div class="doc-title">SURAT PERNYATAAN PENGUASAAN FISIK BIDANG TANAH<br/>${
+          isPtslMode
+            ? '(MODE PTSL — JUKNIS 3/2023 HAL. 96–97)'
+            : '(SPORADIK: MEMUAT KLAUSUL TIDAK SENGKETA)'
+        }</div>
         <p>Saya yang bertanda tangan di bawah ini:</p>
         <table style="margin-left:10pt; width:96%;">
           <tr><td style="width:110pt;">Nama</td><td style="width:10pt;">:</td><td><strong>${valOrDots(f.nama)}</strong></td></tr>
@@ -2896,8 +4756,14 @@ function renderCompanionDocHTMLRaw(
           <li>tidak terdapat keberatan dari pihak lain atas tanah yang dimiliki dan/atau tidak dalam keadaan sengketa baik sengketa batas ataupun sengketa penguasaan/pemilikan;</li>
           <li>tidak dijadikan/menjadi jaminan sesuatu utang;</li>
           <li>bukan aset Pemerintah/Pemerintah Daerah/Badan Usaha Milik Negara/Badan Usaha Milik Daerah;</li>
-          <li>tidak berada dalam Kawasan hutan; dan</li>
-          <li>tidak tumpang tindih dengan hak atas tanah pihak lain serta tidak termasuk tanah terlantar. **)</li>
+          <li>tidak berada dalam Kawasan hutan${isPtslMode ? ' dan tidak berada pada areal Peta Indikatif Penghentian Pemberian Izin Baru (PIPPIB)' : ''};${isPtslMode ? '' : ' dan'}</li>
+          ${
+            isPtslMode
+              ? `<li>tanda batas bidang tanah telah dipasang dan disepakati bersama tetangga berbatasan (GEMAPATAS) serta bersedia memelihara tanda batas tersebut;</li>
+                 <li>tidak keberatan untuk dilakukan pengukuran, pengumpulan data yuridis, dan pendaftaran tanah melalui program PTSL serta bersedia membayar BPHTB/PPh atau menandatangani surat pernyataan terutang sesuai ketentuan; dan</li>
+                 <li>tidak tumpang tindih dengan hak atas tanah pihak lain, tidak termasuk tanah terlantar, serta bersedia sertipikat yang diterbitkan dibatalkan apabila pernyataan ini tidak benar. **)</li>`
+              : `<li>tidak tumpang tindih dengan hak atas tanah pihak lain serta tidak termasuk tanah terlantar. **)</li>`
+          }
         </ol>
         <p style="text-align:justify;">
           Surat pernyataan ini saya buat dengan sebenar-benarnya dengan penuh tanggung jawab baik secara perdata maupun pidana, apabila di kemudian hari terdapat unsur-unsur yang tidak dibenarkan dalam pernyataan ini maka segala akibat yang timbul menjadi tanggung jawab saya dan bersedia dituntut sesuai dengan ketentuan peraturan perundang-undangan serta tidak akan melibatkan pihak lain dan saya bersedia sertipikat yang saya terima dibatalkan oleh pejabat yang berwenang.
@@ -2933,13 +4799,18 @@ function renderCompanionDocHTMLRaw(
             <td style="width:50%; text-align:center;">
               Bitung, ${esc(tgl)}<br/>
               Yang membuat pernyataan,<br/>
-              <div class="meterai-box">Meterai Rp10.000</div><br/>
+              <div class="meterai-box">Meterai Rp10.000${isPtslMode ? ' *)' : ''}</div><br/>
               <strong>( ${valOrDots(f.nama, '............................')} )</strong>
             </td>
           </tr>
         </table>
         <div class="doc-footnote">
           Catatan Lampiran III Permen 16/2021: Saksi berjumlah 2 (dua) orang dari lingkungan setempat yang tidak mempunyai hubungan keluarga dengan pemohon sampai dengan derajat kedua baik dalam kekerabatan vertikal maupun horizontal (Pasal 76A ayat (6) huruf a). *) Menggambarkan tahun penguasaan/perolehan selama 20 (dua puluh) tahun atau lebih secara berturut-turut oleh pemohon dan pendahulu-pendahulunya. **) Tambahkan apabila diperlukan pernyataan tambahan.
+          ${
+            isPtslMode
+              ? `<br/><strong>Catatan Resmi Pengecualian Meterai Rp10.000 (Juknis No. 3/Juknis-HK.02/III/2023 hal. 96–97):</strong> Pembubuhan meterai Rp10.000 pada SPPFBT PTSL dikecualikan apabila memenuhi salah satu dari 4 kondisi: (1) pemohon tidak bersedia menandatangani surat pernyataan BPHTB/PPh terutang; (2) objek tanah berada di areal PIPPIB; (3) pemohon tidak bersedia diterbitkan sertipikat (hanya pencatatan K3); atau (4) ketersediaan anggaran kegiatan hanya sampai tahap pengumpulan data pertanahan (puldatan).`
+              : ''
+          }
         </div>
       </div>
     `;
@@ -2982,6 +4853,149 @@ function renderCompanionDocHTMLRaw(
   }
 
   throw new Error(`Templat surat pendamping belum terdaftar: ${key}`);
+}
+
+export function renderSuratKuasaKhusus(state: AppState): string {
+  const f = state.form;
+  const srv = getServiceById(state.activeServiceId);
+  const meta = COMPANION_CATALOG['kuasa'];
+  const loc = resolveLocationLabels(f);
+  const kota = loc.shortCity;
+  const kantahLabel = f.kabKota?.trim()
+    ? `Kantor Pertanahan ${f.kabKota.trim()}`
+    : 'Kantor Pertanahan Kota Bitung';
+  const isBadanHukum = Boolean(f.namaBH && f.namaBH.trim().length > 0);
+
+  // Clean Penerima Kuasa fallback (prevents double-parentheses bug if falling back from pihakLain)
+  const rawKuasaNama = cleanKuasaNama(f.kuasaNama, f.pihakLain);
+  const kuasaNama = valOrDots(rawKuasaNama, '........................................');
+  const tglSurat = formatIndoDate(f.tglSuratKuasa || f.tanggal) || '............................ 2026';
+  const noSuratRow = f.noSuratKuasa?.trim()
+    ? `<div style="text-align:center; font-size:9.5pt; margin-top:-4pt; margin-bottom:7pt;">Nomor : <strong>${esc(f.noSuratKuasa.trim())}</strong></div>`
+    : `<div style="text-align:center; font-size:9pt; margin-top:-4pt; margin-bottom:7pt; color:#475569;">Nomor : ........................................ <em>(diisi bila ada / Badan Hukum)</em></div>`;
+
+  const luasClean = (f.luas || '').replace(/\s*m²/gi, '').replace(/\s*m2/gi, '').trim();
+
+  const pemberiBlock = isBadanHukum
+    ? `
+      <table style="margin-left:8pt; width:97%; border-collapse:collapse; font-size:10pt;">
+        <tr><td style="width:128pt; vertical-align:top; padding:1pt 3pt;">Nama</td><td style="width:10pt; vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;"><strong>${valOrDots(f.nama)}</strong></td></tr>
+        <tr><td style="vertical-align:top; padding:1pt 3pt;">NIK</td><td style="vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;">${valOrDots(f.nik)}</td></tr>
+        <tr><td style="vertical-align:top; padding:1pt 3pt;">Jabatan</td><td style="vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;">${valOrDots(f.jabatan || f.pekerjaan, 'Direktur Utama / Pengurus')}</td></tr>
+        <tr><td style="vertical-align:top; padding:1pt 3pt;">Badan Hukum / Usaha</td><td style="vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;"><strong>${esc(f.namaBH)}</strong> (NPWP: ${valOrDots(f.npwp, '........................')})</td></tr>
+        <tr><td style="vertical-align:top; padding:1pt 3pt;">Dasar Kewenangan</td><td style="vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;">${valOrDots(f.kuasaDasarBH, 'Akta Pendirian / Perubahan Terakhir No. .......... tanggal ..........')}</td></tr>
+        <tr><td style="vertical-align:top; padding:1pt 3pt;">Alamat Kedudukan</td><td style="vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;">${valOrDots(f.alamat)}</td></tr>
+      </table>
+      <p style="text-align:justify; margin:4pt 0 6pt 0; font-size:10pt;">
+        Dalam hal ini bertindak dalam jabatannya tersebut di atas, oleh karenanya sah bertindak untuk dan atas nama <strong>${esc(f.namaBH)}</strong>, selanjutnya disebut sebagai <strong>PEMBERI KUASA</strong>.
+      </p>`
+    : `
+      <table style="margin-left:8pt; width:97%; border-collapse:collapse; font-size:10pt;">
+        <tr><td style="width:128pt; vertical-align:top; padding:1pt 3pt;">Nama</td><td style="width:10pt; vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;"><strong>${valOrDots(f.nama)}</strong></td></tr>
+        <tr><td style="vertical-align:top; padding:1pt 3pt;">NIK</td><td style="vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;">${valOrDots(f.nik)}</td></tr>
+        <tr><td style="vertical-align:top; padding:1pt 3pt;">Umur / Pekerjaan</td><td style="vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;">${valOrDots(f.umur, '....')} Tahun / ${valOrDots(f.pekerjaan)}</td></tr>
+        <tr><td style="vertical-align:top; padding:1pt 3pt;">Alamat</td><td style="vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;">${valOrDots(f.alamat)}</td></tr>
+        <tr><td style="vertical-align:top; padding:1pt 3pt;">No. HP / WhatsApp</td><td style="vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;">${valOrDots(f.hp, '........................')}</td></tr>
+      </table>
+      <p style="text-align:justify; margin:4pt 0 6pt 0; font-size:10pt;">
+        Dalam hal ini bertindak untuk diri sendiri selaku pemilik/pemohon yang sah, selanjutnya disebut sebagai <strong>PEMBERI KUASA</strong>.
+      </p>`;
+
+  const substitusiText =
+    f.kuasaHakSubstitusi === 'dengan'
+      ? 'Surat Kuasa ini diberikan <strong>dengan hak substitusi terbatas</strong> untuk keperluan administrasi loket, kecuali untuk menandatangani surat pernyataan yang bersifat pribadi/hukum.'
+      : 'Surat Kuasa ini diberikan <strong>tanpa hak substitusi</strong> (tidak dapat dialihkan kembali kepada pihak ketiga).';
+
+  const masaBerlakuText = f.kuasaMasaBerlaku?.trim()
+    ? esc(f.kuasaMasaBerlaku.trim())
+    : 'sejak tanggal ditandatangani sampai dengan diterbitkannya dan diterimanya produk hasil layanan dimaksud, atau sampai dicabut secara tertulis oleh PEMBERI KUASA';
+
+  return `
+    <div class="paper-sheet size-${state.paperSize}" style="font-size:10pt; line-height:1.38;">
+      <div style="text-align:right; font-size:7.8pt; font-style:italic; margin-bottom:3pt; color:#334155;">${esc(meta.reg)}</div>
+      <div class="doc-title" style="margin-bottom:5pt; font-size:11pt;">SURAT KUASA KHUSUS<br/>PENGURUSAN BERKAS PERTANAHAN</div>
+      ${noSuratRow}
+
+      <p style="margin-bottom:3pt; font-size:10pt;">Yang bertanda tangan di bawah ini:</p>
+      ${pemberiBlock}
+
+      <p style="margin-bottom:3pt; font-size:10pt;">Dengan ini secara sadar dan tanpa paksaan dari pihak mana pun memberikan kuasa khusus kepada:</p>
+      <table style="margin-left:8pt; width:97%; border-collapse:collapse; font-size:10pt;">
+        <tr><td style="width:128pt; vertical-align:top; padding:1pt 3pt;">Nama Lengkap</td><td style="width:10pt; vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;"><strong>${kuasaNama}</strong></td></tr>
+        <tr><td style="vertical-align:top; padding:1pt 3pt;">NIK</td><td style="vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;">${valOrDots(f.kuasaNik || f.pihak1Nik, '........................................')}</td></tr>
+        <tr><td style="vertical-align:top; padding:1pt 3pt;">Tempat, Tanggal Lahir</td><td style="vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;">${valOrDots(f.kuasaTtl, '........................................')}</td></tr>
+        <tr><td style="vertical-align:top; padding:1pt 3pt;">Pekerjaan / Jabatan</td><td style="vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;">${valOrDots(f.kuasaPekerjaan || f.pihak1Pekerjaan, '........................................')}</td></tr>
+        <tr><td style="vertical-align:top; padding:1pt 3pt;">Alamat</td><td style="vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;">${valOrDots(f.kuasaAlamat || f.pihak1Alamat, '........................................')}</td></tr>
+        <tr><td style="vertical-align:top; padding:1pt 3pt;">No. HP / WhatsApp</td><td style="vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;">${valOrDots(f.kuasaHp, '........................................')}</td></tr>
+        <tr><td style="vertical-align:top; padding:1pt 3pt;">Hubungan / Status</td><td style="vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;">${valOrDots(f.kuasaHubungan, 'Keluarga / Karyawan / Staf PPAT / Kuasa Khusus')}</td></tr>
+      </table>
+      <p style="text-align:justify; margin:4pt 0 6pt 0; font-size:10pt;">
+        Selanjutnya disebut sebagai <strong>PENERIMA KUASA</strong>.
+      </p>
+
+      <div style="text-align:center; font-weight:bold; letter-spacing:4pt; margin:6pt 0; border-top:1px solid #94a3b8; border-bottom:1px solid #94a3b8; padding:2.5pt 0; font-size:10pt;">
+        K H U S U S
+      </div>
+
+      <p style="text-align:justify; margin-bottom:3pt; font-size:10pt;">
+        Untuk dan atas nama serta kepentingan PEMBERI KUASA dalam mengurus permohonan layanan <strong>${esc(srv.name)}</strong> pada <strong>${esc(kantahLabel)}</strong> atas objek bidang tanah sebagai berikut:
+      </p>
+      <table style="margin-left:8pt; width:97%; border-collapse:collapse; margin-bottom:5pt; font-size:10pt;">
+        <tr><td style="width:128pt; vertical-align:top; padding:1pt 3pt;">Jenis &amp; Nomor Hak / Alas Hak</td><td style="width:10pt; vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;">${valOrDots(f.jenisHak, '............')} / ${valOrDots(f.noHak || f.dasarPerolehan, '........................')}</td></tr>
+        <tr><td style="vertical-align:top; padding:1pt 3pt;">NIB / Luas Bidang</td><td style="vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;">NIB: ${valOrDots(f.nib, '................')} &nbsp;|&nbsp; Luas: &plusmn; ${valOrDots(luasClean, '........')} m&sup2;</td></tr>
+        <tr><td style="vertical-align:top; padding:1pt 3pt;">Letak Bidang Tanah</td><td style="vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;">${valOrDots(f.letak, '....................')}, Kel./Desa ${valOrDots(f.kel)}, Kec. ${valOrDots(f.kec)}, ${valOrDots(f.kabKota || 'Kota Bitung')}</td></tr>
+        <tr><td style="vertical-align:top; padding:1pt 3pt;">Pemegang Hak / Pemohon</td><td style="vertical-align:top; padding:1pt 2pt;">:</td><td style="padding:1pt 3pt;"><strong>${isBadanHukum ? esc(f.namaBH) : valOrDots(f.nama)}</strong></td></tr>
+      </table>
+
+      <p style="text-align:justify; margin-bottom:2pt; font-size:10pt;">Sehubungan dengan hal tersebut, PENERIMA KUASA diberi wewenang untuk:</p>
+      <ol style="margin:0 0 5pt 16pt; padding-left:4pt; text-align:justify; font-size:9.5pt;">
+        <li style="margin-bottom:1.5pt;">Mendaftarkan dan menyerahkan berkas permohonan beserta seluruh dokumen persyaratan kepada ${esc(kantahLabel)} dan/atau instansi terkait;</li>
+        <li style="margin-bottom:1.5pt;">Memberikan keterangan administratif, mendampingi petugas, serta menunjukkan letak/tanda batas bidang tanah di lapangan apabila diperlukan;</li>
+        <li style="margin-bottom:1.5pt;">Menerima Surat Perintah Setor (SPS), melakukan penyetoran biaya resmi PNBP melalui bank persepsi, dan menerima bukti setor (NTPN);</li>
+        <li style="margin-bottom:1.5pt;">Melengkapi atau memperbaiki kekurangan dokumen administratif serta menandatangani tanda terima berkas dan dokumen terkait pengurusan;</li>
+        <li style="margin-bottom:1.5pt;">Mengambil Sertipikat / Sertipikat-el, Peta Bidang Tanah, Surat Keterangan, atau produk hasil layanan dimaksud setelah selesai diterbitkan dan menyerahkannya kepada PEMBERI KUASA.</li>
+      </ol>
+
+      <p style="text-align:justify; margin-bottom:2pt; font-size:9.5pt;"><strong>Batasan Kuasa &amp; Ketentuan Hukum:</strong></p>
+      <ul style="margin:0 0 5pt 16pt; padding-left:4pt; text-align:justify; font-size:9pt;">
+        <li style="margin-bottom:1.5pt;"><strong>Bukan Kuasa Mutlak:</strong> Kuasa ini diberikan semata-mata untuk pengurusan administrasi permohonan layanan di atas, dapat dicabut sewaktu-waktu oleh PEMBERI KUASA, dan <strong>tidak mencakup wewenang</strong> untuk menjual, memindahtangankan, menghibahkan, menjaminkan, menyewakan, atau melepaskan hak atas tanah dimaksud (Pasal 39 ayat (1) huruf d PP No. 24/1997 jo. Instruksi Mendagri No. 14/1982).</li>
+        <li style="margin-bottom:1.5pt;">${substitusiText}</li>
+        <li><strong>Masa Berlaku:</strong> Surat Kuasa ini berlaku ${masaBerlakuText}. Segala tindakan yang melampaui batas kuasa menjadi tanggung jawab pribadi PENERIMA KUASA (Pasal 1797 KUHPerdata).</li>
+      </ul>
+
+      ${
+        state.activeServiceId === 's65'
+          ? `<div style="border:1px solid #000; padding:5pt; font-size:8.5pt; margin-bottom:6pt;"><strong>Ketentuan Khusus Pengadaan Tanah (Pasal 132 ayat (2) huruf a Permen ATR/BPN No. 19 Tahun 2021):</strong> Penerimaan Ganti Kerugian dan Pelepasan Hak hanya dapat dikuasakan kepada seorang dalam hubungan darah ke atas, ke bawah, atau ke samping sampai derajat kedua, suami/istri, atau Advokat/Pengacara yang sah (bagi Badan Hukum sesuai Anggaran Dasar).</div>`
+          : ''
+      }
+      <p style="text-align:justify; margin-bottom:7pt; font-size:9.5pt;">
+        Demikian Surat Kuasa Khusus ini dibuat dengan sebenar-benarnya dan ditandatangani oleh kedua belah pihak untuk dipergunakan sebagaimana mestinya.
+      </p>
+
+      <table style="width:100%; margin-top:4pt; border-collapse:collapse; font-size:9.5pt;">
+        <tr>
+          <td style="width:48%; text-align:center; vertical-align:top;">
+            <br/>
+            <strong>PENERIMA KUASA,</strong>
+            <div style="height:46pt;"></div>
+            <strong>( ${kuasaNama} )</strong>
+          </td>
+          <td style="width:4%;"></td>
+          <td style="width:48%; text-align:center; vertical-align:top;">
+            ${esc(kota)}, ${esc(tglSurat)}<br/>
+            <strong>PEMBERI KUASA,</strong><br/>
+            ${isBadanHukum ? `<span style="font-size:8.5pt;">${esc(f.jabatan || 'Direktur Utama')} ${esc(f.namaBH)}</span><br/>` : ''}
+            <div class="meterai-box" style="margin:5pt auto;">Meterai Rp10.000</div><br/>
+            <strong>( ${valOrDots(f.nama)} )</strong>
+          </td>
+        </tr>
+      </table>
+
+      <div style="margin-top:8pt; padding-top:4pt; border-top:1px dotted #94a3b8; font-size:7.8pt; color:#475569; text-align:justify;">
+        <strong>Lampiran Wajib Loket:</strong> (1) Fotokopi KTP Pemberi Kuasa &amp; Penerima Kuasa (membawa KTP asli untuk dicocokkan petugas loket); (2) Fotokopi Akta Pendirian/Perubahan terakhir &amp; SK Kemenkumham apabila Pemberi Kuasa adalah Badan Hukum.
+      </div>
+    </div>
+  `;
 }
 
 export function buildPackageSheetsHTML(

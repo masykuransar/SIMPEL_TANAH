@@ -121,8 +121,8 @@ export const COMPANION_CATALOG: Record<string, CompanionMeta> = {
     reg: 'PP No. 24 Tahun 1997 Pasal 59',
   },
   kuasa: {
-    title: 'Surat Kuasa Pengurusan Berkas Pertanahan',
-    reg: 'PMNA/Ka.BPN No. 3 Tahun 1997 jo. SE Ka.BPN No. 500-1731 (2011)',
+    title: 'Surat Kuasa Khusus Pengurusan Berkas Pertanahan',
+    reg: 'KUHPerdata Pasal 1792–1819 jo. PMNA/Ka.BPN No. 3/1997, SE Ka.BPN No. 500-1731 (2011) & Inmendagri No. 14/1982',
   },
   pernyataan_merger: {
     title: 'Surat Pernyataan Penggabungan (Merger) Bidang Tanah',
@@ -199,5 +199,127 @@ export const COMPANION_CATALOG: Record<string, CompanionMeta> = {
   pernyataan_kurang_bayar_bphtb: {
     title: '[BPHTB-16] Surat Pernyataan Kesediaan Membayar Kekurangan Bayar BPHTB (8 Butir Resmi)',
     reg: 'Lampiran SEB ATR/BPN No. 16/SE-HR.01/VIII/2026 & Mendagri No. 900.1.13.1/5782/SJ',
+  },
+
+  // Upgrade Syarat Khusus Berkas Pendamping (v3.0.0-companion-upgrade: +14 Templat -> 55 Total)
+  daftar_perolehan_18: {
+    title: '[DPT-IA] Daftar Perolehan Tanah (> 5 Bidang)',
+    reg: 'Format Resmi Lampiran I.A Permen ATR/BPN No. 18 Tahun 2021 (Pasal 18 ayat (1))',
+  },
+  pelepasan_hak_ixf: {
+    title: '[PH-IXF] Surat Pernyataan Pelepasan Hak Atas Tanah / Hak Pengelolaan kepada Negara',
+    reg: 'Format Resmi Lampiran IX.F Permen ATR/BPN No. 18 Tahun 2021 (Pasal 183 ayat (4) jo. Pasal 20 ayat (1) huruf b Permen 5/2025 jo. 9/2025)',
+  },
+  ubah_poligon_ptp_20: {
+    title: '[PTP-20] Surat Permohonan Perubahan Data Poligon Permohonan PTP',
+    reg: 'Format Resmi Lampiran 20 Juknis Layanan Pertimbangan Teknis Pertanahan TA 2025/2026',
+  },
+  kesediaan_rrr_sempadan: {
+    title: '[TORA-RRR] Surat Pernyataan Kesediaan Mematuhi Ketentuan RRR Kawasan Lindung Sempadan',
+    reg: 'Juklak Kegiatan Redistribusi Tanah Tahun 2026 (hal. 61 & 68–69)',
+  },
+  persetujuan_kreditur_ht: {
+    title: '[HT-104A] Draft Surat Persetujuan Tertulis Pemegang Hak Tanggungan (Kreditur)',
+    reg: 'Pasal 104A Permen ATR/BPN No. 16/2021, Pasal 48–50 PP No. 24/1997, & Perkaban No. 1/2010',
+  },
+  persetujuan_roya_parsial: {
+    title: '[HT-ROYA] Draft Surat Persetujuan Roya Parsial & Daftar Bidang/Unit Dihapus dari HT',
+    reg: 'Pasal 2 ayat (2) UU No. 4/1996 (UUHT) jo. Juknis PMNA/KBPN No. 3/1997 Buku III hal. 239–251',
+  },
+  akta_pembagian_waris_111: {
+    title: '[WRS-111] Akta Pembagian Waris di Bawah Tangan (Ahli Waris > 1 Orang)',
+    reg: 'Pasal 111 ayat (2)–(5) Permen ATR/BPN No. 16 Tahun 2021',
+  },
+  pernyataan_ahli_waris_111: {
+    title: '[WRS-SKW] Surat Pernyataan Ahli Waris di Bawah Tangan (2 Saksi, Diketahui Lurah & Camat)',
+    reg: 'Pasal 111 ayat (1) huruf c angka 4 Permen ATR/BPN No. 16/2021 jo. Pasal 150 & 154–155 Permen 18/2021',
+  },
+  pemberitahuan_persetujuan_hpl: {
+    title: '[HPL-49] Surat Permohonan Rekomendasi/Persetujuan atau Pemberitahuan Lelang kepada Pemegang HPL',
+    reg: 'Pasal 49 ayat (1)–(3) & Pasal 125 ayat (2) huruf c Permen ATR/BPN No. 18/2021 jo. Pasal 3 ayat (3) & Pasal 9 Permen 2/2017',
+  },
+  kesediaan_serah_20persen_hgu: {
+    title: '[HGU-165] Surat Pernyataan Kesediaan Menyerahkan Paling Sedikit 20% Luas HGU kepada Negara (Revisi RTR)',
+    reg: 'Pasal 165 Permen ATR/BPN No. 18 Tahun 2021',
+  },
+  surat_keterangan_mbr_lurah: {
+    title: '[MBR-13] Draft Surat Keterangan Masyarakat Berpenghasilan Rendah (MBR) dari Kepala Desa / Lurah',
+    reg: 'SEB Menteri ATR/BPN No. 13/SE-HR.01/VII/2026 (Bagian V.A.2.c) jo. Permen PKP 5/2025, Permen PKP 1/2026 & Inpres 4/2025',
+  },
+  permohonan_ubah_batal_pbt: {
+    title: '[PBT-35B] Surat Permohonan Perubahan dan/atau Pembatalan Peta Bidang Tanah (PBT)',
+    reg: 'Pasal 35B ayat (1) huruf b Permen ATR/BPN No. 16 Tahun 2021',
+  },
+  permohonan_izin_menteri_wna: {
+    title: '[WNA-186] Surat Permohonan Izin Menteri ATR/BPN atas Hunian Rumah Tapak WNA (> 1 Bidang / > 2.000 m²)',
+    reg: 'Pasal 186 ayat (2) Permen ATR/BPN No. 18 Tahun 2021',
+  },
+  permohonan_izin_wakaf_pasal5: {
+    title: '[WKF-05] Surat Permohonan Izin Tertulis Pejabat Berwenang untuk Mewakafkan Tanah',
+    reg: 'Pasal 5 Permen ATR/BPN No. 2 Tahun 2017',
+  },
+
+  // Upgrade Gelombang 2 (v2.13.0-wave2-addon: +4 Templat -> 61 Total)
+  pernyataan_csr_tjsl: {
+    title: '[CSR-74] Surat Pernyataan Kesanggupan / Ringkasan Pelaksanaan CSR (TJSL) Badan Hukum SDA',
+    reg: 'Pasal 74 UU No. 40/2007 (UU PT), Pasal 73 ayat (1) huruf h & Lampiran VIII Permen ATR/BPN No. 18/2021',
+  },
+  pernyataan_pulau_kecil_17: {
+    title: '[PKS-17] Surat Pernyataan Kepatuhan Batas Penguasaan Pulau Kecil (≤70%) & Kawasan Lindung (≥30%)',
+    reg: 'Pasal 9 ayat (2) Permen ATR/BPN No. 17/2016 tentang Penataan Pertanahan di Wilayah Pesisir dan Pulau-Pulau Kecil',
+  },
+  permohonan_ubah_komoditas_hgu: {
+    title: '[HGU-KMD] Draft Surat Permohonan Persetujuan Perubahan Komoditas Usaha HGU (ke Instansi Teknis)',
+    reg: 'Pasal 73 ayat (1) huruf c angka 2 Permen ATR/BPN No. 18/2021',
+  },
+  pernyataan_hgb_mbr_bh: {
+    title: '[MBR-BH] Surat Pernyataan Peruntukan Pembangunan Rumah bagi MBR (Badan Hukum / Pengembang)',
+    reg: 'PP No. 64/2016 jo. Pasal 12 ayat (1) huruf c Permen ATR/BPN No. 9/2025 (Kewenangan Kepala Kantah tanpa batas luas)',
+  },
+
+  // Upgrade Juknis & SE Aktif (v3.0.0-juknis-se-upgrade: +11 Templat -> 72 Total)
+  permohonan_kkpr_nonberusaha: {
+    title: '[KKPR-13] Surat Permohonan KKPR untuk Kegiatan Nonberusaha (Kewenangan Daerah/Pusat)',
+    reg: 'Lampiran I Petunjuk Teknis No. 13/Juknis-PF.01/XII/2023 (hal. 116-117)',
+  },
+  permohonan_perpanjangan_pemutakhiran_kkpr: {
+    title: '[KKPR-03A] Surat Permohonan Perpanjangan / Pemutakhiran KKPR Secara Non-Elektronik',
+    reg: 'Lampiran II SE Menteri ATR/BPN No. 3/SE-PF.01/I/2025 (hal. 28-33)',
+  },
+  sptjm_kkpr_3_2025: {
+    title: '[KKPR-03B] SPTJM Kebenaran Data & Informasi Usulan Perpanjangan/Pemutakhiran KKPR',
+    reg: 'Lampiran II SE Menteri ATR/BPN No. 3/SE-PF.01/I/2025 (hal. 28-33)',
+  },
+  daftar_bukti_tanah_kkpr_vi: {
+    title: '[KKPR-03C] Tabel Daftar Bukti Pemilikan/Penguasaan Tanah & Spesifikasi Atribut SHP KKPR',
+    reg: 'Lampiran VI SE Menteri ATR/BPN No. 3/SE-PF.01/I/2025 (hal. 44-45)',
+  },
+  sla_kjsb_17_2022: {
+    title: '[KJSB-17] Service Level Agreement (SLA) Surveyor Berlisensi dan Pemohon',
+    reg: 'Lampiran I SE Dirjen SPPR No. 17/SE-PU.04.01/VIII/2022 (hal. 5)',
+  },
+  surat_ket_psr_non_hgu: {
+    title: '[PSR-02] Permohonan & Konsep Surat Keterangan Tidak Berada di Lahan HGU (Program PSR)',
+    reg: 'Lampiran I SE Dirjen SPPR No. 2/SE-300.UK.05/III/2023 (hal. 2-3)',
+  },
+  formulir_pendaftaran_ptsl: {
+    title: '[PTSL-01] Formulir Pendaftaran PTSL (Konversi/Penegasan/Pengakuan/Pemberian Hak)',
+    reg: 'Petunjuk Teknis No. 3/Juknis-HK.02/III/2023 (hal. 95)',
+  },
+  ba_tandabatas_gemapatas: {
+    title: '[PTSL-02] Berita Acara Pemasangan dan Persetujuan Tanda Batas (GEMAPATAS)',
+    reg: 'Lampiran 5 Petunjuk Teknis No. 3/Juknis-HK.02/III/2023 (hal. 86)',
+  },
+  sanggahan_pengumuman_ptsl: {
+    title: '[PTSL-03] Surat Sanggahan / Keberatan atas Pengumuman Data Fisik & Yuridis',
+    reg: 'Petunjuk Teknis No. 3/Juknis-HK.02/III/2023 (hal. 103)',
+  },
+  pernyataan_penggunaan_info_el: {
+    title: '[INFO-05] Surat Pernyataan Penggunaan Informasi Pertanahan / Nilai Tanah Elektronik',
+    reg: 'Petunjuk Teknis No. 5/Juknis-100.HK.02/VIII/2021 (hal. 27)',
+  },
+  ba_alih_media_warkah: {
+    title: '[WRK-05] Berita Acara Alih Media Warkah & Daftar Arsip Alih Media (Internal Kantah)',
+    reg: 'Lampiran III & IV SE No. 5/SE-100.TU.02.01/VIII/2019 (hal. 10-11)',
   },
 };

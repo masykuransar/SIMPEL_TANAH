@@ -1,0 +1,152 @@
+{
+  "meta": {
+    "app": "Sahabat Tanah",
+    "tanggal": "2026-12-25",
+    "commitMessage": "fix: sanitasi data impor, koreksi catatan pajak/TAK, sembunyikan lampiran internal",
+    "caraTerapkan": "Terapkan changes berurutan. action=create: tulis content ke file. action=replace: ganti teks find (cocok persis) dengan replace; replaceAll=true berarti semua kemunculan. Jangan ubah hal lain."
+  },
+  "changes": [
+    {
+      "file": "src/logic/sanitizeState.ts",
+      "action": "create",
+      "why": "Keamanan: cegah HTML/skrip dari file JSON impor atau data tersimpan",
+      "content": "import type { AppState, SketchPoint } from '../types';\n\nconst DATA_IMAGE = /^data:image\\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/;\nconst HEX_COLOR = /^#[0-9a-fA-F]{3,8}$/;\n\nconst num = (v: unknown): number => (Number.isFinite(Number(v)) ? Number(v) : 0);\nconst plain = (v: unknown): string => String(v ?? '').replace(/[<>\"']/g, '');\n\nconst points = (list: unknown): SketchPoint[] =>\n  Array.isArray(list)\n    ? list\n        .filter((p) => p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y)))\n        .map((p) => ({ x: Number(p.x), y: Number(p.y) }))\n    : [];\n\n/** Bersihkan state yang berasal dari luar (impor JSON / localStorage). */\nexport function sanitizeState(state: AppState): AppState {\n  const sk = state.sketch;\n  const form = Object.fromEntries(\n    Object.entries(state.form).map(([k, v]) => [k, String(v ?? '')])\n  ) as unknown as AppState['form'];\n\n  const tak = state.takSnapshot;\n  const takSnapshot = tak\n    ? {\n        ...tak,\n        mode: plain(tak.mode),\n        transMode: plain(tak.transMode),\n        inapMode: plain(tak.inapMode),\n        petugas: num(tak.petugas),\n        hari: num(tak.hari),\n        malam: num(tak.malam),\n        hotelCap: num(tak.hotelCap),\n        rapatOrang: num(tak.rapatOrang),\n        transpor: num(tak.transpor),\n        uangHarian: num(tak.uangHarian),\n        penginapan: num(tak.penginapan),\n        konsumsiRapat: num(tak.konsumsiRapat),\n        total: num(tak.total),\n        diminta: num(tak.diminta),\n      }\n    : null;\n\n  return {\n    ...state,\n    form,\n    takSnapshot,\n    paperSize: state.paperSize === 'a4' ? 'a4' : 'f4',\n    sketch: {\n      ...sk,\n      points: points(sk.points),\n      rasterDataUrl: DATA_IMAGE.test(sk.rasterDataUrl || '') ? sk.rasterDataUrl : '',\n      subParcels: (Array.isArray(sk.subParcels) ? sk.subParcels : []).map((s) => ({\n        id: plain(s?.id),\n        label: plain(s?.label),\n        points: points(s?.points),\n        area: num(s?.area),\n        perim: num(s?.perim),\n        color: HEX_COLOR.test(String(s?.color)) ? s.color : '#6d28d9',\n      })),\n    },\n  };\n}\n"
+    },
+    {
+      "file": "src/logic/serviceResolver.ts",
+      "action": "replace",
+      "why": "Keamanan: cegah HTML/skrip dari file JSON impor atau data tersimpan",
+      "find": "import { localizeInstitutionalText, resolveLocationLabels } from './locationHelper';\n",
+      "replace": "import { localizeInstitutionalText, resolveLocationLabels } from './locationHelper';\nimport { sanitizeState } from './sanitizeState';\n",
+      "replaceAll": false
+    },
+    {
+      "file": "src/logic/serviceResolver.ts",
+      "action": "replace",
+      "why": "Keamanan: cegah HTML/skrip dari file JSON impor atau data tersimpan",
+      "find": "    return {\n      ...fallback,\n      ...parsed,\n      activeServiceId: isUntouchedDefaultS45",
+      "replace": "    return sanitizeState({\n      ...fallback,\n      ...parsed,\n      activeServiceId: isUntouchedDefaultS45",
+      "replaceAll": false
+    },
+    {
+      "file": "src/logic/serviceResolver.ts",
+      "action": "replace",
+      "why": "Keamanan: cegah HTML/skrip dari file JSON impor atau data tersimpan",
+      "find": "        subParcels: Array.isArray(parsed.sketch?.subParcels) ? parsed.sketch.subParcels : [],\n      },\n    };\n  } catch {",
+      "replace": "        subParcels: Array.isArray(parsed.sketch?.subParcels) ? parsed.sketch.subParcels : [],\n      },\n    });\n  } catch {",
+      "replaceAll": false
+    },
+    {
+      "file": "src/logic/serviceResolver.ts",
+      "action": "replace",
+      "why": "Keamanan: nama provinsi/kab-kota di kepala surat kini di-escape",
+      "find": "    tujuanSuratHtml: locText(tujuanSuratHtml),\n",
+      "replace": "    tujuanSuratHtml: localizeInstitutionalText(tujuanSuratHtml, loc, (v) =>\n      v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;')\n    ),\n",
+      "replaceAll": false
+    },
+    {
+      "file": "src/logic/serviceResolver.ts",
+      "action": "replace",
+      "why": "Bug: luas \"±500\" terbaca 0",
+      "find": "  const cleaned = s\n    .replace(/m2|m²|ha|hektar/gi, '')",
+      "replace": "  const cleaned = s\n    .replace(/±|~|≈|\\+\\/-/g, '')\n    .replace(/m2|m²|ha|hektar/gi, '')",
+      "replaceAll": false
+    },
+    {
+      "file": "src/App.tsx",
+      "action": "replace",
+      "why": "Keamanan: cegah HTML/skrip dari file JSON impor atau data tersimpan",
+      "find": "} from './logic/serviceResolver';\n",
+      "replace": "} from './logic/serviceResolver';\nimport { sanitizeState } from './logic/sanitizeState';\n",
+      "replaceAll": false
+    },
+    {
+      "file": "src/App.tsx",
+      "action": "replace",
+      "why": "Keamanan: cegah HTML/skrip dari file JSON impor atau data tersimpan",
+      "find": "        setState(merged);\n        notify('Cadangan berkas",
+      "replace": "        setState(sanitizeState(merged));\n        notify('Cadangan berkas",
+      "replaceAll": false
+    },
+    {
+      "file": "src/components/CalculatorTab.tsx",
+      "action": "replace",
+      "why": "Akurasi: BPHTB waris",
+      "find": "? `Ditanggung pembeli. Setor ke ${loc.pemdaName} (NTPD).`",
+      "replace": "? `Ditanggung penerima hak. Setor ke ${loc.pemdaName}. Waris/hibah wasiat keluarga: NPOPTKP minimal Rp300 juta, ubah isian NPOPTKP sesuai Perda.`",
+      "replaceAll": false
+    },
+    {
+      "file": "src/components/CalculatorTab.tsx",
+      "action": "replace",
+      "why": "Akurasi: PPh waris",
+      "find": "? 'Ditanggung penjual (PP 34/2016).'",
+      "replace": "? 'Ditanggung penjual (PP 34/2016). Warisan dikecualikan dari PPh (urus SKB).'",
+      "replaceAll": false
+    },
+    {
+      "file": "src/components/CalculatorTab.tsx",
+      "action": "replace",
+      "why": "Akurasi: tarif TAK hanya berlaku untuk Sulawesi Utara",
+      "find": "            <div className=\"grid grid-cols-1 gap-5 lg:grid-cols-12\">\n              {/* TAK Form Controls */}",
+      "replace": "            <div className=\"mb-3.5 flex items-start gap-2 rounded-md border border-[var(--state-warning-border)] bg-[var(--state-warning-bg)] p-3 text-xs text-amber-950 hc-alert\">\n              <AlertTriangle className=\"mt-0.5 h-4 w-4 shrink-0 text-[var(--state-warning)]\" aria-hidden=\"true\" />\n              <span>\n                Acuan SBM di kalkulator ini memakai tarif <strong>Provinsi Sulawesi Utara</strong>.\n                {state.form.provinsi && !/sulawesi utara/i.test(state.form.provinsi)\n                  ? ` Lokasi Anda ${state.form.provinsi}: jangan pakai hasil ini sebagai plafon, cek SBM provinsi tersebut.`\n                  : ''}\n              </span>\n            </div>\n\n            <div className=\"grid grid-cols-1 gap-5 lg:grid-cols-12\">\n              {/* TAK Form Controls */}",
+      "replaceAll": false
+    },
+    {
+      "file": "index.html",
+      "action": "replace",
+      "why": "Konten: jumlah templat sebenarnya 61",
+      "find": "43 templat",
+      "replace": "61 templat",
+      "replaceAll": true
+    },
+    {
+      "file": "metadata.json",
+      "action": "replace",
+      "why": "Konten: jumlah templat sebenarnya 61",
+      "find": "43 templat",
+      "replace": "61 templat",
+      "replaceAll": true
+    },
+    {
+      "file": "README.md",
+      "action": "replace",
+      "why": "Konten: jumlah templat sebenarnya 61",
+      "find": "43 templat",
+      "replace": "61 templat",
+      "replaceAll": true
+    },
+    {
+      "file": "public/llms.txt",
+      "action": "replace",
+      "why": "Konten: jumlah templat sebenarnya 61",
+      "find": "43 templat",
+      "replace": "61 templat",
+      "replaceAll": true
+    },
+    {
+      "file": "vite.config.ts",
+      "action": "replace",
+      "why": "Privasi: lampiran AI Studio jangan ikut ke build publik",
+      "find": "import path from 'path';\n",
+      "replace": "import fs from 'fs';\nimport path from 'path';\n",
+      "replaceAll": false
+    },
+    {
+      "file": "vite.config.ts",
+      "action": "replace",
+      "why": "Privasi: lampiran AI Studio jangan ikut ke build publik",
+      "find": "    plugins: [react(), tailwindcss()],\n",
+      "replace": "    plugins: [\n      react(),\n      tailwindcss(),\n      {\n        name: 'drop-aistudio-assets',\n        apply: 'build' as const,\n        closeBundle() {\n          fs.rmSync(path.resolve(import.meta.dirname, 'dist/assets/aistudio'), {recursive: true, force: true});\n        },\n      },\n    ],\n",
+      "replaceAll": false
+    },
+    {
+      "file": ".gitignore",
+      "action": "replace",
+      "why": "Privasi: log internal AI Studio jangan masuk GitHub",
+      "find": "!.env.example\n",
+      "replace": "!.env.example\n.aistudio/\n",
+      "replaceAll": false
+    }
+  ]
+}

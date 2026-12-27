@@ -1,0 +1,154 @@
+{
+  "meta": {
+    "appName": "SIMPEL PERTANAHAN — BERKASMU Kota Bitung",
+    "version": "2.13.0-wave2-addon",
+    "baseExportZip": "simpel-pertanahan-berkasmu-kota-bitung-dec-24-2026-11-54-15-pm.zip",
+    "createdAt": "2026-12-25",
+    "summary": "Tambahan 4 template berkas pendamping baru (Gelombang 2) dari sisa 16 toggle cond_* yang belum ter-generate di v2.12.1. Mengangkat total companionCatalog dari 57 menjadi 61 template.",
+    "regulatoryStatus": "Seluruh 4 template telah divalidasi legalitasnya terhadap NotebookLM & JDIH ATR/BPN/BPK per Desember 2026. Dokumen eksternal wajib terbitan instansi lain/PPAT/Notaris/Pengadilan/KPKNL tetap dipertahankan sebagai ceklis saja (12 toggle)."
+  },
+  "newCompanionCatalog": {
+    "pernyataan_csr_tjsl": {
+      "key": "pernyataan_csr_tjsl",
+      "badge": "[CSR-74]",
+      "title": "[CSR-74] Surat Pernyataan Kesanggupan / Ringkasan Pelaksanaan CSR (TJSL) Badan Hukum SDA",
+      "category": "Lampiran & Pernyataan Khusus",
+      "triggerToggles": ["cond_bh_sda_csr"],
+      "legalBasis": "Pasal 74 UU No. 40/2007 (UU PT), Pasal 73 ayat (1) huruf h & Lampiran VIII Permen ATR/BPN No. 18/2021"
+    },
+    "pernyataan_pulau_kecil_17": {
+      "key": "pernyataan_pulau_kecil_17",
+      "badge": "[PKS-17]",
+      "title": "[PKS-17] Surat Pernyataan Kepatuhan Batas Penguasaan Pulau Kecil (≤70%) & Kawasan Lindung (≥30%)",
+      "category": "Lampiran & Pernyataan Khusus",
+      "triggerToggles": ["cond_pulau_kecil_pesisir"],
+      "legalBasis": "Pasal 9 ayat (2) Permen ATR/BPN No. 17/2016 tentang Penataan Pertanahan di Wilayah Pesisir dan Pulau-Pulau Kecil"
+    },
+    "permohonan_ubah_komoditas_hgu": {
+      "key": "permohonan_ubah_komoditas_hgu",
+      "badge": "[HGU-KMD]",
+      "title": "[HGU-KMD] Draft Surat Permohonan Persetujuan Perubahan Komoditas Usaha HGU (ke Instansi Teknis)",
+      "category": "Draft Surat Permohonan Eksternal",
+      "triggerToggles": ["cond_hgu_ubah_komoditas"],
+      "legalBasis": "Pasal 73 ayat (1) huruf c angka 2 Permen ATR/BPN No. 18/2021"
+    },
+    "pernyataan_hgb_mbr_bh": {
+      "key": "pernyataan_hgb_mbr_bh",
+      "badge": "[MBR-BH]",
+      "title": "[MBR-BH] Surat Pernyataan Peruntukan Pembangunan Rumah bagi MBR (Badan Hukum / Pengembang)",
+      "category": "Lampiran & Pernyataan Khusus",
+      "triggerToggles": ["cond_hgb_bh_mbr"],
+      "legalBasis": "PP No. 64/2016 jo. Pasal 12 ayat (1) huruf c Permen ATR/BPN No. 9/2025 (Kewenangan Kepala Kantah tanpa batas luas)"
+    }
+  },
+  "toggleMappingRules": [
+    {
+      "toggle": "cond_bh_sda_csr",
+      "companionKey": "pernyataan_csr_tjsl",
+      "condition": "if (dyn.cond_bh_sda_csr) addCompanion('pernyataan_csr_tjsl');",
+      "note": "Untuk Pemberian Hak baru: pernyataan kesanggupan CSR (sebagai pelengkap Akta Notariil SPPFBT). Untuk Perpanjangan/Pembaruan: ringkasan pelaksanaan CSR yang wajib dilampiri bukti realisasi."
+    },
+    {
+      "toggle": "cond_pulau_kecil_pesisir",
+      "companionKey": "pernyataan_pulau_kecil_17",
+      "condition": "if (dyn.cond_pulau_kecil_pesisir) addCompanion('pernyataan_pulau_kecil_17');",
+      "note": "Relevan khusus Pulau Lembeh & wilayah pesisir Kota Bitung. Mendampingi verifikasi RTRW/RZWP3K oleh Kantor Pertanahan."
+    },
+    {
+      "toggle": "cond_hgu_ubah_komoditas",
+      "companionKey": "permohonan_ubah_komoditas_hgu",
+      "condition": "if (dyn.cond_hgu_ubah_komoditas) addCompanion('permohonan_ubah_komoditas_hgu');",
+      "note": "Draft permohonan yang diajukan pemohon ke Dinas Pertanian/Perkebunan untuk memperoleh Surat Persetujuan Perubahan Komoditas."
+    },
+    {
+      "toggle": "cond_hgb_bh_mbr",
+      "companionKey": "pernyataan_hgb_mbr_bh",
+      "condition": "if (serviceId === 's17' && dyn.cond_hgb_bh_mbr) addCompanion('pernyataan_hgb_mbr_bh');",
+      "note": "Dasar verifikasi kewenangan Kepala Kantor Pertanahan Kota Bitung tanpa batas luas untuk HGB Badan Hukum pembangunan rumah MBR."
+    }
+  ],
+  "templateSpecs": {
+    "pernyataan_csr_tjsl": {
+      "docTitle": "SURAT PERNYATAAN KESANGGUPAN / LAPORAN PELAKSANAAN TANGGUNG JAWAB SOSIAL DAN LINGKUNGAN (TJSL / CSR)",
+      "subtitle": "(Pasal 74 UU No. 40 Tahun 2007 jo. Pasal 73 ayat (1) huruf h & Lampiran VIII Permen ATR/BPN No. 18 Tahun 2021)",
+      "openingParagraph": "Yang bertanda tangan di bawah ini {{nama}}, jabatan {{jabatan || 'Direktur / Kuasa'}}, NIK {{nik}}, bertindak untuk dan atas nama Badan Hukum {{namaBH || nama}}, berkedudukan di {{alamat}}, dalam rangka permohonan {{namaLayanan}} atas bidang tanah seluas {{luas}} m² yang terletak di {{lokasiTanah}}, Desa/Kelurahan {{kelurahan}}, Kecamatan {{kecamatan}}, {{kabKota}}, dengan ini menyatakan dengan sesungguhnya bahwa:",
+      "clauses": [
+        "1. Badan Hukum kami menjalankan kegiatan usaha di bidang dan/atau berkaitan dengan sumber daya alam (SDA);",
+        "2. [Untuk Pemberian Hak Baru] Kami bersedia dan sanggup menganggarkan serta melaksanakan program Tanggung Jawab Sosial dan Lingkungan (TJSL/CSR) secara berkelanjutan dan mencantumkan kesanggupan tersebut dalam Akta Notariil / SPPFBT;",
+        "3. [Untuk Perpanjangan/Pembaruan Hak] Kami telah melaksanakan program TJSL/CSR selama masa berlaku hak sebelumnya dengan ringkasan kegiatan dan bukti pelaksanaan sebagaimana terlampir (dokumentasi, laporan keuangan, atau berita acara penyerahan program);",
+        "4. Apabila pernyataan ini tidak benar atau kewajiban TJSL/CSR tidak dipenuhi sesuai ketentuan peraturan perundang-undangan, kami bersedia menerima sanksi sesuai ketentuan hukum yang berlaku."
+      ],
+      "closingParagraph": "Demikian Surat Pernyataan ini dibuat dengan sebenarnya di atas meterai cukup untuk dipergunakan sebagai kelengkapan permohonan pada Kantor Pertanahan {{kabKota}}.",
+      "signatures": [
+        "Yang Membuat Pernyataan, Direksi / Kuasa {{namaBH || nama}} (Meterai Rp10.000 & Cap Perusahaan)"
+      ]
+    },
+    "pernyataan_pulau_kecil_17": {
+      "docTitle": "SURAT PERNYATAAN KEPATUHAN BATAS PENGUASAAN PULAU KECIL DAN KAWASAN LINDUNG",
+      "subtitle": "(Pasal 9 ayat (2) Permen ATR/Kepala BPN Nomor 17 Tahun 2016 tentang Penataan Pertanahan di Wilayah Pesisir dan Pulau-Pulau Kecil)",
+      "openingParagraph": "Yang bertanda tangan di bawah ini {{nama}}, NIK {{nik}}, pekerjaan {{pekerjaan}}, alamat {{alamat}}, bertindak untuk diri sendiri / atas nama {{namaBH || nama}}, mengajukan permohonan hak atas bidang tanah yang terletak di wilayah pesisir / pulau kecil (seperti Pulau Lembeh) pada {{lokasiTanah}}, Desa/Kelurahan {{kelurahan}}, Kecamatan {{kecamatan}}, {{kabKota}}, seluas {{luas}} m², dengan ini menyatakan dengan sesungguhnya bahwa:",
+      "clauses": [
+        "1. Penguasaan tanah yang dimohon beserta bidang tanah lain milik saya/Badan Hukum di pulau kecil yang bersangkutan (luas pulau ≤ 2.000 km²) tidak melampaui batas maksimal 70% (tujuh puluh persen) dari luas pulau atau sesuai arahan RTRW/RZWP3K;",
+        "2. Saya/Badan Hukum mendukung dan menghormati kewajiban penyediaan sisa paling sedikit 30% (tiga puluh persen) luas pulau kecil yang dikuasai langsung oleh Negara untuk kawasan lindung, area publik, atau kepentingan masyarakat;",
+        "3. Pemanfaatan tanah yang dimohon tidak menghalangi akses publik ke pantai, mematuhi ketentuan sempadan pantai minimal 100 (seratus) meter dari titik pasang tertinggi ke arah darat (kecuali sesuai pengecualian RTRW), serta bukan termasuk larangan pada Pasal 8 Permen ATR/BPN 17/2016 (bangunan terapung, instalasi kabel/pipa bawah laut, atau di luar batas laut provinsi);",
+        "4. Apabila di kemudian hari diperlukan untuk kepentingan nasional (pertahanan, kedaulatan, atau kepentingan umum), saya/Badan Hukum bersedia mematuhi ketentuan peraturan perundang-undangan yang berlaku."
+      ],
+      "closingParagraph": "Demikian Surat Pernyataan ini dibuat dengan sebenarnya di atas meterai cukup dan dapat dipertanggungjawabkan secara perdata maupun pidana.",
+      "signatures": [
+        "Yang Membuat Pernyataan (Meterai Rp10.000)"
+      ]
+    },
+    "permohonan_ubah_komoditas_hgu": {
+      "docTitle": "DRAFT SURAT PERMOHONAN PERSETUJUAN PERUBAHAN KOMODITAS USAHA HGU",
+      "subtitle": "(Kelengkapan Pasal 73 ayat (1) huruf c angka 2 Permen ATR/Kepala BPN Nomor 18 Tahun 2021)",
+      "letterHead": {
+        "nomor": "Nomor: ........ / ........ / {{tahun}}",
+        "lampiran": "1 (satu) berkas",
+        "perihal": "Permohonan Persetujuan Perubahan Komoditas Usaha pada HGU Nomor {{noHak}}",
+        "tujuan": "Yth. Kepala Dinas Pertanian / Perkebunan / Instansi Teknis Terkait {{kabKota}} / Provinsi Sulawesi Utara"
+      },
+      "bodyFields": [
+        { "label": "Nama Perusahaan / Pemegang Hak", "bind": "namaBH || nama" },
+        { "label": "NIB / Akta Pendirian", "bind": "nib || noDokPendukung" },
+        { "label": "Nomor & Letak Sertipikat HGU", "bind": "noHak — lokasiTanah, kelurahan, kecamatan, kabKota" },
+        { "label": "Luas HGU", "bind": "luas + ' m²'" },
+        { "label": "Komoditas Awal (sesuai SK/Perizinan)", "bind": "'........................................'" },
+        { "label": "Komoditas Baru yang Dimohon", "bind": "penggunaan || '........................................'" },
+        { "label": "Alasan Teknis / Ekonomis Perubahan", "bind": "'........................................'" }
+      ],
+      "closingParagraph": "Persetujuan perubahan komoditas ini akan kami lampirkan sebagai kelengkapan permohonan Perpanjangan / Pembaruan Hak Guna Usaha pada Kantor Pertanahan {{kabKota}} / Kantor Wilayah BPN Provinsi. Atas perhatian dan persetujuannya, kami ucapkan terima kasih.",
+      "signatures": [
+        "Pemohon / Direksi {{namaBH || nama}} (Cap Perusahaan)"
+      ]
+    },
+    "pernyataan_hgb_mbr_bh": {
+      "docTitle": "SURAT PERNYATAAN PERUNTUKAN PEMBANGUNAN RUMAH BAGI MASYARAKAT BERPENGHASILAN RENDAH (MBR)",
+      "subtitle": "(PP No. 64 Tahun 2016 jo. Pasal 12 ayat (1) huruf c Permen ATR/BPN No. 9 Tahun 2025)",
+      "openingParagraph": "Yang bertanda tangan di bawah ini {{nama}}, jabatan {{jabatan || 'Direktur / Kuasa'}}, NIK {{nik}}, bertindak untuk dan atas nama Badan Hukum {{namaBH || nama}}, berkedudukan di {{alamat}}, dalam rangka permohonan Pemberian Hak Guna Bangunan (HGB) atas bidang tanah seluas {{luas}} m² yang terletak di {{lokasiTanah}}, Desa/Kelurahan {{kelurahan}}, Kecamatan {{kecamatan}}, {{kabKota}}, dengan ini menyatakan dengan sesungguhnya bahwa:",
+      "clauses": [
+        "1. Bidang tanah yang dimohon seluruhnya diperuntukkan bagi pembangunan Perumahan Masyarakat Berpenghasilan Rendah (MBR) sebagaimana dimaksud dalam PP No. 64 Tahun 2016;",
+        "2. Lokasi bidang tanah merupakan 1 (satu) hamparan lokasi sesuai proposal pembangunan perumahan MBR dan pengesahan site plan yang diajukan/diterbitkan instansi berwenang;",
+        "3. Kami sanggup mematuhi ketentuan batasan harga jual, luas lantai, serta kriteria penerima manfaat MBR sesuai Permen PKP No. 5 Tahun 2025 jo. Permen PKP No. 11 Tahun 2025 jo. Permen PKP No. 1 Tahun 2026;",
+        "4. Pernyataan ini dibuat sebagai dasar penentuan kewenangan Kepala Kantor Pertanahan {{kabKota}} tanpa batas luas sesuai Pasal 12 ayat (1) huruf c Permen ATR/BPN No. 9 Tahun 2025."
+      ],
+      "closingParagraph": "Demikian Surat Pernyataan ini dibuat dengan sebenarnya di atas meterai cukup. Apabila di kemudian hari peruntukannya menyimpang dari pembangunan rumah MBR, kami bersedia menerima sanksi dan pembatalan sesuai ketentuan peraturan perundang-undangan.",
+      "signatures": [
+        "Yang Membuat Pernyataan, Direksi / Pengembang {{namaBH || nama}} (Meterai Rp10.000 & Cap Perusahaan)"
+      ]
+    }
+  },
+  "remainingChecklistOnlyToggles": [
+    { "toggle": "cond_akhir_1_siklus", "reason": "Dokumen kerja internal ATR/BPN (Lampiran V, VI, XIII Juknis No. 1/Juknis-HK.02.01/VIII/2026), bukan formulir pemohon." },
+    { "toggle": "cond_sita_pidana", "reason": "Wajib berupa Surat Izin Tertulis dari Penyidik dan/atau Ketua Pengadilan Negeri setempat (Pasal 127(7) Permen 16/2021)." },
+    { "toggle": "cond_tanah_reklamasi", "reason": "Wajib berupa Izin Reklamasi / Perizinan Berusaha terbitan Pemerintah Pusat/Pemda (Pasal 189–192 Permen 18/2021)." },
+    { "toggle": "cond_wilayah_perairan", "reason": "Wajib berupa Persetujuan/Konfirmasi KKPRL terbitan KKP (Pasal 197 Permen 18/2021)." },
+    { "toggle": "cond_hgb_hp_diatas_hm", "reason": "Wajib berupa Akta Pemberian HGB/HP di atas Hak Milik yang dibuat oleh PPAT (Pasal 88(3) & 114(3) Permen 18/2021)." },
+    { "toggle": "cond_s23_perwakilan_asing", "reason": "Wajib berupa Rekomendasi Kementerian Luar Negeri + visa/paspor/izin tinggal." },
+    { "toggle": "cond_hpl_kawasan_hutan", "reason": "Wajib berupa SK Pelepasan Kawasan Hutan Negara terbitan Menteri Kehutanan." },
+    { "toggle": "cond_s41_lelang_bh", "reason": "Wajib berupa Kutipan Risalah Lelang asli terbitan KPKNL + bukti BPHTB & PPh Final." },
+    { "toggle": "cond_sarusun_slf", "reason": "Wajib berupa Sertifikat Laik Fungsi (SLF) bangunan terbitan Pemda/Dinas PUPR." },
+    { "toggle": "cond_ganti_nama_bh", "reason": "Wajib berupa Akta Perubahan Nama Notariil + SK AHU Kementerian Hukum." },
+    { "toggle": "cond_info_instansi_mitra", "reason": "Wajib berupa Surat Penugasan / Perjanjian Kerja Sama (PKS) resmi dari instansi terkait (Pasal 5(2)d Permen 19/2020)." },
+    { "toggle": "cond_hmsrs_pecah_gabung", "reason": "Wajib berupa Perubahan Akta Pemisahan HMSRS yang disahkan pejabat berwenang (Pasal 68(1) PP 18/2021)." }
+  ]
+}

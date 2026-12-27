@@ -54,7 +54,7 @@ export const ServiceNavigator: React.FC<ServiceNavigatorProps> = ({
       <div className="border-b border-slate-200 bg-slate-50/70 p-3 hc-surface">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-slate-800 hc-muted">
-            Daftar Layanan (73)
+            Daftar Layanan ({SERVICES.length})
           </h2>
           <div className="flex items-center gap-1.5">
             {normalizedQuery && (

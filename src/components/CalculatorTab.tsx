@@ -784,7 +784,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                 </div>
                 <p className="mt-1 text-xs text-slate-600 hc-muted">
                   {npop > 0
-                    ? `Ditanggung pembeli. Setor ke ${loc.pemdaName} (NTPD).`
+                    ? `Ditanggung penerima hak. Setor ke ${loc.pemdaName}. Waris/hibah wasiat keluarga: NPOPTKP minimal Rp300 juta, ubah isian NPOPTKP sesuai Perda.`
                     : 'Isi nilai NPOP untuk menghitung.'}
                 </p>
               </div>
@@ -797,7 +797,9 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                   {npop > 0 ? formatRp(pnbpResult.pph) : '-'}
                 </div>
                 <p className="mt-1 text-xs text-slate-600 hc-muted">
-                  {npop > 0 ? pnbpResult.pphRateLabel : 'Isi nilai NPOP untuk menghitung.'}
+                  {npop > 0
+                    ? `${pnbpResult.pphRateLabel} · Warisan dikecualikan dari PPh (urus SKB).`
+                    : 'Isi nilai NPOP untuk menghitung.'}
                 </p>
               </div>
             </div>
@@ -941,6 +943,16 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                 </a>
               </div>
             )}
+
+            <div className="mb-3.5 flex items-start gap-2 rounded-md border border-sky-200 bg-sky-50/80 p-3 text-xs text-sky-950 hc-alert">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+              <span>
+                Acuan SBM TA 2026 menyesuaikan otomatis dengan provinsi pilihan formulir:{' '}
+                <strong>{loc.provinsi ? `Provinsi ${loc.provinsi}` : 'Default Nasional'}</strong> (Uang Harian Luar Kota{' '}
+                <strong>{formatRp(loc.sbmUangHarianLuarKota)}/OH</strong>, Plafon Penginapan{' '}
+                <strong>{formatRp(loc.sbmHotelCap)}/malam</strong> sesuai PMK 32/2025).
+              </span>
+            </div>
 
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
               {/* TAK Form Controls */}

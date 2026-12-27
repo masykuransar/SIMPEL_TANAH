@@ -1,11 +1,22 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      {
+        name: 'drop-aistudio-assets',
+        apply: 'build' as const,
+        closeBundle() {
+          fs.rmSync(path.resolve(import.meta.dirname, 'dist/assets/aistudio'), {recursive: true, force: true});
+        },
+      },
+    ],
     optimizeDeps: {
       include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
     },
