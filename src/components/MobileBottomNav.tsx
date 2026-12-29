@@ -1,5 +1,6 @@
 import React from 'react';
 import { Check } from 'lucide-react';
+import { FLOW_STEPS } from '../data/flowSteps';
 import type { FlowStep, MainTabId } from '../types';
 
 interface MobileBottomNavProps {
@@ -9,14 +10,7 @@ interface MobileBottomNavProps {
   onSelectStep: (step: FlowStep) => void;
 }
 
-const ITEMS: Array<{ step: FlowStep; label: string }> = [
-  { step: 1, label: 'Layanan' },
-  { step: 2, label: 'Data' },
-  { step: 3, label: 'Syarat' },
-  { step: 4, label: 'Cetak' },
-];
-
-export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
+export const MobileBottomNav: React.FC<SobileBottomNavProps> = ({
   activeTab,
   currentStep,
   coreFilled,
@@ -25,9 +19,10 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   return (
     <nav
       aria-label="Langkah Pengajuan"
-      className="no-print fixed right-0 bottom-0 left-0 z-40 grid grid-cols-4 border-t border-slate-200 bg-white lg:hidden hc-surface"
+      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      className="no-print fixed right-0 bottom-0 left-0 z-40 grid grid-cols-4 border-t border-slate-200 bg-white shadow-[0_-2px_10px_rgba(15,23,42,0.06)] lg:hidden hc-surface"
     >
-      {ITEMS.map((item) => {
+      {FLOW_STEPS.map((item) => {
         const isActive = activeTab === 'tab-form' && currentStep === item.step;
         const isDone = item.step === 2 && coreFilled === 6;
         return (
@@ -57,7 +52,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                 item.step
               )}
             </span>
-            <span className="truncate">{item.label}</span>
+            <span className="truncate">{item.shortLabel}</span>
           </button>
         );
       })}
