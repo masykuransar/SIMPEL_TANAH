@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { QrCode, ShieldCheck, Copy, CheckCircle2 } from 'lucide-react';
 import type { AppState } from '../types';
 import { copyTextReliable } from '../logic/exporters';
@@ -72,10 +72,25 @@ export const ValidasiTab: React.FC<ValidasiTabProps> = ({ state, onNotify }) => 
     }
   };
 
-  const qrUrl = useMemo(() => {
+  const [qrDataUrl, setQrDataUrl] = useState('');
+  useEffect(() => {
     const last = tokens[0]?.code;
-    if (!last) return '';
-    return `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(last)}`;
+    if (!last) {
+      setQrDataUrl('');
+      return;
+    }
+    let active = true;
+    void import('qrcode')
+      .then((mod) => mod.default.toDataURL(last, { width: 160, margin: 1 }))
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setQrDataUrl('');
+      });
+    return () => {
+      active = false;
+    };
   }, [tokens]);
 
   return (
@@ -100,8 +115,8 @@ export const ValidasiTab: React.FC<ValidasiTabProps> = ({ state, onNotify }) => 
         <div className="rounded-lg border border-slate-200 bg-white p-3 hc-card">
           <div className="text-xs font-semibold text-slate-600">Kode terakhir</div>
           <div className="mt-1 font-mono text-base font-bold text-slate-900">{tokens[0].code}</div>
-          {qrUrl && (
-            <img src={qrUrl} alt="QR kode verifikasi" className="mt-2 h-40 w-40" />
+          {qrDataUrl && (
+            <img src={qrDataUrl} alt="QR kode verifikasi" className="mt-2 h-40 w-40" />
           )}
           <button
             type="button"

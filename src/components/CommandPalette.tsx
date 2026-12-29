@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BarChart3,
   BookOpen,
   Box,
   Calculator,
@@ -10,6 +11,7 @@ import {
   ListOrdered,
   MapPin,
   MessageSquare,
+  QrCode,
   Scale,
   Search,
   Type,
@@ -54,6 +56,8 @@ const TOOL_ITEMS: Array<{ id: MainTabId; label: string; hint: string; icon: Luci
   { id: 'tab-kamus', label: 'Kamus Pertanahan', hint: '198 istilah', icon: BookOpen },
   { id: 'tab-sengketa', label: 'Ruang Hukum & Pengaduan', hint: 'Sengketa tanah', icon: Scale },
   { id: 'tab-feedback', label: 'Wall Masukan Publik', hint: 'Saran & masukan', icon: MessageSquare },
+  { id: 'tab-dashboard', label: 'Dashboard Penggunaan', hint: 'Ringkasan data', icon: BarChart3 },
+  { id: 'tab-validasi', label: 'Validasi Dokumen', hint: 'Kode verifikasi', icon: QrCode },
 ];
 
 const FONT_OPTIONS: Array<{ id: FontScale; label: string; hint: string }> = [

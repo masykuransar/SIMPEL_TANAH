@@ -472,7 +472,18 @@ html.hc-mode .paper-sheet * {
   }
 }
 
-/* Low-bandwidth mode: reduce heavy visuals */
-.lb-mode img, .lb-mode canvas { filter: grayscale(0.2); }
-.lb-mode .animate-spin { animation: none; }
-.lb-mode * { transition: none !important; }
+/* Low-bandwidth mode: reduce heavy visuals and animations */
+.lb-mode * {
+  transition: none !important;
+  animation: none !important;
+}
+.lb-mode .backdrop-blur-md,
+.lb-mode .backdrop-blur-sm {
+  backdrop-filter: none !important;
+}
+.lb-mode img {
+  image-rendering: auto;
+}
+.lb-mode canvas {
+  image-rendering: optimizeSpeed;
+}
