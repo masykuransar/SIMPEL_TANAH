@@ -84,6 +84,7 @@ import {
 import { copyTextReliable, triggerDownload } from '../logic/exporters';
 import shp from 'shpjs';
 import { parseLuasToM2 } from '../logic/serviceResolver';
+import { extractCoordsFromPhoto } from '../logic/photoGeotag';
 
 interface SketchMapTabProps {
   state: AppState;
@@ -247,6 +248,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
+  const photoRef = useRef<HTMLInputElement>(null);
 
   // Leaflet refs
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -1203,6 +1205,42 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
     };
     reader.readAsText(file);
     e.target.value = '';
+  };
+
+  const handlePhotoGeotag = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    e.target.value = '';
+    const found: SketchPoint[] = [];
+    let fromExif = 0;
+    let fromOcr = 0;
+    for (const file of files) {
+      const result = await extractCoordsFromPhoto(file);
+      if (result) {
+        found.push({ x: result.lon, y: result.lat });
+        if (result.source === 'exif') fromExif += 1;
+        else fromOcr += 1;
+        onNotify(
+          `${file.name}: ${result.lat.toFixed(6)}, ${result.lon.toFixed(6)} (${result.source === 'exif' ? 'EXIF' : 'OCR'}).`,
+          'success'
+        );
+      } else {
+        onNotify(`${file.name}: koordinat tidak terdeteksi.`, 'warning');
+      }
+    }
+    if (found.length > 0) {
+      onUpdateSketch((prev) => ({
+        ...prev,
+        mode: 'geo',
+        points: [...prev.points, ...found],
+        subParcels: [],
+        rasterDataUrl: '',
+      }));
+      onNotify(
+        `${found.length} patok ditambahkan dari foto geotagging (EXIF: ${fromExif}, OCR: ${fromOcr}).`,
+        'success'
+      );
+    }
   };
 
   // --- Overlay Layer (GeoJSON / KML / SHP) Handlers ---
@@ -3153,11 +3191,27 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                   <FileUp className="h-3.5 w-3.5" />
                   <span>GeoJSON / KML / GPX</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => photoRef.current?.click()}
+                  className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hc-card"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  <span>Foto Geotagging</span>
+                </button>
                 <input
                   ref={uploadRef}
                   type="file"
                   accept=".geojson,.json,.kml,.gpx,.csv,.txt,.wkt"
                   onChange={handleUploadFile}
+                  className="hidden"
+                />
+                <input
+                  ref={photoRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handlePhotoGeotag}
                   className="hidden"
                 />
               </div>
