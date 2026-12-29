@@ -473,17 +473,15 @@ html.hc-mode .paper-sheet * {
 }
 
 /* Low-bandwidth mode: reduce heavy visuals and animations */
-.lb-mode * {
-  transition: none !important;
-  animation: none !important;
-}
 .lb-mode .backdrop-blur-md,
 .lb-mode .backdrop-blur-sm {
   backdrop-filter: none !important;
 }
-.lb-mode img {
-  image-rendering: auto;
+.lb-mode .animate-spin,
+.lb-mode .animate-pulse {
+  animation: none !important;
 }
+.lb-mode img,
 .lb-mode canvas {
   image-rendering: optimizeSpeed;
 }
