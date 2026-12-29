@@ -53,6 +53,14 @@ import {
   getSketchOpts,
 } from '../logic/geometry';
 import { parseLuasToM2 } from '../logic/serviceResolver';
+import {
+  loadQrStampCorner,
+  loadQrStampEnabled,
+  saveQrStampCorner,
+  saveQrStampEnabled,
+  ensureQrDataUrl,
+  type QrCorner,
+} from '../logic/qrStamp';
 
 interface DocumentPreviewPaneProps {
   state: AppState;
@@ -94,6 +102,23 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [moreMenuAlign, setMoreMenuAlign] = useState<'left' | 'right'>('left');
   const [showLabelControls, setShowLabelControls] = useState(false);
+  const [qrStampEnabled, setQrStampEnabled] = useState<boolean>(() => loadQrStampEnabled());
+  const [qrStampCorner, setQrStampCorner] = useState<QrCorner>(() => loadQrStampCorner());
+  const [qrStampDataUrl, setQrStampDataUrl] = useState<string>('');
+
+  useEffect(() => {
+    if (!qrStampEnabled) {
+      setQrStampDataUrl('');
+      return;
+    }
+    let active = true;
+    void ensureQrDataUrl().then((url) => {
+      if (active) setQrStampDataUrl(url);
+    });
+    return () => {
+      active = false;
+    };
+  }, [qrStampEnabled]);
 
   const toggleMoreMenu = () => {
     setMoreMenuOpen((prev) => {
@@ -157,15 +182,18 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
   const isCurrentDocLandscape =
     deferredState.activeSubTab === 'sub-pendamping' && isLandscapeCompanion(activeCompKey);
 
+  const qrOpts = qrStampEnabled && qrStampDataUrl
+    ? { qrDataUrl: qrStampDataUrl, qrCorner: qrStampCorner }
+    : undefined;
   const previewHtml = useMemo(() => {
     if (deferredState.activeSubTab === 'sub-ceklis') {
-      return renderCeklisLoketHTML(deferredState);
+      return renderCeklisLoketHTML(deferredState, qrOpts);
     }
     if (deferredState.activeSubTab === 'sub-pendamping') {
-      return renderCompanionDocHTML(deferredState, activeCompKey);
+      return renderCompanionDocHTML(deferredState, activeCompKey, qrOpts);
     }
-    return renderSuratPermohonanHTML(deferredState);
-  }, [deferredState, activeCompKey]);
+    return renderSuratPermohonanHTML(deferredState, qrOpts);
+  }, [deferredState, activeCompKey, qrOpts]);
 
   // Readiness metrics
   const readiness = useMemo(() => {
@@ -216,8 +244,8 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
     }
   };
 
-  const handlePrint = () => {
-    printPackage(state);
+  const handlePrint = async () => {
+    await printPackage(state);
     onNotify('Dialog cetak dokumen resmi dibuka.', 'info');
   };
 
@@ -446,6 +474,57 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
                 A4
               </button>
             </div>
+
+          {/* QR validation stamp toggle */}
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <label className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 text-slate-700 hc-card">
+              <input
+                type="checkbox"
+                checked={qrStampEnabled}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setQrStampEnabled(next);
+                  saveQrStampEnabled(next);
+                  if (next) {
+                    void ensureQrDataUrl().then(setQrStampDataUrl);
+                  } else {
+                    setQrStampDataUrl('');
+                  }
+                }}
+                className="h-4 w-4 accent-[#183a63]"
+              />
+              <span className="font-semibold">Tempel QR Validasi</span>
+            </label>
+            {qrStampEnabled && (
+              <select
+                value={qrStampCorner}
+                onChange={(e) => {
+                  const next = e.target.value as QrCorner;
+                  setQrStampCorner(next);
+                  saveQrStampCorner(next);
+                }}
+                className="h-9 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-800"
+                aria-label="Posisi QR di formulir"
+              >
+                <option value="tl">Kiri atas</option>
+                <option value="tr">Kanan atas</option>
+                <option value="bl">Kiri bawah</option>
+                <option value="br">Kanan bawah</option>
+              </select>
+            )}
+            {qrStampEnabled && qrStampDataUrl && (
+              <img
+                src={qrStampDataUrl}
+                alt="QR validasi"
+                className="h-8 w-8 rounded border border-slate-200"
+              />
+            )}
+            {qrStampEnabled && !qrStampDataUrl && (
+              <span className="text-amber-700">
+                Belum ada kode. Buat di tab Validasi.
+              </span>
+            )}
+          </div>
 
           {/* Primary Document Output Actions */}
           <div className="flex flex-wrap items-center gap-1.5">

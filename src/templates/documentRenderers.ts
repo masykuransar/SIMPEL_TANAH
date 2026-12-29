@@ -4357,6 +4357,24 @@ const PATCH_RENDER_MAP: Record<string, (d: TemplateData, opts?: RenderDocOptions
   ba_alih_media_warkah: renderBaAlihMediaWarkah,
 };
 
+function applyQrStamp(sheetHtml: string, opts?: RenderDocOptions): string {
+  if (!opts?.qrDataUrl || !opts?.qrCorner) return sheetHtml;
+  const corner = opts.qrCorner;
+  const pos =
+    corner === 'tl'
+      ? 'top:6mm; left:6mm;'
+      : corner === 'tr'
+      ? 'top:6mm; right:6mm;'
+      : corner === 'bl'
+      ? 'bottom:6mm; left:6mm;'
+      : 'bottom:6mm; right:6mm;';
+  const overlay = `<div style="position:absolute; ${pos} z-index:6; text-align:center; background:#ffffff; padding:1.5mm; border:0.3mm solid #94a3b8; border-radius:1mm;"> <img src="${opts.qrDataUrl}" alt="QR validasi" style="display:block; width:18mm; height:18mm;" /> <div style="font-family:monospace; font-size:7pt; font-weight:700; margin-top:1mm;">QR Validasi</div></div>`;
+  let html = sheetHtml.replace('<div class="paper-sheet', '<div style="position:relative;" class="paper-sheet');
+  const idx = html.lastIndexOf('</div>');
+  if (idx !== -1) html = html.slice(0, idx) + overlay + html.slice(idx);
+  return html;
+}
+
 // --- PRIMARY DOCUMENT RENDERERS ---
 
 export function hasDedicatedCompanionRenderer(key: string): boolean {
@@ -4369,7 +4387,7 @@ export function hasDedicatedCompanionRenderer(key: string): boolean {
   );
 }
 
-export function renderSuratPermohonanHTML(state: AppState): string {
+export function renderSuratPermohonanHTML(state: AppState, opts?: RenderDocOptions): string {
   const f = state.form;
   const loc = resolveLocationLabels(f);
   const cfg = resolveServiceConfig(state.activeServiceId, state.dynState, f, state.schemeSelection);
@@ -4428,7 +4446,7 @@ export function renderSuratPermohonanHTML(state: AppState): string {
   const signerRole = isKuasa ? 'Kuasa Pemohon,' : 'Pemohon,';
   const signerName = isKuasa && kNamaRaw ? esc(kNamaRaw) : valOrDots(f.nama, '................................');
 
-  return localizeInstitutionalText(`
+  return applyQrStamp(localizeInstitutionalText(`
     <div class="paper-sheet size-${state.paperSize}">
       <div style="text-align:right; margin-bottom:8pt;">${esc(loc.shortCity)}, ${esc(tgl)}</div>
       <table style="margin-bottom:8pt;">
@@ -4484,10 +4502,10 @@ export function renderSuratPermohonanHTML(state: AppState): string {
         </tr>
       </table>
     </div>
-  `, loc, esc);
+  `, loc, esc), opts);
 }
 
-export function renderCeklisLoketHTML(state: AppState): string {
+export function renderCeklisLoketHTML(state: AppState, opts?: RenderDocOptions): string {
   const f = state.form;
   const loc = resolveLocationLabels(f);
   const cfg = resolveServiceConfig(state.activeServiceId, state.dynState, f, state.schemeSelection);
@@ -4509,7 +4527,7 @@ export function renderCeklisLoketHTML(state: AppState): string {
     rows += `<tr style="background:#f2fff5;"><td style="text-align:center;">${no++}</td><td><strong>${esc(meta.title)}</strong><br/><span style="font-size:8.5pt;">${esc(meta.reg)}</span></td><td style="text-align:center;"><strong>☑ OTOMATIS</strong></td><td>Dibuat Sistem</td></tr>`;
   });
 
-  return localizeInstitutionalText(`
+  return applyQrStamp(localizeInstitutionalText(`
     <div class="paper-sheet size-${state.paperSize}">
       <div class="doc-title">LEMBAR CEKLIS KELENGKAPAN BERKAS LOKET</div>
       <div class="doc-subtitle">${esc(loc.kantahName)} · Sahabat Tanah</div>
@@ -4544,13 +4562,16 @@ export function renderCeklisLoketHTML(state: AppState): string {
         </tr>
       </table>
     </div>
-  `, loc, esc);
+
+  `, loc, esc), opts);
 }
 
 export interface RenderDocOptions {
   exportSketchPng?: string;
   pageBreakBeforeSketch?: boolean;
   wordMode?: boolean;
+  qrDataUrl?: string;
+  qrCorner?: 'tl' | 'tr' | 'bl' | 'br';
 }
 
 export function renderCompanionDocHTML(
@@ -4559,7 +4580,10 @@ export function renderCompanionDocHTML(
   opts?: RenderDocOptions
 ): string {
   const loc = resolveLocationLabels(state.form);
-  return localizeInstitutionalText(renderCompanionDocHTMLRaw(state, key, opts), loc, esc);
+  return applyQrStamp(
+    localizeInstitutionalText(renderCompanionDocHTMLRaw(state, key, opts), loc, esc),
+    opts
+  );
 }
 
 export const LANDSCAPE_COMPANION_KEYS = new Set<string>([

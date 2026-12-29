@@ -1,7 +1,16 @@
 import type { AppState } from '../types';
 import { getServiceById } from '../data/services';
-import { buildFullPackageHTML, buildPackageSheetsHTML } from '../templates/documentRenderers';
+import { buildFullPackageHTML, buildPackageSheetsHTML, type RenderDocOptions } from '../templates/documentRenderers';
 import { computeSketchStats, generateExportSketchPng } from './geometry';
+import { loadQrStampCorner, loadQrStampEnabled, ensureQrDataUrl } from './qrStamp';
+
+async function getQrStampOpts(): Promise<{ qrDataUrl?: string; qrCorner?: 'tl' | 'tr' | 'bl' | 'br' }> {
+  if (!loadQrStampEnabled()) return {};
+  const corner = loadQrStampCorner();
+  const dataUrl = await ensureQrDataUrl();
+  if (!dataUrl) return {};
+  return { qrDataUrl: dataUrl, qrCorner: corner };
+}
 
 export function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -378,9 +387,11 @@ export async function exportPdfPackage(state: AppState): Promise<string> {
       import('jspdf'),
       generateExportSketchPng(state.sketch),
     ]);
+    const qrOpts = await getQrStampOpts();
     const rawSheets = buildPackageSheetsHTML(state, {
       exportSketchPng,
       pageBreakBeforeSketch: true,
+      ...qrOpts,
     });
     const sheets = rawSheets.flatMap(splitSheetAtHardBreaks);
 
@@ -661,10 +672,12 @@ export async function exportWordPackage(state: AppState): Promise<string> {
   const portraitSizeCss = state.paperSize === 'f4' ? '215mm 330mm' : '210mm 297mm';
   const landscapeSizeCss = state.paperSize === 'f4' ? '330mm 215mm' : '297mm 210mm';
   const exportSketchPng = await generateExportSketchPng(state.sketch);
+  const qrOpts = await getQrStampOpts();
   const sheets = buildPackageSheetsHTML(state, {
     exportSketchPng,
     pageBreakBeforeSketch: true,
     wordMode: true,
+    ...qrOpts,
   });
 
   // Group consecutive sheets by orientation so Microsoft Word switches cleanly between Portrait and Landscape sections
@@ -726,15 +739,17 @@ export async function exportWordPackage(state: AppState): Promise<string> {
  * Iframe-safe direct print using a hidden iframe so it works inside AI Studio
  * preview iframes without calling blocked window.open().
  */
-export function printPackage(state: AppState): boolean {
+export async function printPackage(state: AppState, opts?: RenderDocOptions): Promise<boolean> {
   const portraitSizeCss = state.paperSize === 'f4' ? '215mm 330mm' : '210mm 297mm';
   const landscapeSizeCss = state.paperSize === 'f4' ? '330mm 215mm' : '297mm 210mm';
   const resolvedPrintCss = PRINT_STYLES.replace('__PORTRAIT_SIZE__', portraitSizeCss).replace(
     '__LANDSCAPE_SIZE__',
     landscapeSizeCss
   );
+  const qrOpts = opts ?? (await getQrStampOpts());
   const html = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"/><title>Cetak Berkas - Sahabat Tanah</title><style>${resolvedPrintCss}</style></head><body>${buildFullPackageHTML(state, {
     pageBreakBeforeSketch: true,
+    ...qrOpts,
   })}</body></html>`;
 
   try {

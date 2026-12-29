@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { QrCode, ShieldCheck, Copy, CheckCircle2 } from 'lucide-react';
 import type { AppState } from '../types';
 import { copyTextReliable } from '../logic/exporters';
+import { ensureQrDataUrl } from '../logic/qrStamp';
 
 const REG_KEY = 'simpel_validasi_tokens';
 
@@ -59,6 +60,7 @@ export const ValidasiTab: React.FC<ValidasiTabProps> = ({ state, onNotify }) => 
     const next = [entry, ...tokens];
     setTokens(next);
     saveTokens(next);
+    void ensureQrDataUrl(code);
     onNotify(`Kode verifikasi dibuat: ${code}`, 'success');
   };
 
