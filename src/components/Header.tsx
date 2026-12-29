@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  BarChart3,
   BookOpen,
   Box,
   Building2,
@@ -11,6 +12,7 @@ import {
   Eraser,
   FolderSearch,
   MapPin,
+  QrCode,
   Menu,
   MessageSquare,
   RotateCcw,
@@ -41,6 +43,8 @@ interface HeaderProps {
   onFontScaleChange: (scale: FontScale) => void;
   highContrast: boolean;
   onToggleHighContrast: () => void;
+  lowBandwidth: boolean;
+  onToggleLowBandwidth: () => void;
   resetArmed: boolean;
   onResetClick: () => void;
   sketchPointCount: number;
@@ -49,7 +53,7 @@ interface HeaderProps {
   onInstall?: () => void;
 }
 
-type ToolTabId = 'tab-calc' | 'tab-catalog' | 'tab-sketch' | 'tab-3d';
+type ToolTabId = 'tab-calc' | 'tab-catalog' | 'tab-sketch' | 'tab-3d' | 'tab-dashboard' | 'tab-validasi';
 
 const TOOL_ITEMS: Array<{
   id: ToolTabId;
@@ -81,6 +85,18 @@ const TOOL_ITEMS: Array<{
     desc: 'Render 3D lokasi bidang, patok, dan bangunan sekitar.',
     icon: Box,
   },
+  {
+    id: 'tab-dashboard',
+    label: 'Dashboard Penggunaan',
+    desc: 'Ringkasan data dan penggunaan perangkat.',
+    icon: BarChart3,
+  },
+  {
+    id: 'tab-validasi',
+    label: 'Validasi Dokumen',
+    desc: 'Buat dan cek kode verifikasi dokumen.',
+    icon: QrCode,
+  },
 ];
 
 type OpenMenu = 'tools' | 'display' | 'staff' | null;
@@ -98,6 +114,8 @@ export const Header: React.FC<HeaderProps> = ({
   onFontScaleChange,
   highContrast,
   onToggleHighContrast,
+  lowBandwidth,
+  onToggleLowBandwidth,
   resetArmed,
   onResetClick,
   sketchPointCount,
@@ -145,7 +163,9 @@ export const Header: React.FC<HeaderProps> = ({
     activeTab === 'tab-calc' ||
     activeTab === 'tab-catalog' ||
     activeTab === 'tab-sketch' ||
-    activeTab === 'tab-3d';
+    activeTab === 'tab-3d' ||
+    activeTab === 'tab-dashboard' ||
+    activeTab === 'tab-validasi';
   const isKamusActive = activeTab === 'tab-kamus';
   const isSengketaActive = activeTab === 'tab-sengketa';
   const isFeedbackActive = activeTab === 'tab-feedback';
@@ -400,6 +420,24 @@ export const Header: React.FC<HeaderProps> = ({
                   </span>
                   <span className="font-mono-num text-xs font-bold">
                     {highContrast ? 'AKTIF' : 'MATI'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onToggleLowBandwidth}
+                  aria-pressed={lowBandwidth}
+                  className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-md border px-3 text-sm font-semibold transition-colors ${
+                    lowBandwidth
+                      ? 'border-[#ffd54f] bg-[#ffd54f] text-black hc-active'
+                      : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                    <span>Mode Hemat Data</span>
+                  </span>
+                  <span className="font-mono-num text-xs font-bold">
+                    {lowBandwidth ? 'AKTIF' : 'MATI'}
                   </span>
                 </button>
                 {canInstall && onInstall && (

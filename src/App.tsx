@@ -56,6 +56,8 @@ const RuangHukumTab = React.lazy(() =>
   import('./components/RuangHukumTab').then((m) => ({ default: m.RuangHukumTab }))
 );
 const Parcel3DTab = React.lazy(() => import('./components/Parcel3DTab'));
+const DashboardTab = React.lazy(() => import('./components/DashboardTab').then((m) => ({ default: m.DashboardTab })));
+const ValidasiTab = React.lazy(() => import('./components/ValidasiTab').then((m) => ({ default: m.ValidasiTab })));
 
 interface LazyBoundaryProps {
   title: string;
@@ -158,6 +160,13 @@ export default function App() {
       return false;
     }
   });
+  const [lowBandwidth, setLowBandwidth] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('simpel_lb_mode') === '1';
+    } catch {
+      return false;
+    }
+  });
 
   const [wizardOpen, setWizardOpen] = useState(false);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
@@ -252,6 +261,8 @@ export default function App() {
       'tab-kamus': 'Kamus Pertanahan',
       'tab-sengketa': 'Ruang Hukum & Pengaduan',
       'tab-feedback': 'Wall Masukan Publik',
+      'tab-dashboard': 'Dashboard Penggunaan',
+      'tab-validasi': 'Validasi Dokumen',
     };
     const label =
       activeTab === 'tab-form'
@@ -293,6 +304,16 @@ export default function App() {
       // Ignore storage error
     }
   }, [highContrast]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('lb-mode', lowBandwidth);
+    try {
+      localStorage.setItem('simpel_lb_mode', lowBandwidth ? '1' : '0');
+    } catch {
+      // Ignore storage error
+    }
+  }, [lowBandwidth]);
 
   // Debounced persistence to localStorage
   useEffect(() => {
@@ -658,6 +679,8 @@ export default function App() {
         onFontScaleChange={setFontScale}
         highContrast={highContrast}
         onToggleHighContrast={handleToggleHighContrast}
+        lowBandwidth={lowBandwidth}
+        onToggleLowBandwidth={() => setLowBandwidth((v) => !v)}
         resetArmed={resetModalOpen}
         onResetClick={handleResetClick}
         sketchPointCount={state.sketch.points.length}
@@ -932,6 +955,30 @@ export default function App() {
           >
             <Suspense fallback={<TabSkeleton title="Wall Masukan Publik" />}>
               <FeedbackWallTab highContrast={highContrast} onNotify={notify} />
+            </Suspense>
+          </LazyTabErrorBoundary>
+        )}
+
+        {activeTab === 'tab-dashboard' && (
+          <LazyTabErrorBoundary
+            title="Dashboard Penggunaan"
+            fallbackLabel="Kembali ke Alur Utama"
+            onFallback={() => handleSelectStep(returnStep)}
+          >
+            <Suspense fallback={<TabSkeleton title="Dashboard Penggunaan" />}>
+              <DashboardTab state={state} onNotify={notify} />
+            </Suspense>
+          </LazyTabErrorBoundary>
+        )}
+
+        {activeTab === 'tab-validasi' && (
+          <LazyTabErrorBoundary
+            title="Validasi Dokumen"
+            fallbackLabel="Kembali ke Alur Utama"
+            onFallback={() => handleSelectStep(returnStep)}
+          >
+            <Suspense fallback={<TabSkeleton title="Validasi Dokumen" />}>
+              <ValidasiTab state={state} onNotify={notify} />
             </Suspense>
           </LazyTabErrorBoundary>
         )}

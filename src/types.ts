@@ -6,7 +6,9 @@ export type MainTabId =
   | 'tab-3d'
   | 'tab-kamus'
   | 'tab-sengketa'
-  | 'tab-feedback';
+  | 'tab-feedback'
+  | 'tab-dashboard'
+  | 'tab-validasi';
 export type FlowStep = 1 | 2 | 3 | 4;
 export type PreviewSubTabId = 'sub-permohonan' | 'sub-ceklis' | 'sub-pendamping';
 export type PaperSize = 'f4' | 'a4';

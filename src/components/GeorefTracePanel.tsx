@@ -1095,6 +1095,17 @@ export const GeorefTracePanel: React.FC<GeorefTracePanelProps> = ({
                       <span>{val > 0 ? `+${val}°` : `${val}°`}</span>
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const snapped = Math.round(rotationDeg / 90) * 90;
+                      setOverlayVisible(true);
+                      setRotationDeg(snapped);
+                    }}
+                    className="font-mono-num inline-flex h-6 items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-2 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 hc-card"
+                  >
+                    Snap 90°
+                  </button>
                 </div>
               </div>
 

@@ -471,3 +471,8 @@ html.hc-mode .paper-sheet * {
     page-break-before: always !important;
   }
 }
+
+/* Low-bandwidth mode: reduce heavy visuals */
+.lb-mode img, .lb-mode canvas { filter: grayscale(0.2); }
+.lb-mode .animate-spin { animation: none; }
+.lb-mode * { transition: none !important; }

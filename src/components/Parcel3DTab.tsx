@@ -172,6 +172,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
   const [showBuildings, setShowBuildings] = useState(true);
   const [showRoads, setShowRoads] = useState(true);
   const [showBoundaryWalls, setShowBoundaryWalls] = useState(true);
+  const [showStrata, setShowStrata] = useState(false);
   const [showShadows, setShowShadows] = useState(true);
 
   // 3D Terrain & Topographic Contours
@@ -238,6 +239,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
       floors: number;
       roofStyle: 'hip' | 'flat';
     }) => void;
+    applyStrata: (enabled: boolean) => void;
     getMaxTextureSize: () => number;
     capturePngBlob: () => Promise<Blob | null>;
   } | null>(null);
@@ -415,6 +417,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
     const osmBuildingsGroup = new THREE.Group();
     const osmRoadsGroup = new THREE.Group();
     const gridGroup = new THREE.Group();
+    const strataGroup = new THREE.Group();
     scene.add(
       groundGroup,
       contourGroup,
@@ -423,7 +426,8 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
       parcelGroup,
       boundaryWallsGroup,
       simBuildingGroup,
-      gridGroup
+      gridGroup,
+      strataGroup
     );
 
     // Track materials that respond to Day / Sunset / Night
@@ -1454,6 +1458,27 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
       drapeSimBuildingOnTerrain();
     };
 
+    const applyStrata = (enabled: boolean) => {
+      while (strataGroup.children.length > 0) {
+        const c = strataGroup.children.pop()!;
+        disposeObjectTree(c);
+      }
+      if (!enabled || parcelData.vertices.length < 3) return;
+      const step = Math.max(2, Math.round(parcelData.parcelSpanM / 6));
+      const size = parcelData.groundSizeM;
+      const levels = 4;
+      for (let i = 1; i <= levels; i++) {
+        const y = i * step;
+        const plane = new THREE.Mesh(
+          new THREE.PlaneGeometry(size, size),
+          new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.1, side: THREE.DoubleSide })
+        );
+        plane.rotation.x = -Math.PI / 2;
+        plane.position.y = y;
+        strataGroup.add(plane);
+      }
+    };
+
     sceneApiRef.current = {
       applyTime,
       applyPreset: (key) => {
@@ -1489,6 +1514,7 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
       setOsmContext,
       applyTerrain,
       applySimBuilding,
+      applyStrata,
       getMaxTextureSize: () => renderer.capabilities.maxTextureSize || 2048,
       capturePngBlob: () => {
         renderer.render(scene, camera);
@@ -1610,6 +1636,10 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
       roofStyle: simRoofStyle,
     });
   }, [showSimBuilding, simGsbM, simFloors, simRoofStyle, parcelData]);
+
+  useEffect(() => {
+    sceneApiRef.current?.applyStrata(showStrata);
+  }, [showStrata, parcelData]);
 
   // Close quick basemap menu on outside click or Escape key
   useEffect(() => {
@@ -1985,6 +2015,15 @@ export const Parcel3DTab: React.FC<Parcel3DTabProps> = ({
                 type="checkbox"
                 checked={showBoundaryWalls}
                 onChange={(e) => setShowBoundaryWalls(e.target.checked)}
+                className="h-4 w-4 cursor-pointer accent-amber-400"
+              />
+            </label>
+            <label className="flex cursor-pointer items-center justify-between hover:text-white">
+              <span>Strata Elevasi</span>
+              <input
+                type="checkbox"
+                checked={showStrata}
+                onChange={(e) => setShowStrata(e.target.checked)}
                 className="h-4 w-4 cursor-pointer accent-amber-400"
               />
             </label>
