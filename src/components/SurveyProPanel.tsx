@@ -267,6 +267,10 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
     Array<{ lat: number; lon: number; accuracy: number }>
   >([]);
   const gpsWatchIdRef = useRef<number | null>(null);
+  const [surveyLog, setSurveyLog] = useState<
+    Array<{ ts: string; lat: number; lon: number; acc: number; kind: string }>
+  >([]);
+  const [heading, setHeading] = useState<number | null>(null);
 
   const stopGpsTracker = useCallback(() => {
     if (gpsWatchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
@@ -336,6 +340,41 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
       count: gpsSamples.length,
     };
   }, [gpsSamples]);
+
+  // Compass heading from device orientation (when available)
+  useEffect(() => {
+    const handler = (e: any) => {
+      let h: number | null = null;
+      if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;
+      else if (typeof e.alpha === 'number') h = (360 - e.alpha) % 360;
+      if (h !== null && Number.isFinite(h)) setHeading(h);
+    };
+    window.addEventListener('deviceorientation', handler, true);
+    return () => window.removeEventListener('deviceorientation', handler, true);
+  }, []);
+
+  const recordSurveyPoint = useCallback((lat: number, lon: number, acc: number, kind: string) => {
+    setSurveyLog((prev) => [
+      ...prev,
+      { ts: new Date().toISOString(), lat, lon, acc, kind },
+    ]);
+  }, []);
+
+  const handleExportSurveyLog = useCallback(() => {
+    if (surveyLog.length === 0) {
+      onNotify('Belum ada titik survei yang dicatat.', 'warning');
+      return;
+    }
+    const lines = [
+      'timestamp,lat,lon,accuracy_m,kind',
+      ...surveyLog.map((r) => `${r.ts},${r.lat.toFixed(6)},${r.lon.toFixed(6)},${r.acc.toFixed(1)},${r.kind}`),
+    ];
+    triggerDownload(
+      new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' }),
+      `survei-log-${Date.now()}.csv`
+    );
+    onNotify(`Log survei ${surveyLog.length} titik diekspor ke CSV.`, 'success');
+  }, [surveyLog, onNotify]);
 
   // Export handlers
   const handleDownloadDxf = () => {
@@ -994,14 +1033,20 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
-                  onClick={() => onAddGpsPoint(averagedGps.lat, averagedGps.lon, false)}
+                  onClick={() => {
+                    recordSurveyPoint(averagedGps.lat, averagedGps.lon, averagedGps.bestAcc, 'patok');
+                    onAddGpsPoint(averagedGps.lat, averagedGps.lon, false);
+                  }}
                   className="inline-flex min-h-[36px] items-center justify-center rounded bg-[var(--action-primary)] px-2 font-bold text-white hover:bg-[var(--action-primary-hover)] hc-active"
                 >
                   + Patok P{sketch.points.length + 1}
                 </button>
                 <button
                   type="button"
-                  onClick={() => onAddGpsPoint(averagedGps.lat, averagedGps.lon, true)}
+                  onClick={() => {
+                    recordSurveyPoint(averagedGps.lat, averagedGps.lon, averagedGps.bestAcc, 'pinpoint');
+                    onAddGpsPoint(averagedGps.lat, averagedGps.lon, true);
+                  }}
                   className="inline-flex min-h-[36px] items-center justify-center rounded border border-slate-300 bg-white px-2 font-semibold text-slate-800 hover:bg-slate-100 hc-card"
                 >
                   Set Pinpoint
@@ -1009,6 +1054,47 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
               </div>
             </div>
           )}
+
+          {/* Compass heading + survey session log */}
+          <div className="mt-2 space-y-1.5 rounded-md border border-slate-200 bg-slate-50 p-2 text-[11px] hc-surface">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-slate-700">Kompas Perangkat</span>
+              <span className="font-mono-num font-bold text-[var(--action-primary)]">
+                {heading !== null ? `${heading.toFixed(0)}°` : 'N/A'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-slate-700">Log Survei</span>
+              <span className="font-mono-num text-slate-600">{surveyLog.length} titik</span>
+            </div>
+            {surveyLog.length > 0 && (
+              <div className="max-h-24 overflow-y-auto space-y-0.5">
+                {surveyLog.slice(-6).map((r, i) => (
+                  <div key={i} className="font-mono-num text-[10px] text-slate-600">
+                    {r.kind} · {r.lat.toFixed(5)}, {r.lon.toFixed(5)} (±{r.acc.toFixed(1)}m)
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="flex gap-1.5">
+              <button
+                type="button"
+                onClick={handleExportSurveyLog}
+                disabled={surveyLog.length === 0}
+                className="inline-flex min-h-[30px] flex-1 items-center justify-center rounded border border-slate-300 bg-white px-2 text-[10px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 hc-card"
+              >
+                Ekspor CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => { setSurveyLog([]); onNotify('Log survei dibersihkan.', 'info'); }}
+                disabled={surveyLog.length === 0}
+                className="inline-flex min-h-[30px] items-center justify-center rounded border border-red-300 bg-red-50 px-2 text-[10px] font-semibold text-red-700 disabled:opacity-50"
+              >
+                Bersihkan
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -43,6 +43,7 @@ import type {
 import { GeorefTracePanel, type GeorefLiveOverlay } from './GeorefTracePanel';
 import { BhumiOverlayPanel, type BhumiOverlayHandle } from './BhumiOverlayPanel';
 import { SurveyProPanel, type SurveyProLiveOverlay } from './SurveyProPanel';
+import { RtrwKkprPanel } from './RtrwKkprPanel';
 import type { BhumiRenderState } from '../logic/bhumiOverlayCache';
 import { latToMercY, lngToMercX } from '../logic/bhumiOverlayCache';
 import { INDONESIA_TM3_ZONES } from '../logic/indonesiaCrs';
@@ -81,6 +82,7 @@ import {
   type DivideStartSide,
 } from '../logic/parcelDivide';
 import { copyTextReliable, triggerDownload } from '../logic/exporters';
+import shp from 'shpjs';
 import { parseLuasToM2 } from '../logic/serviceResolver';
 
 interface SketchMapTabProps {
@@ -104,7 +106,7 @@ type MapClickTool =
   | 'bhumi_scale_map'
   | 'bearing_anchor';
 type DivideTabMode = 'equal' | 'by_area' | 'manual';
-type MapSideTab = 'bhumi' | 'bidang' | 'bagi' | 'jiplak' | 'survei';
+type MapSideTab = 'bhumi' | 'bidang' | 'bagi' | 'jiplak' | 'survei' | 'rtrw';
 
 const BASEMAP_TILES: Record<
   BasemapKey,
@@ -169,6 +171,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
   const [targetAreasText, setTargetAreasText] = useState<string>('150, 150');
   const [includeRemainder, setIncludeRemainder] = useState<boolean>(true);
   const [manualCutPts, setManualCutPts] = useState<SketchPoint[]>([]);
+  const [overlayNames, setOverlayNames] = useState<string[]>([]);
 
   // Service-specific helper inputs
   const [mergeExtraLuas, setMergeExtraLuas] = useState(200);
@@ -253,6 +256,8 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
   const vectorLayerRef = useRef<L.LayerGroup | null>(null);
   const georefLayerRef = useRef<L.LayerGroup | null>(null);
   const surveyProLayerRef = useRef<L.LayerGroup | null>(null);
+  const overlayLayerRef = useRef<L.LayerGroup | null>(null);
+  const overlayInputRef = useRef<HTMLInputElement>(null);
   const clickToolRef = useRef<MapClickTool>(clickTool);
   clickToolRef.current = clickTool;
 
@@ -340,6 +345,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
     const vg = L.layerGroup().addTo(map);
     const gg = L.layerGroup().addTo(map);
     const spg = L.layerGroup().addTo(map);
+    const og = L.layerGroup().addTo(map);
 
     map.on('click', (e: L.LeafletMouseEvent) => {
       const { lat, lng } = e.latlng;
@@ -395,6 +401,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
     vectorLayerRef.current = vg;
     georefLayerRef.current = gg;
     surveyProLayerRef.current = spg;
+    overlayLayerRef.current = og;
 
     // Fit to existing points if already loaded (e.g. via Dummy)
     if (sketch.points.length >= 2) {
@@ -423,6 +430,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
       vectorLayerRef.current = null;
       georefLayerRef.current = null;
       surveyProLayerRef.current = null;
+      overlayLayerRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sketch.mode]);
@@ -1197,6 +1205,127 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
     e.target.value = '';
   };
 
+  // --- Overlay Layer (GeoJSON / KML / SHP) Handlers ---
+  const kmlToGeoJson = (text: string): any => {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(text, 'application/xml');
+    const features: any[] = [];
+    const parseCoords = (str: string) =>
+      str
+        .trim()
+        .split(/\s+/)
+        .map((tok) => tok.split(',').map((v) => parseFloat(v)))
+        .filter((c) => c.length >= 2 && Number.isFinite(c[0]) && Number.isFinite(c[1]))
+        .map((c) => [c[0], c[1]]);
+
+    const placemarks = Array.from(doc.getElementsByTagName('Placemark'));
+    placemarks.forEach((pm) => {
+      const name = pm.getElementsByTagName('name')[0]?.textContent || 'Overlay';
+      // Polygon
+      const poly = pm.getElementsByTagName('Polygon')[0];
+      if (poly) {
+        const rings = Array.from(poly.getElementsByTagName('coordinates')).map((c) =>
+          parseCoords(c.textContent || '')
+        );
+        if (rings.length && rings[0].length >= 3) {
+          features.push({
+            type: 'Feature',
+            properties: { name },
+            geometry: { type: 'Polygon', coordinates: [rings[0]] },
+          });
+        }
+        return;
+      }
+      // LineString
+      const line = pm.getElementsByTagName('LineString')[0];
+      if (line) {
+        const coordsEl = line.getElementsByTagName('coordinates')[0];
+        const coords = parseCoords(coordsEl?.textContent || '');
+        if (coords.length >= 2) {
+          features.push({
+            type: 'Feature',
+            properties: { name },
+            geometry: { type: 'LineString', coordinates: coords },
+          });
+        }
+        return;
+      }
+      // Point
+      const pt = pm.getElementsByTagName('Point')[0];
+      if (pt) {
+        const coordsEl = pt.getElementsByTagName('coordinates')[0];
+        const coords = parseCoords(coordsEl?.textContent || '');
+        if (coords.length >= 1) {
+          features.push({
+            type: 'Feature',
+            properties: { name },
+            geometry: { type: 'Point', coordinates: coords[0] },
+          });
+        }
+        return;
+      }
+    });
+    return { type: 'FeatureCollection', features };
+  };
+
+  const handleOverlayFile = async (file: File) => {
+    const name = file.name;
+    const lower = name.toLowerCase();
+    try {
+      let geojson: any = null;
+      if (lower.endsWith('.kml')) {
+        const text = await file.text();
+        geojson = kmlToGeoJson(text);
+      } else if (lower.endsWith('.shp') || lower.endsWith('.zip')) {
+        const buf = await file.arrayBuffer();
+        geojson = await (shp as any)(buf);
+      } else {
+        const text = await file.text();
+        geojson = JSON.parse(text);
+      }
+      if (!geojson) throw new Error('parse failed');
+      if (geojson.type === 'FeatureCollection' && Array.isArray(geojson.features)) {
+        // ok
+      } else if (geojson.type === 'Feature') {
+        geojson = { type: 'FeatureCollection', features: [geojson] };
+      } else if (Array.isArray(geojson)) {
+        geojson = { type: 'FeatureCollection', features: geojson };
+      } else if (geojson.features) {
+        // already
+      } else {
+        throw new Error('format tidak dikenal');
+      }
+      if (!geojson.features || geojson.features.length === 0) {
+        onNotify('File overlay tidak berisi fitur geometri.', 'warning');
+        return;
+      }
+      const group = overlayLayerRef.current;
+      if (!group || !mapRef.current) {
+        onNotify('Peta belum siap.', 'warning');
+        return;
+      }
+      const layer = L.geoJSON(geojson, {
+        style: { color: '#7c3aed', weight: 2, fillOpacity: 0.15 },
+        pointToLayer: (feature, latlng) =>
+          L.circleMarker(latlng, { radius: 5, color: '#7c3aed', fillColor: '#a78bfa', fillOpacity: 0.9 }),
+        onEachFeature: (feature, l) => {
+          const n = feature?.properties?.name || feature?.properties?.NAME || '';
+          if (n) l.bindPopup(String(n));
+        },
+      }).addTo(group);
+      setOverlayNames((prev) => [...prev, name]);
+      try {
+        const bounds = layer.getBounds();
+        if (bounds.isValid()) mapRef.current.fitBounds(bounds, { padding: [30, 30], maxZoom: 19 });
+      } catch {
+        /* ignore */
+      }
+      onNotify(`Overlay "${name}" dimuat (${geojson.features.length} fitur).`, 'success');
+    } catch (err) {
+      onNotify(`Gagal memuat overlay: ${err instanceof Error ? err.message : String(err)}`, 'danger');
+    }
+  };
+
   // --- Georef & Image Trace Handlers ---
   const defaultGeorefAnchor = useMemo(() => {
     const kecTuple = isBitungSelected && state.form.kec ? BITUNG_KEC_CENTERS[state.form.kec] : null;
@@ -1968,7 +2097,13 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                     e.preventDefault();
                     setIsDraggingBhumi(false);
                     const file = e.dataTransfer.files?.[0];
-                    if (file) bhumiRef.current?.loadFile(file, 'drop');
+                    if (!file) return;
+                    const name = file.name.toLowerCase();
+                    if (name.endsWith('.geojson') || name.endsWith('.json') || name.endsWith('.kml') || name.endsWith('.shp') || name.endsWith('.zip')) {
+                      void handleOverlayFile(file);
+                    } else {
+                      bhumiRef.current?.loadFile(file, 'drop');
+                    }
                   }}
                   className="relative z-0 isolate h-[56vh] min-h-[360px] max-h-[560px] w-full shrink-0 overflow-hidden bg-slate-200 lg:h-auto lg:max-h-none lg:min-h-0 lg:flex-1"
                 >
@@ -2322,7 +2457,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
           <div
             role="tablist"
             aria-label="Alat Peta"
-            className="grid shrink-0 grid-cols-5 border-b border-slate-200 bg-slate-50 hc-surface"
+            className="grid shrink-0 grid-cols-6 border-b border-slate-200 bg-slate-50 hc-surface"
           >
             {(
               [
@@ -2331,6 +2466,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                 { id: 'bagi', label: 'Bagi' },
                 { id: 'jiplak', label: 'Jiplak' },
                 { id: 'survei', label: 'Survei' },
+                { id: 'rtrw', label: 'RTRW' },
               ] as Array<{ id: MapSideTab; label: string }>
             ).map((t) => {
               const active = sideTab === t.id;
@@ -2395,6 +2531,14 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                 onOverlayChange={setSurveyProOverlay}
                 onApplyBearingPolygon={handleApplyBearingPolygon}
                 onAddGpsPoint={handleAddAveragedGpsPoint}
+                onNotify={onNotify}
+              />
+            </div>
+
+            {/* TAB 6: RTRW & PRA-ASESMEN KKPR */}
+            <div className={sideTab === 'rtrw' ? 'block' : 'hidden'}>
+              <RtrwKkprPanel
+                mapCenter={{ lat: bhumiCenter.lat, lon: bhumiCenter.lng }}
                 onNotify={onNotify}
               />
             </div>
@@ -2801,6 +2945,56 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
 
           {/* TAB 2: BIDANG (KPI, Alerts, Service Helper, Coordinate Importer, Pinpoint 10m, Print Options, Boundaries, Table) */}
           <div className={sideTab === 'bidang' ? 'space-y-3' : 'hidden'}>
+            {/* Overlay File (GeoJSON / KML / SHP) */}
+            <div className="rounded-lg border border-slate-200 bg-white p-3 hc-card">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 font-bold text-slate-900">
+                  <Layers className="h-4 w-4 text-[var(--action-primary)]" aria-hidden="true" />
+                  <span>Overlay Peta (GeoJSON/KML/SHP)</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => overlayInputRef.current?.click()}
+                  className="inline-flex min-h-[30px] items-center gap-1 rounded border border-[var(--action-primary)] bg-white px-2 text-[11px] font-bold text-[var(--action-primary)] hover:bg-slate-50 hc-card"
+                >
+                  Muat File
+                </button>
+              </div>
+              <input
+                ref={overlayInputRef}
+                type="file"
+                accept=".geojson,.json,.kml,.shp,.zip,application/geo+json,application/json,application/vnd.google-earth.kml+xml"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void handleOverlayFile(f);
+                  e.target.value = '';
+                }}
+                className="hidden"
+              />
+              <p className="mt-1 text-[10px] text-slate-500 hc-muted">
+                Drag-drop file ke peta juga didukung. Layer ditampilkan di atas basemap.
+              </p>
+              {overlayNames.length > 0 && (
+                <div className="mt-2 space-y-1">
+                  {overlayNames.map((n, i) => (
+                    <div key={i} className="flex items-center justify-between rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[10px]">
+                      <span className="truncate text-slate-700">{n}</span>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      overlayLayerRef.current?.clearLayers();
+                      setOverlayNames([]);
+                      onNotify('Semua overlay dihapus.', 'info');
+                    }}
+                    className="inline-flex min-h-[28px] items-center gap-1 rounded border border-red-300 bg-red-50 px-2 text-[10px] font-semibold text-red-700"
+                  >
+                    Hapus Semua Overlay
+                  </button>
+                </div>
+              )}
+            </div>
             {/* Compact KPI Strip */}
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5 hc-card">
