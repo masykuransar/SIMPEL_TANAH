@@ -249,7 +249,7 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
   };
 
   const handlePrint = async () => {
-    await printPackage(state);
+    await printPackage(state, qrOpts);
     onNotify('Dialog cetak dokumen resmi dibuka.', 'info');
   };
 
@@ -508,8 +508,8 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
                   saveQrStampCorner(next);
                 }}
                 className="h-9 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-800"
-                aria-label="Posisi QR (Surat Permohonan)"
-                title="Posisi QR (Surat Permohonan)"
+                aria-label="Posisi QR di dokumen"
+                title="Posisi QR di dokumen"
               >
                 <option value="tl">Kiri atas</option>
                 <option value="tr">Kanan atas</option>

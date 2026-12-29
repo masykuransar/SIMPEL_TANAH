@@ -4358,21 +4358,33 @@ const PATCH_RENDER_MAP: Record<string, (d: TemplateData, opts?: RenderDocOptions
 };
 
 function applyQrStamp(sheetHtml: string, opts?: RenderDocOptions): string {
-  if (!opts?.qrDataUrl || !opts?.qrCorner) return sheetHtml;
+  if (!opts?.qrDataUrl) return sheetHtml;
   if (!/^data:image\/(?:png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/i.test(opts.qrDataUrl)) {
     return sheetHtml;
   }
-  const corner = opts.qrCorner;
+  const corner = opts.qrCorner || 'br';
   const pos =
     corner === 'tl'
-      ? 'top:6mm; left:6mm;'
+      ? 'top:4mm; left:4mm;'
       : corner === 'tr'
-      ? 'top:6mm; right:6mm;'
+      ? 'top:4mm; right:4mm;'
       : corner === 'bl'
-      ? 'bottom:6mm; left:6mm;'
-      : 'bottom:6mm; right:6mm;';
-  const overlay = `<div style="position:absolute; ${pos} z-index:6; text-align:center; background:#ffffff; padding:1.5mm; border:0.3mm solid #94a3b8; border-radius:1mm;"> <img src="${opts.qrDataUrl}" alt="QR validasi" style="display:block; width:18mm; height:18mm;" /> <div style="font-family:monospace; font-size:7pt; font-weight:700; margin-top:1mm;">QR Validasi</div></div>`;
-  let html = sheetHtml.replace('<div class="paper-sheet', '<div style="position:relative;" class="paper-sheet');
+      ? 'bottom:4mm; left:4mm;'
+      : 'bottom:4mm; right:4mm;';
+
+  const overlay = opts.wordMode
+    ? `<div class="qr-stamp-overlay" style="margin-top:8pt; text-align:${corner === 'tl' || corner === 'bl' ? 'left' : 'right'};"><span style="display:inline-block; text-align:center; background:#ffffff; padding:3pt; border:0.75pt solid #94a3b8;"><img src="${opts.qrDataUrl}" alt="QR validasi" width="68" height="68" style="display:block; width:18mm; height:18mm;" /><span style="display:block; font-family:monospace; font-size:7pt; font-weight:700; margin-top:2pt;">QR Validasi</span></span></div>`
+    : `<div class="qr-stamp-overlay" style="position:absolute; ${pos} z-index:6; text-align:center; background:#ffffff; padding:1.5mm; border:0.3mm solid #94a3b8; border-radius:1mm; -webkit-print-color-adjust:exact; print-color-adjust:exact; break-inside:avoid; page-break-inside:avoid;"><img src="${opts.qrDataUrl}" alt="QR validasi" style="display:block; width:18mm; height:18mm;" /><div style="font-family:monospace; font-size:7pt; font-weight:700; margin-top:1mm; color:#000000;">QR Validasi</div></div>`;
+
+  let html = sheetHtml.replace(/<div\b([^>]*\bclass="[^"]*\bpaper-sheet\b[^"]*"[^>]*)>/i, (full, attrs: string) => {
+    if (opts.wordMode) return full;
+    if (/\bstyle="/i.test(attrs)) {
+      if (/position\s*:/i.test(attrs)) return full;
+      return `<div${attrs.replace(/\bstyle="([^"]*)"/i, 'style="position:relative; $1"')}>`;
+    }
+    return `<div style="position:relative;"${attrs}>`;
+  });
+
   const idx = html.lastIndexOf('</div>');
   if (idx !== -1) html = html.slice(0, idx) + overlay + html.slice(idx);
   return html;
@@ -4505,7 +4517,7 @@ export function renderSuratPermohonanHTML(state: AppState, opts?: RenderDocOptio
         </tr>
       </table>
     </div>
-  `, loc, esc), opts?.qrDataUrl ? { qrDataUrl: opts.qrDataUrl, qrCorner: opts.qrCorner || 'br' } : undefined);
+  `, loc, esc), opts);
 }
 
 export function renderCeklisLoketHTML(state: AppState, opts?: RenderDocOptions): string {
@@ -4530,7 +4542,7 @@ export function renderCeklisLoketHTML(state: AppState, opts?: RenderDocOptions):
     rows += `<tr style="background:#f2fff5;"><td style="text-align:center;">${no++}</td><td><strong>${esc(meta.title)}</strong><br/><span style="font-size:8.5pt;">${esc(meta.reg)}</span></td><td style="text-align:center;"><strong>☑ OTOMATIS</strong></td><td>Dibuat Sistem</td></tr>`;
   });
 
-  return localizeInstitutionalText(`
+  return applyQrStamp(localizeInstitutionalText(`
     <div class="paper-sheet size-${state.paperSize}">
       <div class="doc-title">LEMBAR CEKLIS KELENGKAPAN BERKAS LOKET</div>
       <div class="doc-subtitle">${esc(loc.kantahName)} · Sahabat Tanah</div>
@@ -4566,7 +4578,7 @@ export function renderCeklisLoketHTML(state: AppState, opts?: RenderDocOptions):
       </table>
     </div>
 
-  `, loc, esc);
+  `, loc, esc), opts);
 }
 
 export interface RenderDocOptions {
@@ -4583,7 +4595,7 @@ export function renderCompanionDocHTML(
   opts?: RenderDocOptions
 ): string {
   const loc = resolveLocationLabels(state.form);
-  return localizeInstitutionalText(renderCompanionDocHTMLRaw(state, key, opts), loc, esc);
+  return applyQrStamp(localizeInstitutionalText(renderCompanionDocHTMLRaw(state, key, opts), loc, esc), opts);
 }
 
 export const LANDSCAPE_COMPANION_KEYS = new Set<string>([
@@ -5058,8 +5070,8 @@ export function buildPackageSheetsHTML(
     state.schemeSelection
   );
   const sheets: string[] = [
-    renderSuratPermohonanHTML(state),
-    renderCeklisLoketHTML(state),
+    renderSuratPermohonanHTML(state, opts),
+    renderCeklisLoketHTML(state, opts),
   ];
   companions.forEach((k) => {
     sheets.push(renderCompanionDocHTML(state, k, opts));

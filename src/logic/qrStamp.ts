@@ -53,7 +53,7 @@ export async function generateQrDataUrl(code: string): Promise<string> {
   if (!code) return '';
   try {
     const mod = await import('qrcode');
-    return await mod.default.toDataURL(code, { width: 128, margin: 1 });
+    return await mod.default.toDataURL(code, { width: 192, margin: 1 });
   } catch {
     return '';
   }

@@ -1234,32 +1234,20 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
     if (files.length === 0 || isProcessingGeotag) return;
     e.target.value = '';
     setIsProcessingGeotag(true);
-    onNotify(`Memproses ${files.length} foto geotag (EXIF/OCR)...`, 'info');
     try {
       const found: SketchPoint[] = [];
-      let fromExif = 0;
-      let fromOcr = 0;
       for (const file of files) {
         const result = await extractCoordsFromPhoto(file);
         if (result.lat !== null && result.lon !== null) {
           found.push({ x: result.lon, y: result.lat });
-          if (result.source === 'exif') fromExif += 1;
-          else fromOcr += 1;
           const tm3 = wgs84ToTm3(result.lat, result.lon);
           onNotify(
-            `${file.name}: ${result.lat.toFixed(6)}, ${result.lon.toFixed(6)} (${result.source === 'exif' ? 'EXIF' : 'OCR'}) | TM3 ${tm3.zone.id}: X ${tm3.x.toFixed(2)}, Y ${tm3.y.toFixed(2)}.`,
+            `${file.name}: ${result.lat.toFixed(6)}, ${result.lon.toFixed(6)} (EXIF GPS) | TM3 ${tm3.zone.id}: X ${tm3.x.toFixed(2)}, Y ${tm3.y.toFixed(2)}.`,
             'success'
           );
         } else {
-          if (result.rawText.trim()) {
-            try {
-              await navigator.clipboard.writeText(result.rawText.trim());
-            } catch {
-              // ignore clipboard errors
-            }
-          }
           onNotify(
-            `${file.name}: koordinat tidak terdeteksi otomatis; teks OCR disalin ke clipboard.`,
+            `${file.name}: metadata EXIF GPS tidak ditemukan. Masukkan koordinat secara manual atau gunakan tombol Kamera Geotag (GPS perangkat).`,
             'warning'
           );
         }
@@ -1273,7 +1261,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
           rasterDataUrl: '',
         }));
         onNotify(
-          `${found.length} patok ditambahkan dari foto geotagging (EXIF: ${fromExif}, OCR: ${fromOcr}).`,
+          `${found.length} patok ditambahkan dari metadata EXIF GPS foto.`,
           'success'
         );
       }
@@ -1287,16 +1275,15 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
     if (files.length === 0 || isProcessingGeotag) return;
     e.target.value = '';
     setIsProcessingGeotag(true);
-    onNotify('Memproses foto kamera (EXIF/OCR/GPS)...', 'info');
     try {
       const found: SketchPoint[] = [];
       for (const file of files) {
         const photoRes = await extractCoordsFromPhoto(file);
         let lat = photoRes.lat;
         let lon = photoRes.lon;
-        let sourceLabel = lat !== null ? (photoRes.source === 'exif' ? 'EXIF' : 'OCR') : '';
+        let sourceLabel = lat !== null ? 'EXIF GPS' : '';
         if (lat === null || lon === null) {
-          // Fallback to device GPS for camera captures without embedded coordinates.
+          // Fallback to device GPS for camera captures without embedded EXIF GPS coordinates.
           try {
             const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
               navigator.geolocation.getCurrentPosition(resolve, reject, {
@@ -1304,9 +1291,15 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                 timeout: 8000,
               })
             );
-            lat = pos.coords.latitude;
-            lon = pos.coords.longitude;
-            sourceLabel = 'GPS perangkat';
+            if (
+              Number.isFinite(pos.coords.latitude) &&
+              Number.isFinite(pos.coords.longitude) &&
+              !(pos.coords.latitude === 0 && pos.coords.longitude === 0)
+            ) {
+              lat = pos.coords.latitude;
+              lon = pos.coords.longitude;
+              sourceLabel = 'GPS perangkat';
+            }
           } catch {
             // keep null result
           }
@@ -1319,15 +1312,8 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
             'success'
           );
         } else {
-          if (photoRes.rawText.trim()) {
-            try {
-              await navigator.clipboard.writeText(photoRes.rawText.trim());
-            } catch {
-              // ignore clipboard errors
-            }
-          }
           onNotify(
-            `${file.name}: koordinat tidak terdeteksi otomatis; teks OCR disalin ke clipboard.`,
+            `${file.name}: koordinat EXIF GPS maupun GPS perangkat tidak tersedia. Pastikan izin lokasi aktif atau input manual.`,
             'warning'
           );
         }

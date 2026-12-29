@@ -120,6 +120,13 @@ const PDF_RENDER_STYLES = `
     font-family: 'Bookman Old Style', Georgia, 'Times New Roman', serif !important;
     font-size: 10.5pt !important;
     line-height: 1.45 !important;
+    position: relative !important;
+  }
+  .pdf-export-root .qr-stamp-overlay {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
   .pdf-export-root .doc-title {
     text-align: center !important;
@@ -508,8 +515,9 @@ const PRINT_STYLES = `
   @page { size: __PORTRAIT_SIZE__; margin: 15mm; }
   @page landscapePage { size: __LANDSCAPE_SIZE__; margin: 12mm; }
   body { font-family: 'Bookman Old Style', Georgia, serif; font-size: 11pt; line-height: 1.45; color: #000; margin: 0; background: #fff; }
-  .paper-sheet { width: 100%; padding: 0; margin: 0; }
+  .paper-sheet { position: relative; width: 100%; padding: 0; margin: 0; }
   .paper-sheet.is-landscape { page: landscapePage; }
+  .qr-stamp-overlay { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; break-inside: avoid !important; page-break-inside: avoid !important; }
   .doc-title { text-align: center; font-weight: 700; font-size: 11.5pt; text-transform: uppercase; text-decoration: underline; margin-bottom: 6pt; }
   .doc-subtitle { text-align: center; font-size: 10pt; margin-bottom: 10pt; }
   table { width: 100%; max-width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 10.5pt; }
