@@ -268,8 +268,11 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
   >([]);
   const gpsWatchIdRef = useRef<number | null>(null);
   const [surveyLog, setSurveyLog] = useState<
-    Array<{ ts: string; lat: number; lon: number; acc: number; kind: string }>
+    Array<{ ts: string; lat: number; lon: number; acc: number; kind: string; heading: number | null }>
   >([]);
+  const [accThresholdM, setAccThresholdM] = useState<number>(15);
+  const [stakeoutLat, setStakeoutLat] = useState<string>('');
+  const [stakeoutLon, setStakeoutLon] = useState<string>('');
   const [heading, setHeading] = useState<number | null>(null);
 
   const stopGpsTracker = useCallback(() => {
@@ -318,14 +321,19 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
     );
   };
 
+  const acceptedSamples = useMemo(
+    () => gpsSamples.filter((s) => s.accuracy <= accThresholdM),
+    [gpsSamples, accThresholdM]
+  );
+
   const averagedGps = useMemo(() => {
-    if (gpsSamples.length === 0) return null;
+    if (acceptedSamples.length === 0) return null;
     // Inverse-variance weighting by accuracy^2 so cleaner readings carry higher weight
     let sumW = 0;
     let sumLat = 0;
     let sumLon = 0;
     let bestAcc = Infinity;
-    for (const s of gpsSamples) {
+    for (const s of acceptedSamples) {
       const acc = Math.max(1, s.accuracy);
       if (acc < bestAcc) bestAcc = acc;
       const w = 1 / (acc * acc);
@@ -337,9 +345,10 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
       lat: sumLat / sumW,
       lon: sumLon / sumW,
       bestAcc,
-      count: gpsSamples.length,
+      count: acceptedSamples.length,
+      rejected: gpsSamples.length - acceptedSamples.length,
     };
-  }, [gpsSamples]);
+  }, [acceptedSamples, gpsSamples.length]);
 
   // Compass heading from device orientation (when available)
   useEffect(() => {
@@ -356,9 +365,9 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
   const recordSurveyPoint = useCallback((lat: number, lon: number, acc: number, kind: string) => {
     setSurveyLog((prev) => [
       ...prev,
-      { ts: new Date().toISOString(), lat, lon, acc, kind },
+      { ts: new Date().toISOString(), lat, lon, acc, kind, heading },
     ]);
-  }, []);
+  }, [heading]);
 
   const handleExportSurveyLog = useCallback(() => {
     if (surveyLog.length === 0) {
@@ -366,8 +375,8 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
       return;
     }
     const lines = [
-      'timestamp,lat,lon,accuracy_m,kind',
-      ...surveyLog.map((r) => `${r.ts},${r.lat.toFixed(6)},${r.lon.toFixed(6)},${r.acc.toFixed(1)},${r.kind}`),
+      'timestamp,lat,lon,accuracy_m,heading_deg,kind',
+      ...surveyLog.map((r) => `${r.ts},${r.lat.toFixed(6)},${r.lon.toFixed(6)},${r.acc.toFixed(1)},${r.heading !== null ? r.heading.toFixed(0) : ''},${r.kind}`),
     ];
     triggerDownload(
       new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' }),
@@ -375,6 +384,62 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
     );
     onNotify(`Log survei ${surveyLog.length} titik diekspor ke CSV.`, 'success');
   }, [surveyLog, onNotify]);
+
+  const handleExportSurveyGpx = useCallback(() => {
+    if (surveyLog.length === 0) {
+      onNotify('Belum ada titik survei yang dicatat.', 'warning');
+      return;
+    }
+    const wpts = surveyLog
+      .map((r) =>
+        `  <wpt lat="${r.lat.toFixed(6)}" lon="${r.lon.toFixed(6)}">
+    <name>${r.kind}-${r.ts}</name>
+    <desc>Akurasi ±${r.acc.toFixed(1)} m${r.heading !== null ? ` · Heading ${r.heading.toFixed(0)}°` : ''}</desc>
+    <time>${r.ts}</time>
+  </wpt>`
+      )
+      .join('\n');
+    const gpx = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Sahabat Tanah" xmlns="http://www.topografix.com/GPX/1/1">
+${wpts}
+</gpx>`;
+    triggerDownload(
+      new Blob([gpx], { type: 'application/gpx+xml;charset=utf-8' }),
+      `survei-log-${Date.now()}.gpx`
+    );
+    onNotify(`Log survei ${surveyLog.length} titik diekspor ke GPX.`, 'success');
+  }, [surveyLog, onNotify]);
+
+  // Stakeout helpers
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const toDeg = (r: number) => (r * 180) / Math.PI;
+  const stakeoutTarget = useMemo(() => {
+    const lat = Number(stakeoutLat);
+    const lon = Number(stakeoutLon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+    return { lat, lon };
+  }, [stakeoutLat, stakeoutLon]);
+
+  const stakeoutInfo = useMemo(() => {
+    if (!stakeoutTarget) return null;
+    const cur = averagedGps ?? (mapCenter ? { lat: mapCenter.lat, lon: mapCenter.lon } : null);
+    if (!cur) return null;
+    const R = 6371000;
+    const dLat = toRad(stakeoutTarget.lat - cur.lat);
+    const dLon = toRad(stakeoutTarget.lon - cur.lon);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(cur.lat)) * Math.cos(toRad(stakeoutTarget.lat)) * Math.sin(dLon / 2) ** 2;
+    const dist = 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    const y = Math.sin(dLon) * Math.cos(toRad(stakeoutTarget.lat));
+    const x =
+      Math.cos(toRad(cur.lat)) * Math.sin(toRad(stakeoutTarget.lat)) -
+      Math.sin(toRad(cur.lat)) * Math.cos(toRad(stakeoutTarget.lat)) * Math.cos(dLon);
+    const bearing = (toDeg(Math.atan2(y, x)) + 360) % 360;
+    return { dist, bearing };
+  }, [stakeoutTarget, averagedGps, mapCenter]);
+
 
   // Export handlers
   const handleDownloadDxf = () => {
@@ -1017,11 +1082,33 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
             Ambil rata-rata hingga 8 sampel GPS berbobot akurasi saat berdiri di patok lapangan agar koordinat lebih stabil.
           </p>
 
+          <div className="mt-2 flex items-center gap-2 text-[11px] text-slate-700">
+            <label htmlFor="survey-acc-threshold" className="font-semibold">Ambang akurasi (m):</label>
+            <input
+              id="survey-acc-threshold"
+              type="number"
+              min={1}
+              max={100}
+              step={1}
+              value={accThresholdM}
+              onChange={(e) => setAccThresholdM(Math.max(1, Number(e.target.value) || 15))}
+              className="h-7 w-16 rounded border border-slate-300 px-1.5 font-mono-num text-xs"
+            />
+            <span className="text-[10px] text-slate-500 hc-muted">
+              {gpsSamples.length > 0
+                ? `diterima ${acceptedSamples.length}/${gpsSamples.length}`
+                : 'belum ada sampel'}
+            </span>
+          </div>
+
           {averagedGps && (
             <div className="mt-2 space-y-2 rounded-md border border-sky-200 bg-sky-50/70 p-2 text-[11px] hc-surface">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-slate-700">
                   Sampel: <strong className="font-mono-num">{averagedGps.count}/8</strong>
+                  {averagedGps.rejected > 0 && (
+                    <span className="ml-1 text-[10px] text-amber-700">({averagedGps.rejected} ditolak)</span>
+                  )}
                 </span>
                 <span className="rounded border border-emerald-200 bg-white px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-emerald-700 hc-card">
                   Akurasi ±{averagedGps.bestAcc.toFixed(1)} m
@@ -1071,7 +1158,7 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
               <div className="max-h-24 overflow-y-auto space-y-0.5">
                 {surveyLog.slice(-6).map((r, i) => (
                   <div key={i} className="font-mono-num text-[10px] text-slate-600">
-                    {r.kind} · {r.lat.toFixed(5)}, {r.lon.toFixed(5)} (±{r.acc.toFixed(1)}m)
+                    {r.kind} · {r.lat.toFixed(5)}, {r.lon.toFixed(5)} (±{r.acc.toFixed(1)}m){r.heading !== null ? ` · ${r.heading.toFixed(0)}°` : ''}
                   </div>
                 ))}
               </div>
@@ -1087,6 +1174,14 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
               </button>
               <button
                 type="button"
+                onClick={handleExportSurveyGpx}
+                disabled={surveyLog.length === 0}
+                className="inline-flex min-h-[30px] flex-1 items-center justify-center rounded border border-slate-300 bg-white px-2 text-[10px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 hc-card"
+              >
+                Ekspor GPX
+              </button>
+              <button
+                type="button"
                 onClick={() => { setSurveyLog([]); onNotify('Log survei dibersihkan.', 'info'); }}
                 disabled={surveyLog.length === 0}
                 className="inline-flex min-h-[30px] items-center justify-center rounded border border-red-300 bg-red-50 px-2 text-[10px] font-semibold text-red-700 disabled:opacity-50"
@@ -1094,6 +1189,21 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
                 Bersihkan
               </button>
             </div>
+
+            <div className="mt-2 space-y-1.5 rounded-md border border-slate-200 bg-white p-2 text-[11px] hc-card">
+              <div className="font-semibold text-slate-800">Stakeout (Pandu ke Titik Target)</div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <input type="number" step="0.000001" placeholder="Lat target" value={stakeoutLat} onChange={(e) => setStakeoutLat(e.target.value)} className="h-8 rounded border border-slate-300 px-2 font-mono-num text-xs" />
+                <input type="number" step="0.000001" placeholder="Lon target" value={stakeoutLon} onChange={(e) => setStakeoutLon(e.target.value)} className="h-8 rounded border border-slate-300 px-2 font-mono-num text-xs" />
+              </div>
+              {stakeoutInfo && (
+                <div className="flex items-center justify-between rounded border border-emerald-200 bg-emerald-50 px-2 py-1 font-mono-num text-[11px] font-bold text-emerald-800 hc-card">
+                  <span>Jarak: {stakeoutInfo.dist.toFixed(1)} m</span>
+                  <span>Bearing: {stakeoutInfo.bearing.toFixed(0)}°</span>
+                </div>
+              )}
+            </div>
+
           </div>
         </div>
       )}
