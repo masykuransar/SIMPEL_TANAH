@@ -10,7 +10,7 @@ interface MobileBottomNavProps {
   onSelectStep: (step: FlowStep) => void;
 }
 
-export const MobileBottomNav: React.FC<SobileBottomNavProps> = ({
+export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   activeTab,
   currentStep,
   coreFilled,

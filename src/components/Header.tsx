@@ -7,6 +7,7 @@ import {
   Check,
   ChevronDown,
   Contrast,
+  Download,
   Eraser,
   FolderSearch,
   MapPin,
@@ -14,6 +15,7 @@ import {
   MessageSquare,
   RotateCcw,
   Scale,
+  Search,
   SlidersHorizontal,
   Sparkles,
   UserCog,
@@ -23,6 +25,7 @@ import {
 } from 'lucide-react';
 import type { FlowStep, FontScale, MainTabId } from '../types';
 import type { DummyPresetVariant } from '../logic/dummyData';
+import { FLOW_STEPS } from '../data/flowSteps';
 import { SERVICES } from '../data/services';
 
 interface HeaderProps {
@@ -41,14 +44,10 @@ interface HeaderProps {
   resetArmed: boolean;
   onResetClick: () => void;
   sketchPointCount: number;
+  onOpenPalette: () => void;
+  canInstall?: boolean;
+  onInstall?: () => void;
 }
-
-const STEPS: Array<{ step: FlowStep; label: string; shortLabel: string }> = [
-  { step: 1, label: 'Pilih Layanan', shortLabel: 'Layanan' },
-  { step: 2, label: 'Isi Data', shortLabel: 'Data' },
-  { step: 3, label: 'Cek Syarat', shortLabel: 'Syarat' },
-  { step: 4, label: 'Cetak', shortLabel: 'Cetak' },
-];
 
 type ToolTabId = 'tab-calc' | 'tab-catalog' | 'tab-sketch' | 'tab-3d';
 
@@ -102,6 +101,9 @@ export const Header: React.FC<HeaderProps> = ({
   resetArmed,
   onResetClick,
   sketchPointCount,
+  onOpenPalette,
+  canInstall = false,
+  onInstall,
 }) => {
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -185,7 +187,7 @@ export const Header: React.FC<HeaderProps> = ({
           aria-label="Langkah Pengajuan"
           className="hidden items-center gap-0.5 xl:gap-1 lg:flex"
         >
-          {STEPS.map((item, idx) => {
+          {FLOW_STEPS.map((item, idx) => {
             const isActive = activeTab === 'tab-form' && currentStep === item.step;
             const isDone = item.step === 2 && coreFilled === 6;
             return (
@@ -237,6 +239,21 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Right: Desktop Menus */}
         <div className="hidden shrink-0 items-center gap-1 xl:gap-1.5 lg:flex">
+          {/* Cari Cepat (Command Palette) */}
+          <button
+            type="button"
+            onClick={onOpenPalette}
+            title="Cari cepat layanan, alat, dan langkah (Ctrl+K)"
+            aria-label="Cari cepat layanan, alat, dan langkah"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 xl:px-2.5 2xl:px-3 hc-card"
+          >
+            <Search className="h-4 w-4 shrink-0 text-[var(--action-primary)]" aria-hidden="true" />
+            <span className="hidden 2xl:inline">Cari cepat</span>
+            <kbd className="font-mono-num hidden rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 2xl:inline">
+              Ctrl K
+            </kbd>
+          </button>
+
           {/* Alat Dropdown */}
           <div className="relative">
             <button
@@ -385,6 +402,25 @@ export const Header: React.FC<HeaderProps> = ({
                     {highContrast ? 'AKTIF' : 'MATI'}
                   </span>
                 </button>
+                {canInstall && onInstall && (
+                  <>
+                    <div className="my-3 border-t border-slate-200" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onInstall();
+                        setOpenMenu(null);
+                      }}
+                      className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-md border border-[var(--action-primary)] bg-white px-3 text-sm font-semibold text-[var(--action-primary)] transition-colors hover:bg-slate-50 hc-card"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Download className="h-4 w-4" aria-hidden="true" />
+                        <span>Pasang Aplikasi</span>
+                      </span>
+                      <span className="text-xs text-slate-600">Offline</span>
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -564,27 +600,54 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Mobile / Tablet Single Menu Button */}
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen((v) => !v)}
-          aria-expanded={mobileMenuOpen}
-          aria-label={mobileMenuOpen ? 'Tutup menu' : 'Buka menu'}
-          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 lg:hidden hc-card"
-        >
-          {mobileMenuOpen ? (
-            <X className="h-5 w-5" aria-hidden="true" />
-          ) : (
-            <Menu className="h-5 w-5" aria-hidden="true" />
-          )}
-          <span>Menu</span>
-        </button>
+        {/* Mobile / Tablet Controls */}
+        <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setOpenMenu(null);
+              onOpenPalette();
+            }}
+            aria-label="Cari cepat layanan atau alat"
+            title="Cari cepat (Ctrl+K)"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card"
+          >
+            <Search className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            aria-expanded={mobileMenuOpen}
+            aria-label={mobileMenuOpen ? 'Tutup menu' : 'Buka menu'}
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 hc-card"
+          >
+            {mobileMenuOpen ? (
+              <X className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            )}
+            <span>Menu</span>
+          </button>
+        </div>
       </div>
 
       {/* Mobile Slide-Down Menu Panel */}
       {mobileMenuOpen && (
         <div className="workspace-scroll max-h-[calc(100dvh-120px)] overflow-y-auto border-t border-slate-200 bg-white px-4 py-4 shadow-xl lg:hidden hc-surface">
           <div className="space-y-5">
+            {/* Cari Cepat */}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onOpenPalette();
+              }}
+              className="flex min-h-[48px] w-full items-center gap-2.5 rounded-md border border-slate-300 bg-slate-50 px-3 text-left text-sm font-semibold text-slate-800 hover:bg-slate-100 hc-card"
+            >
+              <Search className="h-4 w-4 shrink-0 text-[var(--action-primary)]" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">Cari cepat layanan, alat, langkah…</span>
+            </button>
             {/* Alat */}
             <div>
               <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600 hc-muted">
@@ -714,6 +777,19 @@ export const Header: React.FC<HeaderProps> = ({
                   <span>AAA</span>
                 </button>
               </div>
+              {canInstall && onInstall && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onInstall();
+                    setMobileMenuOpen(false);
+                  }}
+                  className="mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md border border-[var(--action-primary)] bg-[var(--action-primary)] px-3 text-sm font-semibold text-white hover:bg-[var(--action-primary-hover)] hc-active"
+                >
+                  <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Pasang Aplikasi (Bisa Offline)</span>
+                </button>
+              )}
             </div>
 
             {/* Petugas */}

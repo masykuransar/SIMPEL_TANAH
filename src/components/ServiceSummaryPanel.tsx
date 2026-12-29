@@ -1,6 +1,17 @@
 import React from 'react';
-import { CheckCircle2, ChevronRight, Compass, FileText, MapPin, Search } from 'lucide-react';
-import type { ResolvedServiceConfig } from '../types';
+import {
+  Calculator,
+  CheckCircle2,
+  ChevronRight,
+  ClipboardCheck,
+  Clock,
+  Compass,
+  FileText,
+  MapPin,
+  Search,
+} from 'lucide-react';
+import type { FlowStep, ResolvedServiceConfig } from '../types';
+import { FLOW_STEPS } from '../data/flowSteps';
 import { isMapEnabledService, SERVICE_SCHEMES, SERVICES } from '../data/services';
 
 interface ServiceSummaryPanelProps {
@@ -11,6 +22,9 @@ interface ServiceSummaryPanelProps {
   onOpenWizard: () => void;
   onNextStep: () => void;
   onOpenMobilePicker?: () => void;
+  onOpenCalculator?: () => void;
+  onOpenMap?: () => void;
+  onSelectStep?: (step: FlowStep) => void;
 }
 
 export const ServiceSummaryPanel: React.FC<ServiceSummaryPanelProps> = ({
@@ -21,6 +35,9 @@ export const ServiceSummaryPanel: React.FC<ServiceSummaryPanelProps> = ({
   onOpenWizard,
   onNextStep,
   onOpenMobilePicker,
+  onOpenCalculator,
+  onOpenMap,
+  onSelectStep,
 }) => {
   const srv = resolved.service;
   const schemeDef = SERVICE_SCHEMES[srv.id];
@@ -28,20 +45,23 @@ export const ServiceSummaryPanel: React.FC<ServiceSummaryPanelProps> = ({
 
   return (
     <section className="workspace-scroll h-full overflow-y-auto bg-[#f4f5f7] p-4 pb-24 lg:p-6 lg:pb-8 hc-surface">
-      <div className="mx-auto max-w-2xl space-y-4">
+      <div className="mx-auto max-w-3xl space-y-4">
         {/* Step Heading */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-start gap-3 sm:gap-4">
           <span
             aria-hidden="true"
-            className="font-mono-num flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-[var(--action-primary)] text-lg font-bold text-[#f3d17c]"
+            className="font-mono-num flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[var(--action-primary)] text-xl font-bold text-[#f3d17c] shadow-sm"
           >
             1
           </span>
-          <div>
-            <h1 className="text-lg font-bold leading-tight text-slate-900 sm:text-xl">
+          <div className="min-w-0">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#8a6412] hc-muted">
+              Langkah 1 dari 4
+            </p>
+            <h1 className="mt-0.5 text-2xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-[28px]">
               Pilih Layanan Pertanahan
             </h1>
-            <p className="text-sm text-slate-600 hc-muted">
+            <p className="mt-1 text-sm text-slate-600 hc-muted sm:text-[15px]">
               Pastikan layanan dan skema sudah tepat sebelum mengisi formulir.
             </p>
           </div>
@@ -101,17 +121,6 @@ export const ServiceSummaryPanel: React.FC<ServiceSummaryPanelProps> = ({
                 </dt>
                 <dd className="font-semibold text-slate-900">{resolved.tujuanSurat}</dd>
               </div>
-              <div className="flex flex-col gap-0.5 pt-2.5 sm:flex-row sm:gap-3">
-                <dt className="w-36 shrink-0 font-semibold text-slate-600 hc-muted">
-                  Paket Otomatis
-                </dt>
-                <dd className="inline-flex items-center gap-1.5 text-slate-800">
-                  <FileText className="h-4 w-4 shrink-0 text-[var(--action-primary)]" aria-hidden="true" />
-                  <span>
-                    Surat Permohonan, Ceklis Loket, dan <strong>{companionCount}</strong> surat pendamping
-                  </span>
-                </dd>
-              </div>
             </dl>
 
             {/* Scheme Selector with Immediate Consequence Box (§8.3) */}
@@ -150,7 +159,7 @@ export const ServiceSummaryPanel: React.FC<ServiceSummaryPanelProps> = ({
             <span className="text-xs text-slate-600 hc-muted">
               {coreFilled > 0
                 ? `Draf tersimpan: ${coreFilled}/6 data inti sudah terisi.`
-                : `${resolved.requirements.length} syarat loket siap dicek di langkah 3.`}
+                : 'Draf tersimpan otomatis di perangkat ini.'}
             </span>
             <button
               type="button"
@@ -163,7 +172,7 @@ export const ServiceSummaryPanel: React.FC<ServiceSummaryPanelProps> = ({
           </div>
         </div>
 
-        {/* Wizard Helper Card */}
+        {/* Wizard Helper Card (tetap terlihat di atas ringkasan) */}
         <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between hc-card">
           <div>
             <div className="text-sm font-bold text-slate-900">
@@ -182,6 +191,134 @@ export const ServiceSummaryPanel: React.FC<ServiceSummaryPanelProps> = ({
             <span>Pakai Asisten</span>
           </button>
         </div>
+
+        {/* Ringkasan Cepat Paket Layanan (satu-satunya tempat info syarat & berkas) */}
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <div className="rounded-lg border border-slate-200 bg-white p-2.5 sm:p-3.5 hc-card">
+            <div className="flex items-start gap-1 text-[10px] font-bold uppercase leading-tight tracking-wide text-slate-600 hc-muted sm:items-center sm:gap-1.5 sm:text-[11px]">
+              <Clock className="mt-px h-3 w-3 shrink-0 text-[var(--action-primary)] sm:mt-0 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+              <span>Perkiraan Waktu</span>
+            </div>
+            <p className="mt-1 text-xs font-bold leading-snug text-slate-900 sm:mt-1.5 sm:text-sm">
+              {resolved.sla}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-2.5 sm:p-3.5 hc-card">
+            <div className="flex items-start gap-1 text-[10px] font-bold uppercase leading-tight tracking-wide text-slate-600 hc-muted sm:items-center sm:gap-1.5 sm:text-[11px]">
+              <ClipboardCheck className="mt-px h-3 w-3 shrink-0 text-[var(--action-primary)] sm:mt-0 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+              <span>Syarat Loket</span>
+            </div>
+            <p className="font-mono-num mt-1 text-xs font-bold leading-snug text-slate-900 sm:mt-1.5 sm:text-sm">
+              {resolved.requirements.length} syarat
+            </p>
+            <p className="mt-0.5 hidden text-xs text-slate-600 hc-muted sm:block">
+              Siap dicek di langkah 3.
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-2.5 sm:p-3.5 hc-card">
+            <div className="flex items-start gap-1 text-[10px] font-bold uppercase leading-tight tracking-wide text-slate-600 hc-muted sm:items-center sm:gap-1.5 sm:text-[11px]">
+              <FileText className="mt-px h-3 w-3 shrink-0 text-[var(--action-primary)] sm:mt-0 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+              <span>Berkas Otomatis</span>
+            </div>
+            <p className="font-mono-num mt-1 text-xs font-bold leading-snug text-slate-900 sm:mt-1.5 sm:text-sm">
+              {2 + companionCount} dokumen
+            </p>
+            <p className="mt-0.5 hidden text-xs text-slate-600 hc-muted sm:block">
+              {companionCount > 0
+                ? `Permohonan, ceklis, ${companionCount} pendamping.`
+                : 'Permohonan dan ceklis loket.'}
+            </p>
+          </div>
+        </div>
+
+        {/* Pintasan Cepat */}
+        {(onOpenCalculator || onOpenMap) && (
+          <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
+            <div className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-600 hc-muted">
+              Pintasan
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {onOpenCalculator && (
+                <button
+                  type="button"
+                  onClick={onOpenCalculator}
+                  className="flex min-h-[44px] items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 text-left text-sm font-semibold text-slate-800 transition-colors hover:border-slate-300 hover:bg-slate-100 hc-card"
+                >
+                  <Calculator
+                    className="h-4 w-4 shrink-0 text-[var(--action-primary)]"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 flex-1">Hitung PNBP, pajak &amp; TAK</span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+                </button>
+              )}
+              {onOpenMap && (
+                <button
+                  type="button"
+                  onClick={onOpenMap}
+                  className="flex min-h-[44px] items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 text-left text-sm font-semibold text-slate-800 transition-colors hover:border-slate-300 hover:bg-slate-100 hc-card"
+                >
+                  <MapPin
+                    className="h-4 w-4 shrink-0 text-[var(--action-primary)]"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 flex-1">Buka peta &amp; sketsa bidang</span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Peta Alur 4 Langkah */}
+        {onSelectStep && (
+          <div className="rounded-lg border border-slate-200 bg-white p-4 hc-card">
+            <div className="mb-3 text-[11px] font-bold uppercase tracking-wide text-slate-600 hc-muted">
+              Alur Pengajuan
+            </div>
+            <ol className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+              {FLOW_STEPS.map((item) => {
+                const active = item.step === 1;
+                return (
+                  <li key={item.step}>
+                    <button
+                      type="button"
+                      onClick={() => onSelectStep(item.step)}
+                      aria-current={active ? 'step' : undefined}
+                      className={`flex h-full min-h-[64px] w-full items-start gap-2.5 rounded-md border p-3 text-left transition-colors ${
+                        active
+                          ? 'border-[var(--action-primary)] bg-[var(--action-primary)] text-white hc-active'
+                          : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-300 hover:bg-slate-100 hc-card'
+                      }`}
+                    >
+                      <span
+                        className={`font-mono-num mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs font-bold ${
+                          active
+                            ? 'bg-[#f3d17c] text-[var(--action-primary)]'
+                            : 'border border-slate-300 bg-white text-slate-700'
+                        }`}
+                      >
+                        {item.step}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-bold leading-tight">
+                          {item.shortLabel}
+                        </span>
+                        <span
+                          className={`mt-0.5 block text-xs leading-snug ${
+                            active ? 'text-slate-200' : 'text-slate-600'
+                          }`}
+                        >
+                          {item.description}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        )}
 
         <p className="text-center text-xs text-slate-600 hc-muted">
           Anjungan Mandiri {SERVICES.length} Layanan Pertanahan Indonesia.

@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, PanelLeftClose, Search, Sparkles, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ChevronDown, ChevronRight, Clock, PanelLeftClose, Search, Sparkles, X } from 'lucide-react';
 import {
   getServiceById,
   POPULAR_SERVICE_IDS,
@@ -13,6 +13,22 @@ interface ServiceNavigatorProps {
   onClose?: () => void;
 }
 
+const RECENT_SERVICES_KEY = 'sahabat_tanah_recent_services';
+const MAX_RECENT_SERVICES = 4;
+
+const readRecentServices = (): string[] => {
+  try {
+    const raw = localStorage.getItem(RECENT_SERVICES_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((id): id is string => typeof id === 'string' && Boolean(getServiceById(id)))
+      .slice(0, MAX_RECENT_SERVICES);
+  } catch {
+    return [];
+  }
+};
+
 export const ServiceNavigator: React.FC<ServiceNavigatorProps> = ({
   activeServiceId,
   onSelectService,
@@ -20,6 +36,41 @@ export const ServiceNavigator: React.FC<ServiceNavigatorProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [recentIds, setRecentIds] = useState<string[]>(readRecentServices);
+
+  // Simpan riwayat layanan yang terakhir dibuka di perangkat ini.
+  useEffect(() => {
+    setRecentIds((prev) => {
+      if (prev[0] === activeServiceId) return prev;
+      const next = [activeServiceId, ...prev.filter((id) => id !== activeServiceId)]
+        .filter((id, index, list) => list.indexOf(id) === index)
+        .slice(0, MAX_RECENT_SERVICES);
+      try {
+        localStorage.setItem(RECENT_SERVICES_KEY, JSON.stringify(next));
+      } catch {
+        // Abaikan bila penyimpanan perangkat penuh atau diblokir.
+      }
+      return next;
+    });
+  }, [activeServiceId]);
+
+  const recentServices = useMemo(
+    () =>
+      recentIds
+        .filter((id) => id !== activeServiceId)
+        .map((id) => getServiceById(id))
+        .filter((srv): srv is NonNullable<typeof srv> => Boolean(srv)),
+    [recentIds, activeServiceId]
+  );
+
+  // Sembunyikan layanan populer yang sudah tampil di "Terakhir Dibuka".
+  const popularServiceIds = useMemo(
+    () =>
+      POPULAR_SERVICE_IDS.filter(
+        (id) => !recentServices.some((srv) => srv.id === id)
+      ),
+    [recentServices]
+  );
 
   const normalizedQuery = query.trim().toLowerCase();
 
@@ -53,9 +104,9 @@ export const ServiceNavigator: React.FC<ServiceNavigatorProps> = ({
       {/* Search Header */}
       <div className="border-b border-slate-200 bg-slate-50/70 p-3 hc-surface">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-slate-800 hc-muted">
+          <p className="text-sm font-bold text-slate-800 hc-muted">
             Daftar Layanan ({SERVICES.length})
-          </h2>
+          </p>
           <div className="flex items-center gap-1.5">
             {normalizedQuery && (
               <span className="font-mono-num text-xs font-semibold text-slate-700">
@@ -100,15 +151,41 @@ export const ServiceNavigator: React.FC<ServiceNavigatorProps> = ({
           )}
         </div>
 
+        {/* Riwayat Layanan Terakhir (tersimpan di perangkat) */}
+        {!normalizedQuery && recentServices.length > 0 && (
+          <div className="mt-3">
+            <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600 hc-muted">
+              <Clock className="h-3.5 w-3.5 text-[var(--action-primary)]" aria-hidden="true" />
+              <span>Terakhir Dibuka</span>
+            </div>
+            <div className="grid grid-cols-1 gap-1.5">
+              {recentServices.map((srv) => (
+                <button
+                  key={`recent-${srv.id}`}
+                  type="button"
+                  onClick={() => onSelectService(srv.id)}
+                  className="flex min-h-[44px] w-full items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 text-left text-sm font-medium text-slate-800 transition-colors hover:border-slate-300 hover:bg-slate-100 hc-card"
+                  title={`${srv.id.toUpperCase()} - ${srv.name}`}
+                >
+                  <span className="font-mono-num w-8 shrink-0 text-xs font-bold uppercase text-slate-600">
+                    {srv.id}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{srv.name.split('(')[0].trim()}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Popular Services Quick-Pick */}
-        {!normalizedQuery && (
+        {!normalizedQuery && popularServiceIds.length > 0 && (
           <div className="mt-3">
             <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600 hc-muted">
               <Sparkles className="h-3.5 w-3.5 text-[#9a6f14]" aria-hidden="true" />
               <span>Layanan Populer</span>
             </div>
             <div className="grid grid-cols-1 gap-1.5">
-              {POPULAR_SERVICE_IDS.map((id) => {
+              {popularServiceIds.map((id) => {
                 const srv = getServiceById(id);
                 const active = id === activeServiceId;
                 const cleanTitle = srv.name.split('(')[0].trim();

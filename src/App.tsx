@@ -1,5 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, ChevronLeft, Info, AlertTriangle, Loader2, X } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, Info, AlertTriangle, WifiOff, X } from 'lucide-react';
 import type {
   AppState,
   FlowStep,
@@ -12,6 +12,7 @@ import type {
   TakSnapshot,
   ToastItem,
 } from './types';
+import { getFlowStepDef } from './data/flowSteps';
 import { getServiceById, MAP_SERVICE_PROFILES, SERVICES } from './data/services';
 import {
   createDefaultForm,
@@ -33,6 +34,8 @@ import { SmartFormPane } from './components/SmartFormPane';
 import { DocumentPreviewPane } from './components/DocumentPreviewPane';
 import { GlossaryModal, ResetConfirmModal, WizardModal } from './components/Modals';
 import { MobileBottomNav } from './components/MobileBottomNav';
+import { CommandPalette } from './components/CommandPalette';
+import { TabSkeleton } from './components/TabSkeleton';
 
 const CalculatorTab = React.lazy(() =>
   import('./components/CalculatorTab').then((m) => ({ default: m.CalculatorTab }))
@@ -128,12 +131,10 @@ class LazyTabErrorBoundary extends React.Component<LazyBoundaryProps, LazyBounda
   }
 }
 
-const STEP_LABELS: Record<FlowStep, string> = {
-  1: 'Pilih Layanan',
-  2: 'Isi Data',
-  3: 'Cek Syarat',
-  4: 'Cetak',
-};
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform?: string }>;
+}
 
 export default function App() {
   const [state, setState] = useState<AppState>(() => loadPersistedState());
@@ -163,6 +164,13 @@ export default function App() {
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastSeqRef = useRef(1);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine
+  );
+  const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const lastFocusedRouteRef = useRef<string | null>(null);
 
   const notify = useCallback(
     (msg: string, type: ToastItem['type'] = 'info') => {
@@ -174,6 +182,95 @@ export default function App() {
     },
     []
   );
+
+  // PWA: dialog pemasangan aplikasi + indikator status jaringan.
+  useEffect(() => {
+    const handleBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallEvent(e as BeforeInstallPromptEvent);
+    };
+    const handleInstalled = () => {
+      setInstallEvent(null);
+      notify('Aplikasi berhasil dipasang. Buka dari layar utama, bisa tanpa internet.', 'success');
+    };
+    const handleOnline = () => {
+      setIsOnline(true);
+      notify('Kembali online. Semua fitur tersedia lagi.', 'success');
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      notify('Anda sedang offline. Data tetap tersimpan di perangkat ini.', 'warning');
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    window.addEventListener('appinstalled', handleInstalled);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      window.removeEventListener('appinstalled', handleInstalled);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [notify]);
+
+  const handleInstall = useCallback(async () => {
+    if (!installEvent) return;
+    try {
+      await installEvent.prompt();
+      const choice = await installEvent.userChoice;
+      if (choice.outcome === 'accepted') {
+        setInstallEvent(null);
+      }
+    } catch {
+      // Dialog pemasangan ditolak atau tidak tersedia.
+    }
+  }, [installEvent]);
+
+  const handleOpenPalette = useCallback(() => setPaletteOpen(true), []);
+  const handleClosePalette = useCallback(() => setPaletteOpen(false), []);
+  const handleToggleHighContrast = useCallback(() => setHighContrast((v) => !v), []);
+
+  // Ctrl/Cmd+K membuka pencarian cepat dari mana saja, termasuk saat fokus di input.
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // Judul tab mengikuti langkah/tab aktif; konten utama menerima fokus untuk pembaca layar.
+  useEffect(() => {
+    const tabTitles: Partial<Record<MainTabId, string>> = {
+      'tab-calc': 'Simulasi PNBP, Pajak & TAK',
+      'tab-catalog': `Katalog ${SERVICES.length} Layanan`,
+      'tab-sketch': 'Peta & Sketsa Bidang',
+      'tab-3d': 'Visualisasi 3D Bidang',
+      'tab-kamus': 'Kamus Pertanahan',
+      'tab-sengketa': 'Ruang Hukum & Pengaduan',
+      'tab-feedback': 'Wall Masukan Publik',
+    };
+    const label =
+      activeTab === 'tab-form'
+        ? getFlowStepDef(currentStep).label
+        : tabTitles[activeTab] || 'Beranda';
+    document.title = `${label} — Sahabat Tanah`;
+  }, [activeTab, currentStep]);
+
+  // Pindahkan fokus ke konten utama hanya setelah pindah langkah/tab, bukan saat muat pertama.
+  useEffect(() => {
+    const routeKey = `${activeTab}:${currentStep}`;
+    if (lastFocusedRouteRef.current === null) {
+      lastFocusedRouteRef.current = routeKey;
+      return;
+    }
+    if (lastFocusedRouteRef.current === routeKey) return;
+    lastFocusedRouteRef.current = routeKey;
+    mainRef.current?.focus({ preventScroll: true });
+  }, [activeTab, currentStep]);
 
   // Sync accessibility classes on <html>
   useEffect(() => {
@@ -542,6 +639,12 @@ export default function App() {
 
   return (
     <div className="min-h-screen w-full overflow-x-clip bg-[#f4f5f7] text-slate-900 hc-surface">
+      <a
+        href="#main-content"
+        className="no-print sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[80] focus:rounded-md focus:bg-[var(--action-primary)] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-white"
+      >
+        Lewati ke konten utama
+      </a>
       <Header
         activeTab={activeTab}
         currentStep={currentStep}
@@ -554,13 +657,35 @@ export default function App() {
         fontScale={fontScale}
         onFontScaleChange={setFontScale}
         highContrast={highContrast}
-        onToggleHighContrast={() => setHighContrast((v) => !v)}
+        onToggleHighContrast={handleToggleHighContrast}
         resetArmed={resetModalOpen}
         onResetClick={handleResetClick}
         sketchPointCount={state.sketch.points.length}
+        onOpenPalette={handleOpenPalette}
+        canInstall={Boolean(installEvent)}
+        onInstall={handleInstall}
       />
 
-      <main className="mx-auto max-w-[1680px]">
+      {!isOnline && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="no-print flex items-center justify-center gap-2 border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-xs font-semibold text-amber-950 sm:text-sm"
+        >
+          <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            Mode offline: data tetap tersimpan di perangkat ini. Peta, elevasi, dan data daring
+            mungkin belum tersedia.
+          </span>
+        </div>
+      )}
+
+      <main
+        id="main-content"
+        ref={mainRef}
+        tabIndex={-1}
+        className="mx-auto max-w-[1680px] outline-none"
+      >
         {/* Back bar when viewing a tool from the Alat menu */}
         {activeTab !== 'tab-form' && (
           <div className="no-print flex h-12 items-center border-b border-slate-200 bg-white px-4 hc-surface">
@@ -571,7 +696,7 @@ export default function App() {
             >
               <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
-                Kembali ke Langkah {returnStep}: {STEP_LABELS[returnStep]}
+                Kembali ke Langkah {returnStep}: {getFlowStepDef(returnStep).label}
               </span>
             </button>
           </div>
@@ -607,6 +732,9 @@ export default function App() {
                 onOpenWizard={() => setWizardOpen(true)}
                 onNextStep={() => setCurrentStep(2)}
                 onOpenMobilePicker={() => setMobilePickingService(true)}
+                onOpenCalculator={() => handleOpenTool('tab-calc')}
+                onOpenMap={() => handleOpenMapForService(state.activeServiceId)}
+                onSelectStep={handleSelectStep}
               />
             </div>
           </div>
@@ -694,14 +822,7 @@ export default function App() {
             fallbackLabel="Kembali ke Alur Utama"
             onFallback={() => handleSelectStep(returnStep)}
           >
-            <Suspense
-              fallback={
-                <div className="flex h-[calc(100vh-112px)] items-center justify-center bg-[#f4f5f7] text-sm font-semibold text-slate-700 hc-surface">
-                  <Loader2 className="mr-2 h-5 w-5 animate-spin text-[var(--action-primary)]" aria-hidden="true" />
-                  <span>Menyiapkan Kalkulator PNBP &amp; TAK...</span>
-                </div>
-              }
-            >
+            <Suspense fallback={<TabSkeleton title="Kalkulator PNBP & TAK" />}>
               <CalculatorTab
                 state={state}
                 onUpdateTakSnapshot={handleUpdateTakSnapshot}
@@ -720,14 +841,7 @@ export default function App() {
             fallbackLabel="Kembali ke Alur Utama"
             onFallback={() => handleSelectStep(returnStep)}
           >
-            <Suspense
-              fallback={
-                <div className="flex h-[calc(100vh-112px)] items-center justify-center bg-[#f4f5f7] text-sm font-semibold text-slate-700 hc-surface">
-                  <Loader2 className="mr-2 h-5 w-5 animate-spin text-[var(--action-primary)]" aria-hidden="true" />
-                  <span>Menyiapkan Katalog {SERVICES.length} Layanan...</span>
-                </div>
-              }
-            >
+            <Suspense fallback={<TabSkeleton title={`Katalog ${SERVICES.length} Layanan`} />}>
               <CatalogTab
                 activeServiceId={state.activeServiceId}
                 onSelectService={handleSelectService}
@@ -744,14 +858,7 @@ export default function App() {
             fallbackLabel="Kembali ke Alur Utama"
             onFallback={() => handleSelectStep(returnStep)}
           >
-            <Suspense
-              fallback={
-                <div className="flex h-[calc(100vh-112px)] items-center justify-center bg-[#f4f5f7] text-sm font-semibold text-slate-700 hc-surface">
-                  <Loader2 className="mr-2 h-5 w-5 animate-spin text-[var(--action-primary)]" aria-hidden="true" />
-                  <span>Menyiapkan Peta Sketsa Bidang 2D...</span>
-                </div>
-              }
-            >
+            <Suspense fallback={<TabSkeleton title="Peta Sketsa Bidang 2D" />}>
               <SketchMapTab
                 state={state}
                 onUpdateSketch={handleUpdateSketch}
@@ -772,17 +879,7 @@ export default function App() {
             onFallback={() => handleOpenTool('tab-sketch')}
             dark
           >
-            <Suspense
-              fallback={
-                <div className="flex h-[calc(100vh-112px)] items-center justify-center bg-[#0f172a] text-sm font-semibold text-slate-200">
-                  <Loader2
-                    className="mr-2 h-5 w-5 animate-spin text-amber-400"
-                    aria-hidden="true"
-                  />
-                  <span>Menyiapkan Visualisasi 3D Bidang...</span>
-                </div>
-              }
-            >
+            <Suspense fallback={<TabSkeleton title="Visualisasi 3D Bidang" dark />}>
               <Parcel3DTab
                 state={state}
                 onOpen2DMap={() => handleOpenTool('tab-sketch')}
@@ -799,17 +896,7 @@ export default function App() {
             fallbackLabel="Kembali ke Alur Utama"
             onFallback={() => handleSelectStep(returnStep)}
           >
-            <Suspense
-              fallback={
-                <div className="flex h-[calc(100vh-112px)] items-center justify-center bg-[#f4f5f7] text-sm font-semibold text-slate-700 hc-surface">
-                  <Loader2
-                    className="mr-2 h-5 w-5 animate-spin text-[var(--action-primary)]"
-                    aria-hidden="true"
-                  />
-                  <span>Menyiapkan Kamus Pertanahan...</span>
-                </div>
-              }
-            >
+            <Suspense fallback={<TabSkeleton title="Kamus Pertanahan" />}>
               <KamusTab onNotify={notify} />
             </Suspense>
           </LazyTabErrorBoundary>
@@ -822,17 +909,7 @@ export default function App() {
             fallbackLabel="Kembali ke Alur Utama"
             onFallback={() => handleSelectStep(returnStep)}
           >
-            <Suspense
-              fallback={
-                <div className="flex h-[calc(100vh-112px)] items-center justify-center bg-[#f4f5f7] text-sm font-semibold text-slate-700 hc-surface">
-                  <Loader2
-                    className="mr-2 h-5 w-5 animate-spin text-[var(--action-primary)]"
-                    aria-hidden="true"
-                  />
-                  <span>Menyiapkan Ruang Hukum &amp; Pengaduan...</span>
-                </div>
-              }
-            >
+            <Suspense fallback={<TabSkeleton title="Ruang Hukum & Pengaduan" />}>
               <RuangHukumTab
                 form={state.form}
                 onNotify={notify}
@@ -853,14 +930,7 @@ export default function App() {
             fallbackLabel="Kembali ke Alur Utama"
             onFallback={() => handleSelectStep(returnStep)}
           >
-            <Suspense
-              fallback={
-                <div className="flex h-[calc(100vh-112px)] items-center justify-center bg-[#f4f5f7] text-sm font-semibold text-slate-700 hc-surface">
-                  <Loader2 className="mr-2 h-5 w-5 animate-spin text-[var(--action-primary)]" aria-hidden="true" />
-                  <span>Menyiapkan Wall Masukan Publik...</span>
-                </div>
-              }
-            >
+            <Suspense fallback={<TabSkeleton title="Wall Masukan Publik" />}>
               <FeedbackWallTab highContrast={highContrast} onNotify={notify} />
             </Suspense>
           </LazyTabErrorBoundary>
@@ -892,6 +962,18 @@ export default function App() {
         pointCount={state.sketch.points.length}
         onCancel={() => setResetModalOpen(false)}
         onConfirm={handleConfirmReset}
+      />
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={handleClosePalette}
+        onSelectService={handleSelectService}
+        onOpenTool={handleOpenTool}
+        onSelectStep={handleSelectStep}
+        onFontScaleChange={setFontScale}
+        onToggleHighContrast={handleToggleHighContrast}
+        canInstall={Boolean(installEvent)}
+        onInstall={handleInstall}
       />
 
       {/* Non-intrusive Toast Stack */}
