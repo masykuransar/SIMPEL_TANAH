@@ -85,6 +85,7 @@ import { copyTextReliable, triggerDownload } from '../logic/exporters';
 import shp from 'shpjs';
 import { parseLuasToM2 } from '../logic/serviceResolver';
 import { extractCoordsFromPhoto } from '../logic/photoGeotag';
+import { GeotagPhotoTool } from './GeotagPhotoTool';
 
 interface SketchMapTabProps {
   state: AppState;
@@ -3280,6 +3281,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                   <Camera className="h-3.5 w-3.5" />
                   <span>Kamera Geotag</span>
                 </button>
+                <GeotagPhotoTool onNotify={onNotify} />
                 <input
                   ref={uploadRef}
                   type="file"
