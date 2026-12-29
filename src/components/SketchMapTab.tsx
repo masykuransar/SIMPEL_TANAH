@@ -249,6 +249,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
   const svgRef = useRef<SVGSVGElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
   const photoRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
 
   // Leaflet refs
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -1240,6 +1241,51 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
         `${found.length} patok ditambahkan dari foto geotagging (EXIF: ${fromExif}, OCR: ${fromOcr}).`,
         'success'
       );
+    }
+  };
+
+  const handleCameraCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    e.target.value = '';
+    const found: SketchPoint[] = [];
+    for (const file of files) {
+      let result = await extractCoordsFromPhoto(file);
+      let sourceLabel = result ? (result.source === 'exif' ? 'EXIF' : 'OCR') : '';
+      if (!result) {
+        // Fallback to device GPS for camera captures without embedded coordinates.
+        try {
+          const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+              enableHighAccuracy: true,
+              timeout: 8000,
+            })
+          );
+          result = { lat: pos.coords.latitude, lon: pos.coords.longitude, source: 'ocr' };
+          sourceLabel = 'GPS perangkat';
+        } catch {
+          result = null;
+        }
+      }
+      if (result) {
+        found.push({ x: result.lon, y: result.lat });
+        onNotify(
+          `${file.name}: ${result.lat.toFixed(6)}, ${result.lon.toFixed(6)} (${sourceLabel}).`,
+          'success'
+        );
+      } else {
+        onNotify(`${file.name}: koordinat tidak terdeteksi.`, 'warning');
+      }
+    }
+    if (found.length > 0) {
+      onUpdateSketch((prev) => ({
+        ...prev,
+        mode: 'geo',
+        points: [...prev.points, ...found],
+        subParcels: [],
+        rasterDataUrl: '',
+      }));
+      onNotify(`${found.length} patok ditambahkan dari foto kamera.`, 'success');
     }
   };
 
@@ -3199,6 +3245,14 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                   <Camera className="h-3.5 w-3.5" />
                   <span>Foto Geotagging</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => cameraRef.current?.click()}
+                  className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hc-card"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  <span>Kamera Geotag</span>
+                </button>
                 <input
                   ref={uploadRef}
                   type="file"
@@ -3212,6 +3266,14 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                   accept="image/*"
                   multiple
                   onChange={handlePhotoGeotag}
+                  className="hidden"
+                />
+                <input
+                  ref={cameraRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handleCameraCapture}
                   className="hidden"
                 />
               </div>
