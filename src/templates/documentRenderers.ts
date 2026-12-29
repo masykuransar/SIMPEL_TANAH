@@ -2574,61 +2574,87 @@ function renderDaftarPerolehan18(d: TemplateData): string {
 }
 
 function renderPelepasanHakIxf(d: TemplateData): string {
-  const lokasiFull = [
-    d.lokasiTanah || '........................',
-    d.kelurahan ? `Kel. ${d.kelurahan}` : 'Kel. ............',
-    d.kecamatan ? `Kec. ${d.kecamatan}` : 'Kec. ............',
-    d.kabKota || 'Kota Bitung',
-    d.provinsi || 'Provinsi Sulawesi Utara',
-  ].join(', ');
+  const isBh = Boolean(d.raw?.namaBH?.trim());
+  const kabLabel = d.kabKota || 'Kab./Kota ........................';
+  const provLabel = d.provinsi || '........................';
+  const kotaLabel = d.shortCity || '........................';
+  const pbtText =
+    d.noPbt || d.tglPbt
+      ? `Tgl. ${d.tglPbt || '..........'} Nomor ${d.noPbt || '..............'}`
+      : 'Tgl. .......... Nomor ..............';
 
   return `
     <div>
-      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Lampiran IX.F Permen ATR/BPN Nomor 18 Tahun 2021 jo. Pasal 20 ayat (1) huruf b Permen 5/2025 jo. 9/2025</div>
+      <div style="text-align:right;font-size:8.5pt;font-style:italic;margin-bottom:4px;">Lampiran IX.F Permen ATR/BPN Nomor 18 Tahun 2021 (Pasal 183) jo. Pasal 19A Permen 2/2025 &amp; Pasal 20 ayat (1) huruf b Permen 5/2025 jo. 9/2025</div>
       <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:3px;">
         SURAT PERNYATAAN PELEPASAN HAK ATAS TANAH / HAK PENGELOLAAN *)
       </div>
-      <div style="text-align:center;font-size:9pt;margin-bottom:14px;">
-        (Format Resmi Lampiran IX.F Permen ATR/Kepala BPN Nomor 18 Tahun 2021)
+      <div style="text-align:center;font-size:9pt;margin-bottom:12px;">
+        (Format Resmi Lampiran IX.F Permen ATR/Kepala BPN Nomor 18 Tahun 2021 — hal. 974–975)
       </div>
-      <p style="text-align:justify;">
+      <p style="text-align:justify;font-size:9.5pt;">
         Yang bertanda tangan di bawah ini <strong>${valOrDots(d.raw?.nama)}</strong>, bertempat tinggal di ${valOrDots(d.raw?.alamat)}, dalam hal ini bertindak untuk dan atas nama <strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong>, dengan ini menyatakan melepaskan Hak Pengelolaan / Hak Milik / Hak Guna Usaha / Hak Guna Bangunan / Hak Pakai *) kepada Negara dengan keterangan sebagai berikut:
       </p>
-      <p style="margin:8px 0 4px 0;"><strong>A. MENGENAI DIRI PEMOHON</strong></p>
-      <table style="width:96%;border-collapse:collapse;margin:0 0 8px 12px;">
-        <tr><td style="width:36%;">1. Nama Lengkap / Badan Hukum</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.namaBH || d.raw?.nama)}</strong></td></tr>
-        <tr><td>2. NIK / Akta Pendirian</td><td>:</td><td>${valOrDots(d.raw?.nik || d.raw?.noDokPendukung)}</td></tr>
-        <tr><td>3. Pekerjaan / Jabatan</td><td>:</td><td>${valOrDots(d.raw?.jabatan || d.raw?.pekerjaan)}</td></tr>
-        <tr><td>4. Alamat / Domisili</td><td>:</td><td>${valOrDots(d.raw?.alamat)}</td></tr>
+      <p style="margin:7px 0 3px 0;font-size:9.5pt;"><strong>A. URAIAN MENGENAI PEMOHON *)</strong></p>
+      <table style="width:96%;border-collapse:collapse;margin:0 0 7px 12px;font-size:9.3pt;">
+        ${
+          isBh
+            ? `<tr><td style="width:38%;">a. Nama Badan Hukum / Instansi</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.namaBH)}</strong> (diwakili: ${valOrDots(d.raw?.nama)} / ${valOrDots(d.raw?.jabatan, 'Pengurus')})</td></tr>
+               <tr><td>b. Domisili / Tempat Kedudukan</td><td>:</td><td>${valOrDots(d.raw?.alamat)}</td></tr>
+               <tr><td>c. Akta Pendirian / Perubahan</td><td>:</td><td>${d.aktaBh || valOrDots(d.raw?.noDokPendukung, '........................................')}</td></tr>
+               <tr><td>d. Pengesahan / Persetujuan AHU</td><td>:</td><td>${d.noAhu || '........................................'}</td></tr>
+               <tr><td>e. NIB / TDP</td><td>:</td><td>${valOrDots(d.raw?.nib, '........................')}</td></tr>
+               <tr><td>f. Bidang Usaha / Peraturan Pendirian</td><td>:</td><td>${d.kbli || d.rencanaKegiatan || '........................................'}</td></tr>`
+            : `<tr><td style="width:38%;">a. Nama dan Umur</td><td style="width:3%;">:</td><td><strong>${valOrDots(d.raw?.nama)}</strong> (${valOrDots(d.raw?.umur, '....')} Tahun)</td></tr>
+               <tr><td>b. Kewarganegaraan</td><td>:</td><td>${d.kewarganegaraan || 'Indonesia (WNI)'}</td></tr>
+               <tr><td>c. Nomor Identitas Diri (NIK)</td><td>:</td><td>${valOrDots(d.raw?.nik)}</td></tr>
+               <tr><td>d. Pekerjaan</td><td>:</td><td>${valOrDots(d.raw?.pekerjaan)}</td></tr>
+               <tr><td>e. Tempat Tinggal</td><td>:</td><td>${valOrDots(d.raw?.alamat)}</td></tr>`
+        }
       </table>
-      <p style="margin:8px 0 4px 0;"><strong>B. MENGENAI TANAHNYA</strong></p>
-      <table style="width:96%;border-collapse:collapse;margin:0 0 8px 12px;">
-        <tr><td style="width:36%;">1. Letak Tanah</td><td style="width:3%;">:</td><td>${lokasiFull}</td></tr>
-        <tr><td>2. Luas / Nomor Hak / NIB</td><td>:</td><td>± <strong>${valOrDots(d.raw?.luas, '..........')} m&sup2;</strong> / No. Hak: <strong>${valOrDots(d.raw?.noHak, '............')}</strong> / NIB: ${valOrDots(d.raw?.nib, '............')}</td></tr>
+      <p style="margin:7px 0 3px 0;font-size:9.5pt;"><strong>B. MENGENAI TANAH YANG DIMOHON *)</strong></p>
+      <table style="width:96%;border-collapse:collapse;margin:0 0 7px 12px;font-size:9.3pt;">
+        <tr><td style="width:38%;">1. Nomor Hak Atas Tanah / HPL</td><td style="width:3%;">:</td><td>${valOrDots(d.raw?.jenisHak, 'HM/HGB/HGU/HP/HPL')} No. <strong>${valOrDots(d.raw?.noHak, '............')}</strong></td></tr>
+        <tr><td>2. Letak — Desa/Kel. &amp; Kecamatan</td><td>:</td><td>Kel./Desa ${valOrDots(d.raw?.kel, '............')}, Kec. ${valOrDots(d.raw?.kec, '............')}</td></tr>
+        <tr><td>&nbsp;&nbsp;&nbsp;&nbsp;Kabupaten/Kota &amp; Provinsi</td><td>:</td><td>${kabLabel}, Provinsi ${provLabel}</td></tr>
+        <tr><td>&nbsp;&nbsp;&nbsp;&nbsp;Luas Bidang Tanah</td><td>:</td><td>&plusmn; <strong>${d.luas || '..........'} m&sup2;</strong></td></tr>
+        <tr><td>&nbsp;&nbsp;&nbsp;&nbsp;Peta Bidang Tanah (PBT) &amp; NIB</td><td>:</td><td>${pbtText} &nbsp;|&nbsp; NIB: ${valOrDots(d.raw?.nib, '................')}</td></tr>
         <tr><td>3. Status Tanah</td><td>:</td><td>${valOrDots(d.raw?.jenisHak, 'Hak Milik / HGB / HGU / Hak Pakai / HPL')}</td></tr>
-        <tr><td>4. Penggunaan Sekarang</td><td>:</td><td>${valOrDots(d.raw?.penggunaan)}</td></tr>
-        <tr><td>5. Rencana Penggunaan</td><td>:</td><td>${valOrDots(d.raw?.penggunaan)}</td></tr>
+        <tr><td>4. Penggunaan Tanah Saat Ini</td><td>:</td><td>${d.penggunaanSaatIni || valOrDots(d.raw?.penggunaan)}</td></tr>
+        <tr><td>5. Rencana Penggunaan Tanah</td><td>:</td><td>${d.rencanaKegiatan || valOrDots(d.raw?.penggunaan)}</td></tr>
       </table>
-      <p style="margin:8px 0 4px 0;"><strong>C. ALASAN PEMOHON MELEPASKAN HAK</strong></p>
-      <ol style="text-align:justify;padding-left:24px;margin:0 0 10px 0;">
-        <li style="margin-bottom:4px;">Untuk diproses perubahan / pemberian hak baru sesuai ketentuan peraturan perundang-undangan (antara lain Pasal 183 ayat (4) Permen ATR/BPN 18/2021 atau Pasal 20 ayat (1) huruf b Permen ATR/BPN 5/2025 jo. Permen ATR/BPN 9/2025);</li>
-        <li style="margin-bottom:4px;">........................................................................................................................;</li>
-        <li style="margin-bottom:4px;">........................................................................................................................</li>
+      <p style="margin:7px 0 3px 0;font-size:9.5pt;"><strong>C. ALASAN PEMOHON MELEPASKAN HAK</strong></p>
+      <ol style="text-align:justify;padding-left:24px;margin:0 0 7px 0;font-size:9.2pt;">
+        <li style="margin-bottom:3px;">Untuk diproses perubahan / pemberian hak baru menjadi Tanah Negara sesuai ketentuan peraturan perundang-undangan (Pasal 183 Permen ATR/BPN 18/2021 jo. Pasal 19A Permen 2/2025 &amp; Pasal 20 ayat (1) huruf b Permen 5/2025 jo. 9/2025);</li>
+        <li style="margin-bottom:3px;">........................................................................................................................;</li>
+        <li style="margin-bottom:3px;">........................................................................................................................</li>
       </ol>
-      <p style="text-align:justify;">
-        Demikian surat pernyataan pelepasan hak ini dibuat dengan sebenarnya di atas meterai cukup untuk dipergunakan sebagaimana mestinya. Apabila sertipikat asli tidak dapat diserahkan, pemohon bersedia mengikuti pengumuman 30 (tiga puluh) hari kalender sesuai ketentuan.
+      <p style="margin:7px 0 3px 0;font-size:9.5pt;"><strong>D. TANAH LAIN YANG DIPUNYAI PEMOHON</strong> <span style="font-weight:normal;font-size:8.4pt;"><em>(status tanah, luas, dan Kabupaten/Kota serta Provinsi saja)</em></span></p>
+      <ol style="padding-left:24px;margin:0 0 7px 0;font-size:9.1pt;">
+        <li>........................................................................................................................</li>
+        <li>........................................................................................................................</li>
+      </ol>
+      <p style="margin:7px 0 3px 0;font-size:9.5pt;"><strong>E. SURAT-SURAT YANG DILAMPIRKAN **)</strong></p>
+      <ol style="padding-left:24px;margin:0 0 8px 0;font-size:9.1pt;">
+        <li>Identitas Pemohon (KTP pemohon, atau KTP pemohon &amp; kuasanya serta Surat Kuasa apabila dikuasakan);</li>
+        <li>Sertipikat asli Hak Atas Tanah / Hak Pengelolaan yang dilepaskan (apabila tidak diserahkan, diumumkan 30 hari kalender sesuai Pasal 183 ayat (6) Permen 18/2021);</li>
+        <li>Peta Bidang Tanah hasil pengukuran bagian yang dilepaskan (wajib apabila pelepasan dilakukan <strong>sebagian</strong> — Pasal 183 ayat (2)); dan/atau dokumen persetujuan pelepasan aset BUMN/BUMD (Pasal 183 ayat (7)).</li>
+      </ol>
+      <p style="text-align:justify;font-size:9.1pt;margin-bottom:4px;">
+        Demikian surat pernyataan pelepasan hak ini dibuat dengan sebenarnya untuk dipergunakan sebagaimana mestinya.
       </p>
-      <p style="font-size:8.5pt;font-style:italic;margin-top:4px;">*) Coret yang tidak perlu.</p>
-      <table style="width:100%;margin-top:18px;text-align:center;">
+      <p style="font-size:8.2pt;font-style:italic;margin-top:2px;">*) Coret yang tidak perlu. &nbsp; **) Kelengkapan persyaratan berupa fotokopi dilegalisasi oleh pejabat yang berwenang (Pasal 170 ayat (2) Permen 18/2021).</p>
+      <table style="width:100%;margin-top:14px;text-align:center;font-size:9.3pt;">
         <tr>
           <td style="width:50%;vertical-align:top;">
             Mengetahui,<br/>
-            Pejabat yang Berwenang /<br/>Kepala Kantor Pertanahan Kota Bitung,<br/><br/><br/><br/>
+            Pejabat yang Berwenang<br/>
+            <span style="font-size:8.3pt;">(Notaris / Camat / Kepala ${d.kantahName}) *)</span><br/><br/><br/><br/>
             <strong>(........................................)</strong><br/>
-            NIP. ..................................
+            NIP / SK. ..................................
           </td>
           <td style="width:50%;vertical-align:top;">
-            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            ${kotaLabel}, ${d.tanggal || '............................ 2026'}<br/>
             Pemohon / Yang Melepaskan Hak,<br/>
             <div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000</div><br/>
             <strong>(${valOrDots(d.raw?.nama, '....................................')})</strong>

@@ -701,6 +701,13 @@ export function resolveServiceConfig(
         'SPPFBT dalam bentuk Akta Notariil bagi Pemohon Badan Hukum (bertanggung jawab secara perdata dan pidana; memuat pernyataan pemanfaatan bangunan efektif untuk HGB Pasal 98 / terlaksana seluruhnya untuk Hak Pakai Pasal 125)'
       );
     }
+    if (['s29', 's30', 's33', 's34'].includes(serviceId)) {
+      alerts.push({
+        level: 'info',
+        title: 'SOP Pemeriksaan Tanah oleh Petugas Konstatasi (Pasal 99, 126, 135–137 & 142–143 Permen 18/2021)',
+        text: 'Perpanjangan/Pembaruan HGB & Hak Pakai dengan jangka waktu diperiksa oleh Petugas Konstatasi (2 orang anggota SK Kepala Kantah — Pasal 142(1)) dengan SLA maks. 14 HK sejak surat tugas (Pasal 136(1)a). Output: Risalah Pemeriksaan Tanah (Konstatering Rapport) yang ditandatangani Petugas Konstatasi & diketahui Kepala Kantah (Pasal 143(5)). Kebenaran formal diverifikasi petugas, kebenaran materiil dokumen menjadi tanggung jawab Pemohon (Pasal 135(4)–(5)). Bila kondisi fisik/batas berubah di lapangan, wajib pengukuran ulang dan/atau penataan batas (Pasal 99(2) & 126(2)).',
+      });
+    }
   }
 
   if (isPemberian || serviceId === 's66') {
@@ -1917,6 +1924,11 @@ export function resolveServiceConfig(
       addReq(
         'Surat Pernyataan Pelepasan Hak Atas Tanah atau Hak Pengelolaan sesuai format Lampiran IX.F Permen ATR/BPN 18/2021 (jika sertipikat tidak diserahkan, diumumkan 30 hari kalender; aset BUMN/BUMD mengikuti ketentuan aset BUMN/BUMD) (Otomatis dibuat di Surat Pendamping — [PH-IXF])'
       );
+      alerts.push({
+        level: 'info',
+        title: 'SOP Pelepasan Hak Atas Tanah / HPL (Pasal 183 & Lampiran IX.F Permen ATR/BPN 18/2021)',
+        text: '1) Diketahui pejabat berwenang: Notaris, Camat, atau Kepala Kantah (Pasal 183(3)). 2) Wajib menyerahkan sertipikat asli; jika tidak diserahkan diumumkan 30 hari kalender di website Kementerian/koran lokal (Pasal 183(1) & (6)). 3) Pelepasan sebagian wajib diukur terlebih dahulu bagian yang dilepaskan (Pasal 183(2)). 4) Format Lampiran IX.F memuat Bagian A (Pemohon), B (Tanah & PBT/NIB), C (Alasan), D (Tanah Lain — cukup Kab./Kota & Prov.), dan E (Lampiran berlegalisir). 5) Aset BUMN/BUMD mengikuti regulasi aset BUMN/BUMD (Pasal 183(7)).',
+      });
     }
     alerts.push({
       level: 'success',
