@@ -49,6 +49,9 @@ const FeedbackWallTab = React.lazy(() =>
 const KamusTab = React.lazy(() =>
   import('./components/KamusTab').then((m) => ({ default: m.KamusTab }))
 );
+const RuangHukumTab = React.lazy(() =>
+  import('./components/RuangHukumTab').then((m) => ({ default: m.RuangHukumTab }))
+);
 const Parcel3DTab = React.lazy(() => import('./components/Parcel3DTab'));
 
 interface LazyBoundaryProps {
@@ -808,6 +811,37 @@ export default function App() {
               }
             >
               <KamusTab onNotify={notify} />
+            </Suspense>
+          </LazyTabErrorBoundary>
+        )}
+
+        {/* RUANG HUKUM & PENGADUAN SENGKETA TANAH (Permen ATR/BPN 4/2022 & 21/2020) */}
+        {activeTab === 'tab-sengketa' && (
+          <LazyTabErrorBoundary
+            title="Ruang Hukum & Pengaduan Sengketa"
+            fallbackLabel="Kembali ke Alur Utama"
+            onFallback={() => handleSelectStep(returnStep)}
+          >
+            <Suspense
+              fallback={
+                <div className="flex h-[calc(100vh-112px)] items-center justify-center bg-[#f4f5f7] text-sm font-semibold text-slate-700 hc-surface">
+                  <Loader2
+                    className="mr-2 h-5 w-5 animate-spin text-[var(--action-primary)]"
+                    aria-hidden="true"
+                  />
+                  <span>Menyiapkan Ruang Hukum &amp; Pengaduan...</span>
+                </div>
+              }
+            >
+              <RuangHukumTab
+                form={state.form}
+                onNotify={notify}
+                onOpenService={(serviceId) => {
+                  handleSelectService(serviceId);
+                  setActiveTab('tab-form');
+                  setCurrentStep(2);
+                }}
+              />
             </Suspense>
           </LazyTabErrorBoundary>
         )}

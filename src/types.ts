@@ -5,6 +5,7 @@ export type MainTabId =
   | 'tab-sketch'
   | 'tab-3d'
   | 'tab-kamus'
+  | 'tab-sengketa'
   | 'tab-feedback';
 export type FlowStep = 1 | 2 | 3 | 4;
 export type PreviewSubTabId = 'sub-permohonan' | 'sub-ceklis' | 'sub-pendamping';

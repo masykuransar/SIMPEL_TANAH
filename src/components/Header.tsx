@@ -13,6 +13,7 @@ import {
   Menu,
   MessageSquare,
   RotateCcw,
+  Scale,
   SlidersHorizontal,
   Sparkles,
   UserCog,
@@ -144,6 +145,7 @@ export const Header: React.FC<HeaderProps> = ({
     activeTab === 'tab-sketch' ||
     activeTab === 'tab-3d';
   const isKamusActive = activeTab === 'tab-kamus';
+  const isSengketaActive = activeTab === 'tab-sengketa';
   const isFeedbackActive = activeTab === 'tab-feedback';
 
   return (
@@ -411,6 +413,27 @@ export const Header: React.FC<HeaderProps> = ({
             <span>Kamus</span>
           </button>
 
+          {/* Ruang Hukum & Pengaduan Sengketa */}
+          <button
+            type="button"
+            onClick={() => handleSelectTool('tab-sengketa')}
+            aria-current={isSengketaActive ? 'page' : undefined}
+            title="Ruang Hukum & Pengaduan Sengketa Tanah (Permen 4/2022 & 21/2020)"
+            className={`inline-flex min-h-[44px] items-center gap-1 rounded-md border px-2 text-sm font-semibold transition-colors xl:px-2.5 2xl:gap-1.5 2xl:px-3 ${
+              isSengketaActive
+                ? 'border-[var(--action-primary)] bg-[var(--action-primary)] text-white hc-active'
+                : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 hc-card'
+            }`}
+          >
+            <Scale
+              className={`hidden h-4 w-4 shrink-0 xl:block ${
+                isSengketaActive ? 'text-[#f3d17c]' : 'text-[var(--action-primary)]'
+              }`}
+              aria-hidden="true"
+            />
+            <span className="whitespace-nowrap">Ruang Hukum</span>
+          </button>
+
           {/* Wall Feedback (UserJot) */}
           <button
             type="button"
@@ -610,6 +633,24 @@ export const Header: React.FC<HeaderProps> = ({
                     aria-hidden="true"
                   />
                   <span>Kamus Pertanahan (198)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectTool('tab-sengketa')}
+                  aria-current={isSengketaActive ? 'page' : undefined}
+                  className={`flex min-h-[48px] items-center gap-2.5 rounded-md border px-3 text-left text-sm font-semibold ${
+                    isSengketaActive
+                      ? 'border-[#183a63] bg-[#183a63] text-white hc-active'
+                      : 'border-slate-200 bg-slate-50 text-slate-800 hc-card'
+                  }`}
+                >
+                  <Scale
+                    className={`h-4 w-4 shrink-0 ${
+                      isSengketaActive ? 'text-[#f3d17c]' : 'text-[var(--action-primary)]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>Ruang Hukum &amp; Pengaduan</span>
                 </button>
                 <button
                   type="button"
