@@ -4502,7 +4502,7 @@ export function renderSuratPermohonanHTML(state: AppState, opts?: RenderDocOptio
         </tr>
       </table>
     </div>
-  `, loc, esc), opts);
+  `, loc, esc), opts?.qrDataUrl ? { qrDataUrl: opts.qrDataUrl, qrCorner: 'br' } : undefined);
 }
 
 export function renderCeklisLoketHTML(state: AppState, opts?: RenderDocOptions): string {
@@ -4527,7 +4527,7 @@ export function renderCeklisLoketHTML(state: AppState, opts?: RenderDocOptions):
     rows += `<tr style="background:#f2fff5;"><td style="text-align:center;">${no++}</td><td><strong>${esc(meta.title)}</strong><br/><span style="font-size:8.5pt;">${esc(meta.reg)}</span></td><td style="text-align:center;"><strong>☑ OTOMATIS</strong></td><td>Dibuat Sistem</td></tr>`;
   });
 
-  return applyQrStamp(localizeInstitutionalText(`
+  return localizeInstitutionalText(`
     <div class="paper-sheet size-${state.paperSize}">
       <div class="doc-title">LEMBAR CEKLIS KELENGKAPAN BERKAS LOKET</div>
       <div class="doc-subtitle">${esc(loc.kantahName)} · Sahabat Tanah</div>
@@ -4563,7 +4563,7 @@ export function renderCeklisLoketHTML(state: AppState, opts?: RenderDocOptions):
       </table>
     </div>
 
-  `, loc, esc), opts);
+  `, loc, esc);
 }
 
 export interface RenderDocOptions {
@@ -4580,10 +4580,7 @@ export function renderCompanionDocHTML(
   opts?: RenderDocOptions
 ): string {
   const loc = resolveLocationLabels(state.form);
-  return applyQrStamp(
-    localizeInstitutionalText(renderCompanionDocHTMLRaw(state, key, opts), loc, esc),
-    opts
-  );
+  return localizeInstitutionalText(renderCompanionDocHTMLRaw(state, key, opts), loc, esc);
 }
 
 export const LANDSCAPE_COMPANION_KEYS = new Set<string>([

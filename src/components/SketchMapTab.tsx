@@ -46,7 +46,7 @@ import { SurveyProPanel, type SurveyProLiveOverlay } from './SurveyProPanel';
 import { RtrwKkprPanel } from './RtrwKkprPanel';
 import type { BhumiRenderState } from '../logic/bhumiOverlayCache';
 import { latToMercY, lngToMercX } from '../logic/bhumiOverlayCache';
-import { INDONESIA_TM3_ZONES } from '../logic/indonesiaCrs';
+import { INDONESIA_TM3_ZONES, detectTm3Zone, wgs84ToTm3 } from '../logic/indonesiaCrs';
 import type { ProjectedGeorefPoint } from '../logic/georefTrace';
 import {
   BITUNG_KEC_CENTERS,
@@ -1217,16 +1217,27 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
     let fromOcr = 0;
     for (const file of files) {
       const result = await extractCoordsFromPhoto(file);
-      if (result) {
+      if (result.lat !== null && result.lon !== null) {
         found.push({ x: result.lon, y: result.lat });
         if (result.source === 'exif') fromExif += 1;
         else fromOcr += 1;
+        const tm3 = wgs84ToTm3(result.lat, result.lon);
         onNotify(
-          `${file.name}: ${result.lat.toFixed(6)}, ${result.lon.toFixed(6)} (${result.source === 'exif' ? 'EXIF' : 'OCR'}).`,
+          `${file.name}: ${result.lat.toFixed(6)}, ${result.lon.toFixed(6)} (${result.source === 'exif' ? 'EXIF' : 'OCR'}) | TM3 ${tm3.zone.id}: X ${tm3.x.toFixed(2)}, Y ${tm3.y.toFixed(2)}.`,
           'success'
         );
       } else {
-        onNotify(`${file.name}: koordinat tidak terdeteksi.`, 'warning');
+        if (result.rawText.trim()) {
+          try {
+            await navigator.clipboard.writeText(result.rawText.trim());
+          } catch {
+            // ignore clipboard errors
+          }
+        }
+        onNotify(
+          `${file.name}: koordinat tidak terdeteksi otomatis; teks OCR disalin ke clipboard.`,
+          'warning'
+        );
       }
     }
     if (found.length > 0) {
@@ -1251,8 +1262,8 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
     const found: SketchPoint[] = [];
     for (const file of files) {
       let result = await extractCoordsFromPhoto(file);
-      let sourceLabel = result ? (result.source === 'exif' ? 'EXIF' : 'OCR') : '';
-      if (!result) {
+      let sourceLabel = result.lat !== null ? (result.source === 'exif' ? 'EXIF' : 'OCR') : '';
+      if (result.lat === null || result.lon === null) {
         // Fallback to device GPS for camera captures without embedded coordinates.
         try {
           const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
@@ -1261,20 +1272,36 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
               timeout: 8000,
             })
           );
-          result = { lat: pos.coords.latitude, lon: pos.coords.longitude, source: 'ocr' };
+          result = {
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+            source: 'ocr',
+            rawText: `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`,
+          };
           sourceLabel = 'GPS perangkat';
         } catch {
-          result = null;
+          // keep null result
         }
       }
-      if (result) {
+      if (result.lat !== null && result.lon !== null) {
         found.push({ x: result.lon, y: result.lat });
+        const tm3 = wgs84ToTm3(result.lat, result.lon);
         onNotify(
-          `${file.name}: ${result.lat.toFixed(6)}, ${result.lon.toFixed(6)} (${sourceLabel}).`,
+          `${file.name}: ${result.lat.toFixed(6)}, ${result.lon.toFixed(6)} (${sourceLabel}) | TM3 ${tm3.zone.id}: X ${tm3.x.toFixed(2)}, Y ${tm3.y.toFixed(2)}.`,
           'success'
         );
       } else {
-        onNotify(`${file.name}: koordinat tidak terdeteksi.`, 'warning');
+        if (result.rawText.trim()) {
+          try {
+            await navigator.clipboard.writeText(result.rawText.trim());
+          } catch {
+            // ignore clipboard errors
+          }
+        }
+        onNotify(
+          `${file.name}: koordinat tidak terdeteksi otomatis; teks OCR disalin ke clipboard.`,
+          'warning'
+        );
       }
     }
     if (found.length > 0) {
