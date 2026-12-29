@@ -44,6 +44,9 @@ import {
 } from '../logic/elevation';
 import { copyTextReliable, triggerDownload } from '../logic/exporters';
 
+const toRad = (d: number) => (d * Math.PI) / 180;
+const toDeg = (r: number) => (r * 180) / Math.PI;
+
 export interface SurveyProLiveOverlay {
   bearingPreviewPoints: SketchPoint[];
   bearingAnchor: { lat: number; lon: number } | null;
@@ -348,7 +351,7 @@ export const SurveyProPanel: React.FC<SurveyProPanelProps> = ({
       count: acceptedSamples.length,
       rejected: gpsSamples.length - acceptedSamples.length,
     };
-  }, [acceptedSamples, gpsSamples.length]);
+  }, [acceptedSamples]);
 
   // Compass heading from device orientation (when available)
   useEffect(() => {
@@ -411,8 +414,6 @@ ${wpts}
   }, [surveyLog, onNotify]);
 
   // Stakeout helpers
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const toDeg = (r: number) => (r * 180) / Math.PI;
   const stakeoutTarget = useMemo(() => {
     const lat = Number(stakeoutLat);
     const lon = Number(stakeoutLon);

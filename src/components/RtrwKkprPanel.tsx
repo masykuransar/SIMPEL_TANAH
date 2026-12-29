@@ -66,16 +66,14 @@ export const RtrwKkprPanel: React.FC<RtrwKkprPanelProps> = ({ mapCenter, onNotif
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as RtrwCatalog;
       setCatalog(data);
-      if (!selected && data.items?.length) {
-        setSelected(data.items[0].provinsi);
-      }
+      setSelected((prev) => prev || data.items?.[0]?.provinsi || '');
     } catch (e) {
       setError('Gagal memuat katalog RTRW. Periksa koneksi internet.');
       onNotify('Gagal memuat katalog RTRW.', 'warning');
     } finally {
       setLoading(false);
     }
-  }, [onNotify, selected]);
+  }, [onNotify]);
 
   useEffect(() => {
     void loadCatalog();
