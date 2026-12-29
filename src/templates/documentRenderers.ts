@@ -4362,32 +4362,14 @@ function applyQrStamp(sheetHtml: string, opts?: RenderDocOptions): string {
   if (!/^data:image\/(?:png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/i.test(opts.qrDataUrl)) {
     return sheetHtml;
   }
-  const corner = opts.qrCorner || 'br';
-  const pos =
-    corner === 'tl'
-      ? 'top:4mm; left:4mm;'
-      : corner === 'tr'
-      ? 'top:4mm; right:4mm;'
-      : corner === 'bl'
-      ? 'bottom:4mm; left:4mm;'
-      : 'bottom:4mm; right:4mm;';
 
   const overlay = opts.wordMode
-    ? `<div class="qr-stamp-overlay" style="margin-top:8pt; text-align:${corner === 'tl' || corner === 'bl' ? 'left' : 'right'};"><span style="display:inline-block; text-align:center; background:#ffffff; padding:3pt; border:0.75pt solid #94a3b8;"><img src="${opts.qrDataUrl}" alt="QR validasi" width="68" height="68" style="display:block; width:18mm; height:18mm;" /><span style="display:block; font-family:monospace; font-size:7pt; font-weight:700; margin-top:2pt;">QR Validasi</span></span></div>`
-    : `<div class="qr-stamp-overlay" style="position:absolute; ${pos} z-index:6; text-align:center; background:#ffffff; padding:1.5mm; border:0.3mm solid #94a3b8; border-radius:1mm; -webkit-print-color-adjust:exact; print-color-adjust:exact; break-inside:avoid; page-break-inside:avoid;"><img src="${opts.qrDataUrl}" alt="QR validasi" style="display:block; width:18mm; height:18mm;" /><div style="font-family:monospace; font-size:7pt; font-weight:700; margin-top:1mm; color:#000000;">QR Validasi</div></div>`;
+    ? `<div class="qr-stamp-overlay" style="clear:both; margin-top:16pt; text-align:right;"><span class="qr-stamp-box" style="display:inline-block; text-align:center; background:#ffffff; padding:3pt; border:0.75pt solid #94a3b8;"><img src="${opts.qrDataUrl}" alt="QR validasi" width="68" height="68" style="display:block; width:18mm; height:18mm;" /><span style="display:block; font-family:monospace; font-size:7pt; font-weight:700; margin-top:2pt; color:#000000;">QR Validasi</span></span></div>`
+    : `<div class="qr-stamp-overlay" style="clear:both; margin-top:18pt; text-align:right; break-inside:avoid; page-break-inside:avoid; -webkit-print-color-adjust:exact; print-color-adjust:exact;"><div class="qr-stamp-box" style="display:inline-block; text-align:center; background:#ffffff; padding:1.5mm; border:0.3mm solid #94a3b8; border-radius:1mm;"><img src="${opts.qrDataUrl}" alt="QR validasi" style="display:block; width:18mm; height:18mm; margin:0 auto;" /><div style="font-family:monospace; font-size:7pt; font-weight:700; margin-top:1mm; color:#000000; line-height:1.1;">QR Validasi</div></div></div>`;
 
-  let html = sheetHtml.replace(/<div\b([^>]*\bclass="[^"]*\bpaper-sheet\b[^"]*"[^>]*)>/i, (full, attrs: string) => {
-    if (opts.wordMode) return full;
-    if (/\bstyle="/i.test(attrs)) {
-      if (/position\s*:/i.test(attrs)) return full;
-      return `<div${attrs.replace(/\bstyle="([^"]*)"/i, 'style="position:relative; $1"')}>`;
-    }
-    return `<div style="position:relative;"${attrs}>`;
-  });
-
-  const idx = html.lastIndexOf('</div>');
-  if (idx !== -1) html = html.slice(0, idx) + overlay + html.slice(idx);
-  return html;
+  const idx = sheetHtml.lastIndexOf('</div>');
+  if (idx !== -1) return sheetHtml.slice(0, idx) + overlay + sheetHtml.slice(idx);
+  return sheetHtml;
 }
 
 // --- PRIMARY DOCUMENT RENDERERS ---
@@ -4542,7 +4524,7 @@ export function renderCeklisLoketHTML(state: AppState, opts?: RenderDocOptions):
     rows += `<tr style="background:#f2fff5;"><td style="text-align:center;">${no++}</td><td><strong>${esc(meta.title)}</strong><br/><span style="font-size:8.5pt;">${esc(meta.reg)}</span></td><td style="text-align:center;"><strong>☑ OTOMATIS</strong></td><td>Dibuat Sistem</td></tr>`;
   });
 
-  return applyQrStamp(localizeInstitutionalText(`
+  return localizeInstitutionalText(`
     <div class="paper-sheet size-${state.paperSize}">
       <div class="doc-title">LEMBAR CEKLIS KELENGKAPAN BERKAS LOKET</div>
       <div class="doc-subtitle">${esc(loc.kantahName)} · Sahabat Tanah</div>
@@ -4578,7 +4560,7 @@ export function renderCeklisLoketHTML(state: AppState, opts?: RenderDocOptions):
       </table>
     </div>
 
-  `, loc, esc), opts);
+  `, loc, esc);
 }
 
 export interface RenderDocOptions {
@@ -4595,7 +4577,7 @@ export function renderCompanionDocHTML(
   opts?: RenderDocOptions
 ): string {
   const loc = resolveLocationLabels(state.form);
-  return applyQrStamp(localizeInstitutionalText(renderCompanionDocHTMLRaw(state, key, opts), loc, esc), opts);
+  return localizeInstitutionalText(renderCompanionDocHTMLRaw(state, key, opts), loc, esc);
 }
 
 export const LANDSCAPE_COMPANION_KEYS = new Set<string>([

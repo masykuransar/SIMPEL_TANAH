@@ -2,14 +2,13 @@ import type { AppState } from '../types';
 import { getServiceById } from '../data/services';
 import { buildFullPackageHTML, buildPackageSheetsHTML, type RenderDocOptions } from '../templates/documentRenderers';
 import { computeSketchStats, generateExportSketchPng } from './geometry';
-import { loadQrStampCorner, loadQrStampEnabled, ensureQrDataUrl } from './qrStamp';
+import { loadQrStampEnabled, ensureQrDataUrl } from './qrStamp';
 
-async function getQrStampOpts(): Promise<{ qrDataUrl?: string; qrCorner?: 'tl' | 'tr' | 'bl' | 'br' }> {
+async function getQrStampOpts(): Promise<{ qrDataUrl?: string; qrCorner?: 'br' }> {
   if (!loadQrStampEnabled()) return {};
-  const corner = loadQrStampCorner();
   const dataUrl = await ensureQrDataUrl();
   if (!dataUrl) return {};
-  return { qrDataUrl: dataUrl, qrCorner: corner };
+  return { qrDataUrl: dataUrl, qrCorner: 'br' };
 }
 
 export function triggerDownload(blob: Blob, filename: string): void {
@@ -398,7 +397,6 @@ export async function exportPdfPackage(state: AppState): Promise<string> {
     const rawSheets = buildPackageSheetsHTML(state, {
       exportSketchPng,
       pageBreakBeforeSketch: true,
-      ...qrOpts,
     });
     const sheets = rawSheets.flatMap(splitSheetAtHardBreaks);
 
@@ -427,7 +425,8 @@ export async function exportPdfPackage(state: AppState): Promise<string> {
 
     let isFirstPdfPage = true;
 
-    for (const sheetHtml of sheets) {
+    for (let sheetIdx = 0; sheetIdx < sheets.length; sheetIdx += 1) {
+      const sheetHtml = sheets[sheetIdx];
       const isSheetLandscape = isSheetHtmlLandscape(sheetHtml);
       const sheetWmm = isSheetLandscape ? portraitHmm : portraitWmm;
       const sheetHmm = isSheetLandscape ? portraitWmm : portraitHmm;
@@ -494,6 +493,28 @@ export async function exportPdfPackage(state: AppState): Promise<string> {
         isFirstPdfPage = false;
 
         doc.addImage(imgData, 'JPEG', marginXmm, marginYmm, contentWmm, sliceHmm, undefined, 'FAST');
+
+        const isLastSliceOfSheet =
+          yOffsetPx + pageSlicePx >= canvas.height ||
+          canvas.height - (yOffsetPx + pageSlicePx) < Math.round(6 * PX_PER_MM * scale);
+        if (sheetIdx === 0 && isLastSliceOfSheet && qrOpts.qrDataUrl) {
+          const qrSizeMm = 18;
+          const boxPadMm = 1.5;
+          const boxW = qrSizeMm + boxPadMm * 2;
+          const boxH = qrSizeMm + boxPadMm * 2 + 4;
+          const bx = sheetWmm - marginXmm - boxW;
+          const by = sheetHmm - marginYmm - boxH;
+          doc.setFillColor(255, 255, 255);
+          doc.setDrawColor(148, 163, 184);
+          doc.setLineWidth(0.3);
+          doc.roundedRect(bx, by, boxW, boxH, 1, 1, 'FD');
+          doc.addImage(qrOpts.qrDataUrl, 'PNG', bx + boxPadMm, by + boxPadMm, qrSizeMm, qrSizeMm);
+          doc.setFont('courier', 'bold');
+          doc.setFontSize(6.5);
+          doc.setTextColor(0, 0, 0);
+          doc.text('QR Validasi', bx + boxW / 2, by + qrSizeMm + boxPadMm + 2.8, { align: 'center' });
+        }
+
         yOffsetPx += pageSlicePx;
       }
     }

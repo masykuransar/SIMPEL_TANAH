@@ -54,12 +54,9 @@ import {
 } from '../logic/geometry';
 import { parseLuasToM2 } from '../logic/serviceResolver';
 import {
-  loadQrStampCorner,
   loadQrStampEnabled,
-  saveQrStampCorner,
   saveQrStampEnabled,
   ensureQrDataUrl,
-  type QrCorner,
 } from '../logic/qrStamp';
 
 interface DocumentPreviewPaneProps {
@@ -103,7 +100,6 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
   const [moreMenuAlign, setMoreMenuAlign] = useState<'left' | 'right'>('left');
   const [showLabelControls, setShowLabelControls] = useState(false);
   const [qrStampEnabled, setQrStampEnabled] = useState<boolean>(() => loadQrStampEnabled());
-  const [qrStampCorner, setQrStampCorner] = useState<QrCorner>(() => loadQrStampCorner());
   const [qrStampDataUrl, setQrStampDataUrl] = useState<string>('');
 
   useEffect(() => {
@@ -185,16 +181,16 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
   const qrOpts = useMemo(
     () =>
       qrStampEnabled && qrStampDataUrl
-        ? { qrDataUrl: qrStampDataUrl, qrCorner: qrStampCorner }
+        ? { qrDataUrl: qrStampDataUrl, qrCorner: 'br' as const }
         : undefined,
-    [qrStampEnabled, qrStampDataUrl, qrStampCorner]
+    [qrStampEnabled, qrStampDataUrl]
   );
   const previewHtml = useMemo(() => {
     if (deferredState.activeSubTab === 'sub-ceklis') {
-      return renderCeklisLoketHTML(deferredState, qrOpts);
+      return renderCeklisLoketHTML(deferredState);
     }
     if (deferredState.activeSubTab === 'sub-pendamping') {
-      return renderCompanionDocHTML(deferredState, activeCompKey, qrOpts);
+      return renderCompanionDocHTML(deferredState, activeCompKey);
     }
     return renderSuratPermohonanHTML(deferredState, qrOpts);
   }, [deferredState, activeCompKey, qrOpts]);
@@ -497,26 +493,8 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
                 }}
                 className="h-4 w-4 accent-[#183a63]"
               />
-              <span className="font-semibold">Tempel QR Validasi</span>
+              <span className="font-semibold">QR Validasi (Surat Permohonan)</span>
             </label>
-            {qrStampEnabled && (
-              <select
-                value={qrStampCorner}
-                onChange={(e) => {
-                  const next = e.target.value as QrCorner;
-                  setQrStampCorner(next);
-                  saveQrStampCorner(next);
-                }}
-                className="h-9 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-800"
-                aria-label="Posisi QR di dokumen"
-                title="Posisi QR di dokumen"
-              >
-                <option value="tl">Kiri atas</option>
-                <option value="tr">Kanan atas</option>
-                <option value="bl">Kiri bawah</option>
-                <option value="br">Kanan bawah</option>
-              </select>
-            )}
             {qrStampEnabled && qrStampDataUrl && (
               <img
                 src={qrStampDataUrl}

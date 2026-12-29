@@ -250,7 +250,6 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
-  const photoRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
 
   // Leaflet refs
@@ -1227,47 +1226,6 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
     };
     reader.readAsText(file);
     e.target.value = '';
-  };
-
-  const handlePhotoGeotag = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0 || isProcessingGeotag) return;
-    e.target.value = '';
-    setIsProcessingGeotag(true);
-    try {
-      const found: SketchPoint[] = [];
-      for (const file of files) {
-        const result = await extractCoordsFromPhoto(file);
-        if (result.lat !== null && result.lon !== null) {
-          found.push({ x: result.lon, y: result.lat });
-          const tm3 = wgs84ToTm3(result.lat, result.lon);
-          onNotify(
-            `${file.name}: ${result.lat.toFixed(6)}, ${result.lon.toFixed(6)} (EXIF GPS) | TM3 ${tm3.zone.id}: X ${tm3.x.toFixed(2)}, Y ${tm3.y.toFixed(2)}.`,
-            'success'
-          );
-        } else {
-          onNotify(
-            `${file.name}: metadata EXIF GPS tidak ditemukan. Masukkan koordinat secara manual atau gunakan tombol Kamera Geotag (GPS perangkat).`,
-            'warning'
-          );
-        }
-      }
-      if (found.length > 0) {
-        onUpdateSketch((prev) => ({
-          ...prev,
-          mode: 'geo',
-          points: [...prev.points, ...found],
-          subParcels: [],
-          rasterDataUrl: '',
-        }));
-        onNotify(
-          `${found.length} patok ditambahkan dari metadata EXIF GPS foto.`,
-          'success'
-        );
-      }
-    } finally {
-      setIsProcessingGeotag(false);
-    }
   };
 
   const handleCameraCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -3280,7 +3238,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                 <button
                   type="button"
                   onClick={handleParseCoords}
-                  className="inline-flex h-8 flex-1 items-center justify-center rounded-md bg-[#183a63] px-3 text-xs font-semibold text-white hover:bg-[#122c4d] hc-active"
+                  className="inline-flex h-8 flex-1 items-center justify-center whitespace-nowrap rounded-md bg-[#183a63] px-3 text-xs font-semibold text-white hover:bg-[#122c4d] hc-active"
                 >
                   Plot ke Peta
                 </button>
@@ -3291,15 +3249,6 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                 >
                   <FileUp className="h-3.5 w-3.5" />
                   <span>GeoJSON / KML / GPX</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={isProcessingGeotag}
-                  onClick={() => photoRef.current?.click()}
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 hc-card"
-                >
-                  <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{isProcessingGeotag ? 'Memproses...' : 'Foto Geotagging'}</span>
                 </button>
                 <button
                   type="button"
@@ -3316,14 +3265,6 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                   type="file"
                   accept=".geojson,.json,.kml,.gpx,.csv,.txt,.wkt"
                   onChange={handleUploadFile}
-                  className="hidden"
-                />
-                <input
-                  ref={photoRef}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={handlePhotoGeotag}
                   className="hidden"
                 />
                 <input
