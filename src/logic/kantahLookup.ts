@@ -1,5 +1,6 @@
 import { KANTAH_DIRECTORY, type KantahEntry } from '../data/kantahDirectory';
 import { haversineM } from './geometry';
+import { buildWorkerGeocodeUrl } from './workerClient';
 
 export type KantahOriginMode = 'by_kabkota' | 'nearest';
 
@@ -184,6 +185,30 @@ interface NominatimHit {
 }
 
 async function queryNominatim(params: Record<string, string>): Promise<NominatimHit[]> {
+  const rawQuery = params.q || '';
+  const limit = Number.parseInt(params.limit || '4', 10) || 4;
+
+  // 1. Try Cloudflare Worker cached geocode proxy
+  if (rawQuery) {
+    const workerCtrl = new AbortController();
+    const workerTimer = window.setTimeout(() => workerCtrl.abort(), 5000);
+    try {
+      const res = await fetch(buildWorkerGeocodeUrl(rawQuery, limit), {
+        signal: workerCtrl.signal,
+        headers: { Accept: 'application/json' },
+      });
+      if (res.ok) {
+        const data = (await res.json()) as unknown;
+        if (Array.isArray(data)) return data as NominatimHit[];
+      }
+    } catch {
+      // Fallback to direct Nominatim below
+    } finally {
+      window.clearTimeout(workerTimer);
+    }
+  }
+
+  // 2. Direct Nominatim fallback
   const qs = new URLSearchParams({
     format: 'jsonv2',
     countrycodes: 'id',

@@ -182,9 +182,13 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
   const isCurrentDocLandscape =
     deferredState.activeSubTab === 'sub-pendamping' && isLandscapeCompanion(activeCompKey);
 
-  const qrOpts = qrStampEnabled && qrStampDataUrl
-    ? { qrDataUrl: qrStampDataUrl, qrCorner: qrStampCorner }
-    : undefined;
+  const qrOpts = useMemo(
+    () =>
+      qrStampEnabled && qrStampDataUrl
+        ? { qrDataUrl: qrStampDataUrl, qrCorner: qrStampCorner }
+        : undefined,
+    [qrStampEnabled, qrStampDataUrl, qrStampCorner]
+  );
   const previewHtml = useMemo(() => {
     if (deferredState.activeSubTab === 'sub-ceklis') {
       return renderCeklisLoketHTML(deferredState, qrOpts);
@@ -504,7 +508,8 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
                   saveQrStampCorner(next);
                 }}
                 className="h-9 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-800"
-                aria-label="Posisi QR di formulir"
+                aria-label="Posisi QR (Surat Permohonan)"
+                title="Posisi QR (Surat Permohonan)"
               >
                 <option value="tl">Kiri atas</option>
                 <option value="tr">Kanan atas</option>

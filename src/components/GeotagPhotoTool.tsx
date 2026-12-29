@@ -1,6 +1,5 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Camera, Loader2, X } from 'lucide-react';
-import piexif from 'piexifjs';
 
 interface GeotagPhotoToolProps {
   onNotify: (msg: string, type?: 'info' | 'success' | 'warning' | 'danger') => void;
@@ -23,6 +22,20 @@ export const GeotagPhotoTool: React.FC<GeotagPhotoToolProps> = ({ onNotify }) =>
     setOpen(false);
     reset();
   };
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        setPreviewUrl('');
+        setStatus('');
+        setLoading(false);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
 
   const getDeviceGps = (): Promise<{ latitude: number; longitude: number }> =>
     new Promise((resolve, reject) => {
@@ -179,9 +192,11 @@ export const GeotagPhotoTool: React.FC<GeotagPhotoToolProps> = ({ onNotify }) =>
 
     setStatus('3/3 Menyuntikkan metadata EXIF GPS ke dalam file...');
 
-    // 5. Inject EXIF GPS.
+    // 5. Inject EXIF GPS (lazy-load piexifjs only when needed).
     let finalDataUrl = jpegDataUrl;
     try {
+      const piexifMod = await import('piexifjs');
+      const piexif = (piexifMod as any).default ?? piexifMod;
       const gpsIfd: Record<string, any> = {};
       gpsIfd[piexif.GPSIFD.GPSLatitudeRef] = lat >= 0 ? 'N' : 'S';
       gpsIfd[piexif.GPSIFD.GPSLatitude] = degToDmsRational(lat);
@@ -208,7 +223,7 @@ export const GeotagPhotoTool: React.FC<GeotagPhotoToolProps> = ({ onNotify }) =>
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={loading}
-        className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hc-card disabled:opacity-60"
+        className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hc-card disabled:opacity-60"
       >
         {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
         <span>Geotag Foto (Teks+EXIF)</span>
@@ -222,36 +237,56 @@ export const GeotagPhotoTool: React.FC<GeotagPhotoToolProps> = ({ onNotify }) =>
       />
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-lg bg-white p-4 shadow-xl">
-            <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-800">Geotag Foto (Teks + EXIF)</h3>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) handleClose();
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="geotag-modal-title"
+            className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-lg border border-slate-200 bg-white p-4 shadow-xl hc-card"
+          >
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h3 id="geotag-modal-title" className="text-sm font-bold text-slate-900">
+                Geotag Foto (Teks + EXIF)
+              </h3>
               <button
                 type="button"
                 onClick={handleClose}
-                className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+                aria-label="Tutup dialog geotag"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hc-card"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            <p className="mb-2 text-xs text-slate-600">{status}</p>
+            <p className="mb-2 text-xs text-slate-600 hc-muted">{status}</p>
             {loading && (
-              <div className="mb-2 flex items-center gap-2 text-xs text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin" />
+              <div className="mb-2 flex items-center gap-2 text-xs text-slate-500 hc-muted">
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 <span>Memproses...</span>
               </div>
             )}
             {previewUrl && (
               <>
-                <img src={previewUrl} alt="Geotag preview" className="max-h-[60vh] w-full rounded-md border" />
-                <div className="mt-2 flex gap-2">
+                <img src={previewUrl} alt="Pratinjau foto geotag" className="max-h-[60vh] w-full rounded-md border border-slate-200" />
+                <div className="mt-3 flex flex-wrap gap-2">
                   <a
                     href={previewUrl}
                     download={`geotag_lengkap_${Date.now()}.jpg`}
-                    className="inline-flex h-8 items-center rounded-md bg-[#183a63] px-3 text-xs font-semibold text-white"
+                    className="inline-flex min-h-[38px] items-center rounded-md bg-[#183a63] px-3.5 text-xs font-semibold text-white hover:opacity-95 hc-active"
                   >
                     Unduh Foto Geotag
                   </a>
+                  <button
+                    type="button"
+                    onClick={handleClose}
+                    className="inline-flex min-h-[38px] items-center rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 hc-card"
+                  >
+                    Tutup
+                  </button>
                 </div>
               </>
             )}

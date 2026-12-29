@@ -4,6 +4,7 @@ import {
   getEdgeBoundaryText,
   getEdgeCardinalDirection,
 } from './geometry';
+import { WORKER_OVERPASS_URL } from './workerClient';
 
 export interface LocalPointXZ {
   x: number;
@@ -755,7 +756,10 @@ export interface OsmContext3D {
 const osmCache = new Map<string, OsmContext3D>();
 
 const OVERPASS_ENDPOINTS = [
+  WORKER_OVERPASS_URL,
   'https://overpass-api.de/api/interpreter',
+  'https://lz4.overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
 ];
 
 function estimateBuildingHeight(tags: Record<string, string>, points: LocalPointXZ[]): number {

@@ -4359,6 +4359,9 @@ const PATCH_RENDER_MAP: Record<string, (d: TemplateData, opts?: RenderDocOptions
 
 function applyQrStamp(sheetHtml: string, opts?: RenderDocOptions): string {
   if (!opts?.qrDataUrl || !opts?.qrCorner) return sheetHtml;
+  if (!/^data:image\/(?:png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/i.test(opts.qrDataUrl)) {
+    return sheetHtml;
+  }
   const corner = opts.qrCorner;
   const pos =
     corner === 'tl'
@@ -4502,7 +4505,7 @@ export function renderSuratPermohonanHTML(state: AppState, opts?: RenderDocOptio
         </tr>
       </table>
     </div>
-  `, loc, esc), opts?.qrDataUrl ? { qrDataUrl: opts.qrDataUrl, qrCorner: 'br' } : undefined);
+  `, loc, esc), opts?.qrDataUrl ? { qrDataUrl: opts.qrDataUrl, qrCorner: opts.qrCorner || 'br' } : undefined);
 }
 
 export function renderCeklisLoketHTML(state: AppState, opts?: RenderDocOptions): string {

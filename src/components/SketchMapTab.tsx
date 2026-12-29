@@ -82,7 +82,7 @@ import {
   type DivideStartSide,
 } from '../logic/parcelDivide';
 import { copyTextReliable, triggerDownload } from '../logic/exporters';
-import shp from 'shpjs';
+import { buildWorkerGeocodeUrl } from '../logic/workerClient';
 import { parseLuasToM2 } from '../logic/serviceResolver';
 import { extractCoordsFromPhoto } from '../logic/photoGeotag';
 import { GeotagPhotoTool } from './GeotagPhotoTool';
@@ -174,6 +174,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
   const [includeRemainder, setIncludeRemainder] = useState<boolean>(true);
   const [manualCutPts, setManualCutPts] = useState<SketchPoint[]>([]);
   const [overlayNames, setOverlayNames] = useState<string[]>([]);
+  const [isProcessingGeotag, setIsProcessingGeotag] = useState(false);
 
   // Service-specific helper inputs
   const [mergeExtraLuas, setMergeExtraLuas] = useState(200);
@@ -938,18 +939,37 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
         regionSuffix && !alreadyHasRegion
           ? `${rawQ}, ${regionSuffix}, Indonesia`
           : `${rawQ}, Indonesia`;
-      const qs = new URLSearchParams({
-        format: 'jsonv2',
-        countrycodes: 'id',
-        limit: '5',
-        q: fullQ,
-      });
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?${qs.toString()}`, {
-        headers: { Accept: 'application/json' },
-        signal: ctrl.signal,
-      });
-      if (!res.ok) throw new Error('search failed');
-      const data = (await res.json()) as Array<{ lat?: string; lon?: string; display_name?: string }>;
+      let data: Array<{ lat?: string; lon?: string; display_name?: string }> = [];
+      let fetchedOk = false;
+      try {
+        const wRes = await fetch(buildWorkerGeocodeUrl(fullQ, 5), {
+          headers: { Accept: 'application/json' },
+          signal: ctrl.signal,
+        });
+        if (wRes.ok) {
+          const wJson = (await wRes.json()) as unknown;
+          if (Array.isArray(wJson)) {
+            data = wJson as Array<{ lat?: string; lon?: string; display_name?: string }>;
+            fetchedOk = true;
+          }
+        }
+      } catch {
+        if (ctrl.signal.aborted) return;
+      }
+      if (!fetchedOk) {
+        const qs = new URLSearchParams({
+          format: 'jsonv2',
+          countrycodes: 'id',
+          limit: '5',
+          q: fullQ,
+        });
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?${qs.toString()}`, {
+          headers: { Accept: 'application/json' },
+          signal: ctrl.signal,
+        });
+        if (!res.ok) throw new Error('search failed');
+        data = (await res.json()) as Array<{ lat?: string; lon?: string; display_name?: string }>;
+      }
       if (ctrl.signal.aborted) return;
       const parsed = (Array.isArray(data) ? data : [])
         .filter((item) => item.lat && item.lon)
@@ -1211,109 +1231,119 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
 
   const handlePhotoGeotag = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
+    if (files.length === 0 || isProcessingGeotag) return;
     e.target.value = '';
-    const found: SketchPoint[] = [];
-    let fromExif = 0;
-    let fromOcr = 0;
-    for (const file of files) {
-      const result = await extractCoordsFromPhoto(file);
-      if (result.lat !== null && result.lon !== null) {
-        found.push({ x: result.lon, y: result.lat });
-        if (result.source === 'exif') fromExif += 1;
-        else fromOcr += 1;
-        const tm3 = wgs84ToTm3(result.lat, result.lon);
+    setIsProcessingGeotag(true);
+    onNotify(`Memproses ${files.length} foto geotag (EXIF/OCR)...`, 'info');
+    try {
+      const found: SketchPoint[] = [];
+      let fromExif = 0;
+      let fromOcr = 0;
+      for (const file of files) {
+        const result = await extractCoordsFromPhoto(file);
+        if (result.lat !== null && result.lon !== null) {
+          found.push({ x: result.lon, y: result.lat });
+          if (result.source === 'exif') fromExif += 1;
+          else fromOcr += 1;
+          const tm3 = wgs84ToTm3(result.lat, result.lon);
+          onNotify(
+            `${file.name}: ${result.lat.toFixed(6)}, ${result.lon.toFixed(6)} (${result.source === 'exif' ? 'EXIF' : 'OCR'}) | TM3 ${tm3.zone.id}: X ${tm3.x.toFixed(2)}, Y ${tm3.y.toFixed(2)}.`,
+            'success'
+          );
+        } else {
+          if (result.rawText.trim()) {
+            try {
+              await navigator.clipboard.writeText(result.rawText.trim());
+            } catch {
+              // ignore clipboard errors
+            }
+          }
+          onNotify(
+            `${file.name}: koordinat tidak terdeteksi otomatis; teks OCR disalin ke clipboard.`,
+            'warning'
+          );
+        }
+      }
+      if (found.length > 0) {
+        onUpdateSketch((prev) => ({
+          ...prev,
+          mode: 'geo',
+          points: [...prev.points, ...found],
+          subParcels: [],
+          rasterDataUrl: '',
+        }));
         onNotify(
-          `${file.name}: ${result.lat.toFixed(6)}, ${result.lon.toFixed(6)} (${result.source === 'exif' ? 'EXIF' : 'OCR'}) | TM3 ${tm3.zone.id}: X ${tm3.x.toFixed(2)}, Y ${tm3.y.toFixed(2)}.`,
+          `${found.length} patok ditambahkan dari foto geotagging (EXIF: ${fromExif}, OCR: ${fromOcr}).`,
           'success'
         );
-      } else {
-        if (result.rawText.trim()) {
-          try {
-            await navigator.clipboard.writeText(result.rawText.trim());
-          } catch {
-            // ignore clipboard errors
-          }
-        }
-        onNotify(
-          `${file.name}: koordinat tidak terdeteksi otomatis; teks OCR disalin ke clipboard.`,
-          'warning'
-        );
       }
-    }
-    if (found.length > 0) {
-      onUpdateSketch((prev) => ({
-        ...prev,
-        mode: 'geo',
-        points: [...prev.points, ...found],
-        subParcels: [],
-        rasterDataUrl: '',
-      }));
-      onNotify(
-        `${found.length} patok ditambahkan dari foto geotagging (EXIF: ${fromExif}, OCR: ${fromOcr}).`,
-        'success'
-      );
+    } finally {
+      setIsProcessingGeotag(false);
     }
   };
 
   const handleCameraCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
+    if (files.length === 0 || isProcessingGeotag) return;
     e.target.value = '';
-    const found: SketchPoint[] = [];
-    for (const file of files) {
-      let result = await extractCoordsFromPhoto(file);
-      let sourceLabel = result.lat !== null ? (result.source === 'exif' ? 'EXIF' : 'OCR') : '';
-      if (result.lat === null || result.lon === null) {
-        // Fallback to device GPS for camera captures without embedded coordinates.
-        try {
-          const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
-            navigator.geolocation.getCurrentPosition(resolve, reject, {
-              enableHighAccuracy: true,
-              timeout: 8000,
-            })
-          );
-          result = {
-            lat: pos.coords.latitude,
-            lon: pos.coords.longitude,
-            source: 'ocr',
-            rawText: `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`,
-          };
-          sourceLabel = 'GPS perangkat';
-        } catch {
-          // keep null result
-        }
-      }
-      if (result.lat !== null && result.lon !== null) {
-        found.push({ x: result.lon, y: result.lat });
-        const tm3 = wgs84ToTm3(result.lat, result.lon);
-        onNotify(
-          `${file.name}: ${result.lat.toFixed(6)}, ${result.lon.toFixed(6)} (${sourceLabel}) | TM3 ${tm3.zone.id}: X ${tm3.x.toFixed(2)}, Y ${tm3.y.toFixed(2)}.`,
-          'success'
-        );
-      } else {
-        if (result.rawText.trim()) {
+    setIsProcessingGeotag(true);
+    onNotify('Memproses foto kamera (EXIF/OCR/GPS)...', 'info');
+    try {
+      const found: SketchPoint[] = [];
+      for (const file of files) {
+        const photoRes = await extractCoordsFromPhoto(file);
+        let lat = photoRes.lat;
+        let lon = photoRes.lon;
+        let sourceLabel = lat !== null ? (photoRes.source === 'exif' ? 'EXIF' : 'OCR') : '';
+        if (lat === null || lon === null) {
+          // Fallback to device GPS for camera captures without embedded coordinates.
           try {
-            await navigator.clipboard.writeText(result.rawText.trim());
+            const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
+              navigator.geolocation.getCurrentPosition(resolve, reject, {
+                enableHighAccuracy: true,
+                timeout: 8000,
+              })
+            );
+            lat = pos.coords.latitude;
+            lon = pos.coords.longitude;
+            sourceLabel = 'GPS perangkat';
           } catch {
-            // ignore clipboard errors
+            // keep null result
           }
         }
-        onNotify(
-          `${file.name}: koordinat tidak terdeteksi otomatis; teks OCR disalin ke clipboard.`,
-          'warning'
-        );
+        if (lat !== null && lon !== null) {
+          found.push({ x: lon, y: lat });
+          const tm3 = wgs84ToTm3(lat, lon);
+          onNotify(
+            `${file.name}: ${lat.toFixed(6)}, ${lon.toFixed(6)} (${sourceLabel}) | TM3 ${tm3.zone.id}: X ${tm3.x.toFixed(2)}, Y ${tm3.y.toFixed(2)}.`,
+            'success'
+          );
+        } else {
+          if (photoRes.rawText.trim()) {
+            try {
+              await navigator.clipboard.writeText(photoRes.rawText.trim());
+            } catch {
+              // ignore clipboard errors
+            }
+          }
+          onNotify(
+            `${file.name}: koordinat tidak terdeteksi otomatis; teks OCR disalin ke clipboard.`,
+            'warning'
+          );
+        }
       }
-    }
-    if (found.length > 0) {
-      onUpdateSketch((prev) => ({
-        ...prev,
-        mode: 'geo',
-        points: [...prev.points, ...found],
-        subParcels: [],
-        rasterDataUrl: '',
-      }));
-      onNotify(`${found.length} patok ditambahkan dari foto kamera.`, 'success');
+      if (found.length > 0) {
+        onUpdateSketch((prev) => ({
+          ...prev,
+          mode: 'geo',
+          points: [...prev.points, ...found],
+          subParcels: [],
+          rasterDataUrl: '',
+        }));
+        onNotify(`${found.length} patok ditambahkan dari foto kamera.`, 'success');
+      }
+    } finally {
+      setIsProcessingGeotag(false);
     }
   };
 
@@ -1321,6 +1351,9 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
   const kmlToGeoJson = (text: string): any => {
     const parser = new DOMParser();
     const doc = parser.parseFromString(text, 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length > 0) {
+      throw new Error('Format XML KML tidak valid.');
+    }
     const features: any[] = [];
     const parseCoords = (str: string) =>
       str
@@ -1390,7 +1423,9 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
         geojson = kmlToGeoJson(text);
       } else if (lower.endsWith('.shp') || lower.endsWith('.zip')) {
         const buf = await file.arrayBuffer();
-        geojson = await (shp as any)(buf);
+        const shpMod = await import('shpjs');
+        const shpFn = (shpMod as any).default ?? shpMod;
+        geojson = await shpFn(buf);
       } else {
         const text = await file.text();
         geojson = JSON.parse(text);
@@ -1418,11 +1453,17 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
       }
       const layer = L.geoJSON(geojson, {
         style: { color: '#7c3aed', weight: 2, fillOpacity: 0.15 },
-        pointToLayer: (feature, latlng) =>
+        pointToLayer: (_feature, latlng) =>
           L.circleMarker(latlng, { radius: 5, color: '#7c3aed', fillColor: '#a78bfa', fillOpacity: 0.9 }),
         onEachFeature: (feature, l) => {
           const n = feature?.properties?.name || feature?.properties?.NAME || '';
-          if (n) l.bindPopup(String(n));
+          if (n) {
+            const el = document.createElement('div');
+            el.style.fontSize = '12px';
+            el.style.fontWeight = '600';
+            el.textContent = String(n);
+            l.bindPopup(el);
+          }
         },
       }).addTo(group);
       setOverlayNames((prev) => [...prev, name]);
@@ -2589,7 +2630,7 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setSideTab(t.id)}
-                  className={`min-h-[42px] border-b-2 px-1 text-[11px] font-bold transition-colors ${
+                  className={`min-h-[42px] min-w-0 truncate whitespace-nowrap border-b-2 px-1 text-[11px] font-bold transition-colors ${
                     active
                       ? 'border-[#183a63] bg-white text-[#183a63] hc-active'
                       : 'border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -3267,19 +3308,21 @@ export const SketchMapTab: React.FC<SketchMapTabProps> = ({
                 </button>
                 <button
                   type="button"
+                  disabled={isProcessingGeotag}
                   onClick={() => photoRef.current?.click()}
-                  className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hc-card"
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 hc-card"
                 >
-                  <Camera className="h-3.5 w-3.5" />
-                  <span>Foto Geotagging</span>
+                  <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{isProcessingGeotag ? 'Memproses...' : 'Foto Geotagging'}</span>
                 </button>
                 <button
                   type="button"
+                  disabled={isProcessingGeotag}
                   onClick={() => cameraRef.current?.click()}
-                  className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hc-card"
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 hc-card"
                 >
-                  <Camera className="h-3.5 w-3.5" />
-                  <span>Kamera Geotag</span>
+                  <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{isProcessingGeotag ? 'Memproses...' : 'Kamera Geotag'}</span>
                 </button>
                 <GeotagPhotoTool onNotify={onNotify} />
                 <input

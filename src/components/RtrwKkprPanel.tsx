@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ExternalLink, Loader2, MapPin, Search, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { triggerDownload } from '../logic/exporters';
+import {
+  RTRW_DATA_URL,
+  buildWorkerReverseUrl,
+  readJsonCache,
+  writeJsonCache,
+} from '../logic/workerClient';
 
 interface RtrwItem {
   no: number;
@@ -25,7 +31,10 @@ interface RtrwKkprPanelProps {
   onNotify: (msg: string, type?: 'info' | 'success' | 'warning' | 'danger') => void;
 }
 
-const DATA_URL = (import.meta as any).env?.VITE_RTRW_DATA_URL || '/rtrw-catalog.json';
+const RTRW_CACHE_KEY = 'sahabat_tanah_rtrw_catalog_v1';
+const LOCAL_RTRW_URL = '/rtrw-catalog.json';
+
+type DataSourceKind = 'edge' | 'cache' | 'local';
 
 function statusTone(status: string): string {
   const s = status.toLowerCase();
@@ -50,8 +59,21 @@ function kkprAdvice(item: RtrwItem | null): string {
   return 'RTRW berlaku. Lakukan cek zonasi di geoportal provinsi, lalu ajukan KKPR dengan dokumen sitasi Perda.';
 }
 
+async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 6000): Promise<T> {
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: 'application/json' } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json()) as T;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 export const RtrwKkprPanel: React.FC<RtrwKkprPanelProps> = ({ mapCenter, onNotify }) => {
   const [catalog, setCatalog] = useState<RtrwCatalog | null>(null);
+  const [sourceKind, setSourceKind] = useState<DataSourceKind>('edge');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string>('');
@@ -61,18 +83,49 @@ export const RtrwKkprPanel: React.FC<RtrwKkprPanelProps> = ({ mapCenter, onNotif
   const loadCatalog = useCallback(async () => {
     setLoading(true);
     setError(null);
+    // 1. Try Cloudflare Worker / configured remote URL
     try {
-      const res = await fetch(DATA_URL, { cache: 'no-cache' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as RtrwCatalog;
-      setCatalog(data);
-      setSelected((prev) => prev || data.items?.[0]?.provinsi || '');
-    } catch (e) {
-      setError('Gagal memuat katalog RTRW. Periksa koneksi internet.');
-      onNotify('Gagal memuat katalog RTRW.', 'warning');
-    } finally {
-      setLoading(false);
+      const data = await fetchJsonWithTimeout<RtrwCatalog>(RTRW_DATA_URL, 6500);
+      if (Array.isArray(data?.items) && data.items.length > 0) {
+        setCatalog(data);
+        setSourceKind('edge');
+        setSelected((prev) => prev || data.items[0].provinsi || '');
+        writeJsonCache(RTRW_CACHE_KEY, data);
+        setLoading(false);
+        return;
+      }
+    } catch {
+      // Fallback below
     }
+
+    // 2. Try localStorage cache
+    const cached = readJsonCache<RtrwCatalog>(RTRW_CACHE_KEY);
+    if (cached && Array.isArray(cached.items) && cached.items.length > 0) {
+      setCatalog(cached);
+      setSourceKind('cache');
+      setSelected((prev) => prev || cached.items[0].provinsi || '');
+      setLoading(false);
+      return;
+    }
+
+    // 3. Try bundled /rtrw-catalog.json (cached by SW offline)
+    try {
+      const data = await fetchJsonWithTimeout<RtrwCatalog>(LOCAL_RTRW_URL, 5000);
+      if (Array.isArray(data?.items) && data.items.length > 0) {
+        setCatalog(data);
+        setSourceKind('local');
+        setSelected((prev) => prev || data.items[0].provinsi || '');
+        writeJsonCache(RTRW_CACHE_KEY, data);
+        setLoading(false);
+        return;
+      }
+    } catch {
+      // Fall through to error
+    }
+
+    setError('Gagal memuat katalog RTRW. Periksa koneksi internet.');
+    onNotify('Gagal memuat katalog RTRW.', 'warning');
+    setLoading(false);
   }, [onNotify]);
 
   useEffect(() => {
@@ -91,14 +144,24 @@ export const RtrwKkprPanel: React.FC<RtrwKkprPanelProps> = ({ mapCenter, onNotif
   const detectProvince = useCallback(async () => {
     setDetecting(true);
     try {
-      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${mapCenter.lat}&lon=${mapCenter.lon}&zoom=5&addressdetails=1`;
-      const res = await fetch(url, { headers: { Accept: 'application/json' } });
-      if (!res.ok) throw new Error('reverse failed');
-      const data = await res.json();
+      let data: { address?: { state?: string; province?: string } } | null = null;
+      // 1. Try Cloudflare Edge reverse geocode proxy (cached 24h)
+      try {
+        data = await fetchJsonWithTimeout(
+          buildWorkerReverseUrl(mapCenter.lat, mapCenter.lon, 5),
+          6000
+        );
+      } catch {
+        // 2. Direct Nominatim fallback
+        const directUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${mapCenter.lat}&lon=${mapCenter.lon}&zoom=5&addressdetails=1`;
+        data = await fetchJsonWithTimeout(directUrl, 6000);
+      }
       const state = data?.address?.state || data?.address?.province || '';
       // match to catalog (normalize)
       const norm = (s: string) => s.toLowerCase().replace(/^(provinsi|daerah istimewa|di)\s*/i, '').trim();
-      const match = items.find((it) => norm(it.provinsi) === norm(state) || it.provinsi.toLowerCase().includes(norm(state)));
+      const match = items.find(
+        (it) => norm(it.provinsi) === norm(state) || (norm(state).length > 0 && it.provinsi.toLowerCase().includes(norm(state)))
+      );
       if (match) {
         setSelected(match.provinsi);
         onNotify(`Provinsi terdeteksi: ${match.provinsi}`, 'success');
@@ -119,24 +182,39 @@ export const RtrwKkprPanel: React.FC<RtrwKkprPanelProps> = ({ mapCenter, onNotif
     onNotify('Katalog RTRW diekspor ke JSON.', 'success');
   }, [catalog, onNotify]);
 
+  const sourceBadge =
+    sourceKind === 'edge'
+      ? { label: 'Cloudflare Edge', cls: 'border-sky-200 bg-sky-50 text-sky-800' }
+      : sourceKind === 'cache'
+      ? { label: 'Cache Offline', cls: 'border-amber-200 bg-amber-50 text-amber-800' }
+      : { label: 'Lokal', cls: 'border-slate-200 bg-slate-50 text-slate-700' };
+
   return (
     <div className="space-y-3 text-xs">
       <div className="rounded-lg border border-slate-200 bg-white p-3 hc-card">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 font-bold text-slate-900">
-            <ShieldCheck className="h-4 w-4 text-[var(--action-primary)]" aria-hidden="true" />
+            <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--action-primary)]" aria-hidden="true" />
             <span>Cek RTRW &amp; Pra-asesmen KKPR</span>
           </div>
-          <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 hc-card">
-            38 Prov
+          <span className="shrink-0 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 hc-card">
+            {items.length || 38} Prov
           </span>
         </div>
         <p className="mt-1 text-[11px] text-slate-600 hc-muted">
           Pra-asesmen: status Perda RTRW, geoportal, dan ketersediaan data spasial per provinsi.
         </p>
-        <p className="mt-1 truncate text-[10px] text-slate-400 hc-muted" title={DATA_URL}>
-          Sumber data: {DATA_URL}
-        </p>
+        <div className="mt-1.5 flex items-center gap-1.5">
+          <span
+            className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold hc-card ${sourceBadge.cls}`}
+            title={sourceKind === 'edge' ? RTRW_DATA_URL : LOCAL_RTRW_URL}
+          >
+            {sourceBadge.label}
+          </span>
+          {catalog?.updated && (
+            <span className="text-[10px] text-slate-500 hc-muted">Pembaruan: {catalog.updated}</span>
+          )}
+        </div>
 
         <div className="mt-2 flex gap-1.5">
           <div className="relative flex-1">

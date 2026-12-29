@@ -20,6 +20,22 @@ export default defineConfig(() => {
     optimizeDeps: {
       include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
     },
+    build: {
+      chunkSizeWarningLimit: 700,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: 'react-vendor', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+              { name: 'icons-vendor', test: /node_modules[\\/]lucide-react[\\/]/ },
+              { name: 'leaflet-vendor', test: /node_modules[\\/]leaflet[\\/]/ },
+              { name: 'three-vendor', test: /node_modules[\\/]three[\\/]/ },
+              { name: 'docx-vendor', test: /node_modules[\\/]docx[\\/]/ },
+            ],
+          },
+        },
+      },
+    },
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {

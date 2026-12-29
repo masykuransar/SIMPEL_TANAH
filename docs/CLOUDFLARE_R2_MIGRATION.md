@@ -5,11 +5,9 @@ ke Cloudflare R2, mengaktifkan akses publik, dan mengarahkan aplikasi ke URL
 publik tersebut. Katalog berisi 38 provinsi (status Perda RTRW, geoportal,
 ketersediaan data spasial / SHP).
 
-Status integrasi otomatis (Freebuff Cloudflare): **gagal**. Semua panggilan
-`CLOUDFLARE_LIST_ACCOUNTS`, `CLOUDFLARE_API_KEY_LIST_ACCOUNTS`, dan
-`CLOUDFLARE_BROWSER_RENDERING_LIST_ACCOUNTS` mengembalikan HTTP 403
-(`Invalid access token` / `Unknown X-Auth-Key or X-Auth-Email`). Karena itu
-langkah di bawah dilakukan manual (dashboard atau Wrangler).
+Status terbaru (**29 Desember 2026**): API edge terpadu sudah **aktif dan ter-deploy** ke Cloudflare Worker gratis **`sahabat-tanah-rtrw`** (`https://sahabat-tanah-rtrw.masykuransar.workers.dev`) mencakup RTRW 38 provinsi, Kamus Pertanahan 198 istilah, proxy geocode/reverse Nominatim (cache 24 jam), dan proxy Overpass 3D multi-mirror (cache 6 jam). Lihat `workers/sahabat-tanah-rtrw/README.md` dan `scripts/deploy-worker.mjs` untuk deploy ulang satu perintah.
+
+Panduan R2 di bawah tetap berguna jika nanti Anda mengunggah dataset spasial besar (SHP/GeoJSON per kabupaten/kota) ke bucket R2.
 
 ## Prasyarat
 

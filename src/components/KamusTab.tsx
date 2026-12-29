@@ -13,6 +13,9 @@ import {
   X,
 } from 'lucide-react';
 import { copyTextReliable } from '../logic/exporters';
+import { KAMUS_API_URL, readJsonCache, writeJsonCache } from '../logic/workerClient';
+
+const KAMUS_CACHE_KEY = 'sahabat_tanah_kamus_db_v1';
 
 interface KamusSource {
   t: string;
@@ -227,7 +230,7 @@ export const KamusTab: React.FC<KamusTabProps> = ({ onNotify }) => {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const highlightTimerRef = useRef<number | null>(null);
 
-  // Lazy-fetch JSON database only when Kamus tab is opened
+  // Load Kamus DB: Cloudflare Edge API -> localStorage cache -> bundled JSON chunk
   useEffect(() => {
     if (cachedKamusDb) {
       setDb(cachedKamusDb);
@@ -240,10 +243,46 @@ export const KamusTab: React.FC<KamusTabProps> = ({ onNotify }) => {
     setLoading(true);
     setError(null);
 
-    import('../data/kamus_pertanahan_db.json')
-      .then((mod) => {
+    const loadKamus = async () => {
+      // 1. Try Cloudflare Worker edge API (fast cached JSON, zero bundle bloat when online)
+      try {
+        const ctrl = new AbortController();
+        const timer = window.setTimeout(() => ctrl.abort(), 5500);
+        try {
+          const res = await fetch(KAMUS_API_URL, {
+            signal: ctrl.signal,
+            headers: { Accept: 'application/json' },
+          });
+          if (res.ok) {
+            const data = (await res.json()) as KamusDatabase;
+            if (Array.isArray(data?.entries) && data.entries.length > 0) {
+              writeJsonCache(KAMUS_CACHE_KEY, data);
+              return data;
+            }
+          }
+        } finally {
+          window.clearTimeout(timer);
+        }
+      } catch {
+        // Fallback below
+      }
+
+      // 2. Try localStorage cache
+      const stored = readJsonCache<KamusDatabase>(KAMUS_CACHE_KEY);
+      if (stored && Array.isArray(stored.entries) && stored.entries.length > 0) {
+        return stored;
+      }
+
+      // 3. Fallback to bundled lazy chunk (100% offline guaranteed)
+      const mod = await import('../data/kamus_pertanahan_db.json');
+      const data = (mod.default ?? mod) as KamusDatabase;
+      writeJsonCache(KAMUS_CACHE_KEY, data);
+      return data;
+    };
+
+    loadKamus()
+      .then((data) => {
         if (cancelled) return;
-        const data = (mod.default ?? mod) as KamusDatabase;
         cachedKamusDb = data;
         setDb(data);
         setLoading(false);

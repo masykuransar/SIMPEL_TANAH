@@ -1,11 +1,12 @@
 /* Sahabat Tanah service worker: app shell offline-first. */
-const VERSION = 'sahabat-tanah-v3';
+const VERSION = 'sahabat-tanah-v4';
 const SHELL_CACHE = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 const SHELL_ASSETS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
+  '/rtrw-catalog.json',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/apple-touch-icon.png',
@@ -70,6 +71,14 @@ const isStaticAsset = (pathname) =>
   pathname.startsWith('/icons/') ||
   /\.(?:css|js|mjs|png|jpe?g|webp|svg|ico|woff2?|json|txt|webmanifest)$/i.test(pathname);
 
+const isCacheableEdgeApi = (url) =>
+  url.hostname.endsWith('.workers.dev') &&
+  (url.pathname === '/' ||
+    url.pathname === '/api/rtrw' ||
+    url.pathname === '/rtrw-catalog.json' ||
+    url.pathname === '/api/kamus' ||
+    url.pathname === '/kamus.json');
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
@@ -127,7 +136,26 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cross-origin: only cache web fonts. Map tiles and APIs stay network-only.
+  // Cross-origin: stale-while-revalidate for static catalog APIs on Cloudflare Edge Worker
+  if (isCacheableEdgeApi(url)) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        const network = fetch(request)
+          .then((response) => {
+            if (response && response.ok) {
+              const copy = response.clone();
+              caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy));
+            }
+            return response;
+          })
+          .catch(() => cached || Response.error());
+        return cached || network;
+      })
+    );
+    return;
+  }
+
+  // Cross-origin: cache web fonts. Map tiles and dynamic proxies stay network-only.
   if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
     event.respondWith(
       caches.match(request).then((cached) => {

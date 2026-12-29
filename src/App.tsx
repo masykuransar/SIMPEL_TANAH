@@ -966,7 +966,20 @@ export default function App() {
             onFallback={() => handleSelectStep(returnStep)}
           >
             <Suspense fallback={<TabSkeleton title="Dashboard Penggunaan" />}>
-              <DashboardTab state={state} onNotify={notify} />
+              <DashboardTab
+                state={state}
+                onNotify={notify}
+                onNavigate={(target) => {
+                  if (target === 'step1') handleSelectStep(1);
+                  else if (target === 'step2') handleSelectStep(2);
+                  else if (target === 'step3') handleSelectStep(3);
+                  else if (target === 'step4') handleSelectStep(4);
+                  else if (target === 'map') handleOpenTool('tab-sketch');
+                  else if (target === '3d') handleOpenTool('tab-3d');
+                  else if (target === 'validasi') handleOpenTool('tab-validasi');
+                  else if (target === 'sengketa') handleOpenTool('tab-sengketa');
+                }}
+              />
             </Suspense>
           </LazyTabErrorBoundary>
         )}
