@@ -143,6 +143,8 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
     compSet.has('formulir_ppid_32');
   const ctxRekonstruksi = compSet.has('pernyataan_rekonstruksi_17');
   const ctxBphtb16 = compSet.has('pernyataan_kurang_bayar_bphtb');
+  const ctxPnbp13 =
+    srv.id === 's75' || compSet.has('permohonan_keringanan_pnbp_13_2026');
   const hasAnyContextualGroup =
     ctxKuasaOrPihak1 ||
     ctxWakaf ||
@@ -152,7 +154,8 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
     ctxKbli ||
     ctxKronologi ||
     ctxRekonstruksi ||
-    ctxBphtb16;
+    ctxBphtb16 ||
+    ctxPnbp13;
 
   // Age check per SE Menteri ATR/BPN No. 4/SE/I/2015
   const umurMatch = f.umur.trim().match(/\d+/);
@@ -2302,6 +2305,161 @@ export const SmartFormPane: React.FC<SmartFormPaneProps> = ({
                         value={f.tglBayarBphtb}
                         onChange={(e) => onFormChange('tglBayarBphtb', e.target.value)}
                         className="font-mono-num h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {ctxPnbp13 && (
+                  <div className="grid grid-cols-1 gap-3 border-t border-emerald-200 pt-3 sm:grid-cols-2">
+                    <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wide text-emerald-900">
+                        Data Permohonan Keringanan PNBP Terutang (Permen ATR/BPN 13/2026)
+                      </span>
+                      <span className="rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                        Perorangan/UMKM Bebas Lapkeu Teraudit
+                      </span>
+                    </div>
+                    <div>
+                      <label htmlFor="pnbp13-kategori" className="mb-1 block text-xs font-semibold text-slate-700">
+                        Kategori Wajib Bayar
+                      </label>
+                      <select
+                        id="pnbp13-kategori"
+                        value={f.pnbpKategoriWajibBayar || 'perorangan_umkm'}
+                        onChange={(e) => onFormChange('pnbpKategoriWajibBayar', e.target.value)}
+                        className="h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm"
+                      >
+                        <option value="perorangan_umkm">Perorangan / UMKM (Non-BUMN/BUMD)</option>
+                        <option value="badan_usaha">Badan Usaha / Badan Hukum Swasta</option>
+                        <option value="bumn_bumd">BUMN / BUMD / Badan Penugasan</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="pnbp13-bentuk" className="mb-1 block text-xs font-semibold text-slate-700">
+                        Bentuk Keringanan Dimohon
+                      </label>
+                      <select
+                        id="pnbp13-bentuk"
+                        value={f.pnbpBentukKeringanan || 'pengangsuran'}
+                        onChange={(e) => onFormChange('pnbpBentukKeringanan', e.target.value)}
+                        className="h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm"
+                      >
+                        <option value="pengangsuran">Pengangsuran / Cicilan (s.d. 5 Thn / PSN 18 Thn)</option>
+                        <option value="penundaan">Penundaan Bayar (s.d. 24 Bln + Komitmen Rp100rb/thn)</option>
+                        <option value="pengurangan">Pengurangan (Persetujuan Menkeu — Ps. 21)</option>
+                        <option value="pembebasan">Pembebasan (Persetujuan Menkeu — Ps. 21)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="pnbp13-sumber" className="mb-1 block text-xs font-semibold text-slate-700">
+                        Sumber Tagihan PNBP Terutang
+                      </label>
+                      <select
+                        id="pnbp13-sumber"
+                        value={f.pnbpSumberTagihan || 'sps'}
+                        onChange={(e) => onFormChange('pnbpSumberTagihan', e.target.value)}
+                        className="h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm"
+                      >
+                        <option value="sps">Surat Perintah Setor (SPS)</option>
+                        <option value="sk_kurang_bayar">SK PNBP Kurang Bayar (Hasil Pemeriksaan)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="pnbp13-nominal" className="mb-1 block text-xs font-semibold text-slate-700">
+                        Nominal PNBP Terutang (Rp)
+                      </label>
+                      <input
+                        id="pnbp13-nominal"
+                        type="text"
+                        inputMode="numeric"
+                        value={f.pnbpNominalTerutang || ''}
+                        onChange={(e) => onFormChange('pnbpNominalTerutang', e.target.value)}
+                        placeholder="Contoh: 6000000"
+                        className="font-mono-num h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="pnbp13-nosps" className="mb-1 block text-xs font-semibold text-slate-700">
+                        Nomor SPS / SK PNBP Kurang Bayar
+                      </label>
+                      <input
+                        id="pnbp13-nosps"
+                        type="text"
+                        value={f.pnbpNoSps || ''}
+                        onChange={(e) => onFormChange('pnbpNoSps', e.target.value)}
+                        placeholder="Contoh: SPS-2026/08412"
+                        className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="pnbp13-jatuhtempo" className="mb-1 block text-xs font-semibold text-slate-700">
+                        Tanggal Jatuh Tempo SPS / SK
+                      </label>
+                      <input
+                        id="pnbp13-jatuhtempo"
+                        type="date"
+                        value={f.pnbpTglJatuhTempo || ''}
+                        onChange={(e) => onFormChange('pnbpTglJatuhTempo', e.target.value)}
+                        className="font-mono-num h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="pnbp13-layanan" className="mb-1 block text-xs font-semibold text-slate-700">
+                        Jenis Layanan Pertanahan Asal
+                      </label>
+                      <input
+                        id="pnbp13-layanan"
+                        type="text"
+                        value={f.pnbpLayananTerkait || ''}
+                        onChange={(e) => onFormChange('pnbpLayananTerkait', e.target.value)}
+                        placeholder="Contoh: Pengukuran & Pendaftaran Pertama Kali"
+                        className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label htmlFor="pnbp13-durasi" className="mb-1 block text-xs font-semibold text-slate-700">
+                          Durasi (Bulan)
+                        </label>
+                        <input
+                          id="pnbp13-durasi"
+                          type="number"
+                          min={1}
+                          max={216}
+                          value={f.pnbpDurasiBulan || '12'}
+                          onChange={(e) => onFormChange('pnbpDurasiBulan', e.target.value)}
+                          className="font-mono-num h-10 w-full rounded-md border border-slate-300 px-2.5 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="pnbp13-frek" className="mb-1 block text-xs font-semibold text-slate-700">
+                          Frekuensi Bayar
+                        </label>
+                        <select
+                          id="pnbp13-frek"
+                          value={f.pnbpFrekuensiCicilan || 'bulanan'}
+                          onChange={(e) => onFormChange('pnbpFrekuensiCicilan', e.target.value)}
+                          className="h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-sm"
+                        >
+                          <option value="bulanan">Bulanan</option>
+                          <option value="triwulanan">Triwulanan</option>
+                          <option value="semesteran">Semesteran</option>
+                          <option value="tahunan">Tahunan (Min. 1×/thn)</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label htmlFor="pnbp13-uraian" className="mb-1 block text-xs font-semibold text-slate-700">
+                        Penjelasan Kemampuan Keuangan / Alasan Kesulitan (Masuk ke [PNBP-13A, 13B, 13D])
+                      </label>
+                      <textarea
+                        id="pnbp13-uraian"
+                        rows={3}
+                        value={f.pnbpUraianKesulitan || ''}
+                        onChange={(e) => onFormChange('pnbpUraianKesulitan', e.target.value)}
+                        placeholder="Tuliskan dengan bahasa sederhana kondisi keuangan/bencana/daerah terpencil/penurunan usaha Anda..."
+                        className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
                       />
                     </div>
                   </div>

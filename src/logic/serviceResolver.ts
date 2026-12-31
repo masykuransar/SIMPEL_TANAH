@@ -126,6 +126,16 @@ export function createDefaultForm(): FormDataState {
     kuasaDasarBH: '',
     kuasaMasaBerlaku: '',
     kuasaHakSubstitusi: 'tanpa',
+    pnbpBentukKeringanan: 'pengangsuran',
+    pnbpKategoriWajibBayar: 'perorangan_umkm',
+    pnbpSumberTagihan: 'sps',
+    pnbpNominalTerutang: '',
+    pnbpNoSps: '',
+    pnbpTglJatuhTempo: '',
+    pnbpLayananTerkait: '',
+    pnbpDurasiBulan: '12',
+    pnbpFrekuensiCicilan: 'bulanan',
+    pnbpUraianKesulitan: '',
   };
 }
 
@@ -1984,6 +1994,85 @@ export function resolveServiceConfig(
       title: 'Payung Hukum Umum PNBP (PP Nomor 44 Tahun 2025)',
       text: 'PP Nomor 44 Tahun 2025 mengatur tarif berbasis kontrak/bentuk yang dipersamakan dengan kontrak (Pasal 17) serta kebijakan keringanan PNBP dengan pertimbangan tertentu — kegiatan sosial/keagamaan/pemerintahan, keadaan kahar, masyarakat tidak mampu/UMKM, pertumbuhan ekonomi, dan dukungan fiskal (Pasal 25).',
     });
+    alerts.push({
+      level: 'success',
+      title: 'Sudah Terbit SPS / Berat Bayar Sekaligus? Gunakan Layanan Baru s75 (Permen ATR/BPN 13/2026)',
+      text: 'Permen 25/2016 (s68) berlaku untuk Tarif Rp0/50% Pihak Tertentu saat pendaftaran di Kantah. Jika SPS atau SK PNBP Kurang Bayar sudah terbit dan berat dibayar sekaligus (misalnya karena bencana, daerah terpencil/tanpa internet, UMKM, atau kesulitan keuangan), ajukan layanan s75 untuk Cicilan s.d. 5 Tahun atau Penundaan s.d. 24 Bulan!',
+    });
+  }
+
+  if (serviceId === 's75') {
+    tujuanSurat = 'Menteri Agraria dan Tata Ruang / Kepala Badan Pertanahan Nasional di Jakarta (c.q. Sekretaris Jenderal)';
+    tujuanSuratHtml =
+      'Kepada Yth.<br/><strong>Menteri Agraria dan Tata Ruang / Kepala Badan Pertanahan Nasional</strong><br/>di Jakarta<br/><span style="font-size:8.5pt;">(Ditindaklanjuti melalui Sekretaris Jenderal c.q. Biro yang membidangi PNBP — Pasal 8 &amp; Pasal 12 Permen 13/2026)</span>';
+    outputBadge = 'BARU · Permen 13/2026';
+
+    addToggle(
+      'cond_pnbp13_perorangan_umkm',
+      'Saya Pemohon Perorangan / UMKM — Ganti syarat Laporan Keuangan teraudit & RKAP menjadi Penjelasan Kemampuan Keuangan sederhana (Lampiran I.e)'
+    );
+    addToggle(
+      'cond_pnbp13_daerah_terpencil',
+      'Alasan kahar berupa lokasi daerah terpencil / tidak ada internet memadai / proses akuisisi perusahaan (Pasal 3 ayat (3)–(5))'
+    );
+    addToggle(
+      'cond_pnbp13_sk_kurang_bayar',
+      'Diajukan atas Surat Ketetapan (SK) PNBP Kurang Bayar hasil pemeriksaan — wajib pernyataan tidak mengajukan keberatan (Lampiran I.e angka 6)'
+    );
+    addToggle(
+      'cond_pnbp13_psn',
+      'Wajib Bayar Non-BUMN/BUMD pelaksana Proyek Strategis Nasional (PSN) — skema khusus s.d. 18 tahun (Pasal 5(1)b & Pasal 7(4)i–j)'
+    );
+    addToggle(
+      'cond_pnbp13_pengurangan_bebas',
+      'Bentuk keringanan berupa Pengurangan / Pembebasan PNBP Terutang — wajib persetujuan Menteri Keuangan (Pasal 21)'
+    );
+
+    if (dyn.cond_pnbp13_perorangan_umkm) {
+      addReq(
+        'Penjelasan Kemampuan Keuangan sederhana bagi Wajib Bayar Perorangan / UMKM (menggantikan kewajiban Laporan Keuangan teraudit & RKAP — Lampiran I Huruf e Permen 13/2026)'
+      );
+    } else {
+      addReq(
+        'Laporan Keuangan / pembukuan min. tahun berjalan + 1 tahun sebelumnya (uji 4 rasio: Current, Quick, Cash, & Cash Turnover Ratio) serta RKAP / proyeksi arus kas (khusus Badan Usaha; Perorangan/UMKM silakan centang toggle kemudahan di atas)'
+      );
+    }
+    if (dyn.cond_pnbp13_daerah_terpencil) {
+      addReq(
+        'Surat pernyataan tertulis & bukti pendukung keadaan lain: lokasi di daerah terpencil, ketiadaan fasilitas internet memadai, dan/atau proses akuisisi perusahaan sebelum jatuh tempo SPS (Pasal 3 ayat (3)–(5))'
+      );
+    }
+    if (dyn.cond_pnbp13_sk_kurang_bayar) {
+      addReq(
+        'Surat Pernyataan tidak akan mengajukan keberatan PNBP dan menerima substansi Laporan Hasil Pemeriksaan PNBP (terintegrasi pada [PNBP-13C] — Lampiran I Huruf e angka 6)'
+      );
+    }
+    if (dyn.cond_pnbp13_psn) {
+      addReq(
+        'Surat Pernyataan keuntungan tidak optimum/kerugian beserta analisis keuangan + Surat Pernyataan Kementerian/Lembaga terkait bahwa kegiatan merupakan Proyek Strategis Nasional (Pasal 7 ayat (4) huruf i–j)'
+      );
+    }
+    if (dyn.cond_pnbp13_pengurangan_bebas) {
+      addReq(
+        'Dokumen pendukung untuk proses pertimbangan APIP, rekomendasi instansi pemeriksa (wajib bila alasan kesulitan likuiditas), dan persetujuan Menteri Keuangan (Pasal 12 ayat (5)–(6) & Pasal 21 ayat (1))'
+      );
+    }
+
+    alerts.push({
+      level: 'success',
+      title: 'Perlindungan Layanan Masyarakat: Layanan Tanah Tetap Jalan (Pasal 23 ayat (1))',
+      text: 'Setelah Surat Persetujuan Keringanan PNBP Terutang terbit, satuan kerja pelaksana layanan TETAP MELAKSANAKAN layanan pertanahan yang Anda mohonkan sambil mencatat Piutang PNBP (pemberitahuan jatuh tempo pertama disampaikan maks. 1 bulan sebelumnya).',
+    });
+    alerts.push({
+      level: 'warning',
+      title: 'Aturan Batas Waktu 7-7-7 Hari Kerja & Uang Komitmen Rp100.000/Tahun',
+      text: 'Uji kelengkapan oleh Sekjen maks. 7 HK sejak diterima; perbaikan wajib dilengkapi maks. 7 HK sejak surat permintaan diterima; lewat tenggat diterbitkan Surat Penolakan maks. 7 HK (Pasal 11). Khusus Penundaan wajib melapor perkembangan keuangan & membayar uang komitmen Rp100.000/tahun yang OTOMATIS mengurangi pokok PNBP Terutang (Pasal 19 ayat (3)–(4)).',
+    });
+    alerts.push({
+      level: 'info',
+      title: 'Perbedaan Kewenangan & Hubungan dengan s68 (Permen 25/2016)',
+      text: 'Penundaan (s.d. 24 bln) & Pengangsuran (s.d. 5 thn / PSN 18 thn) ditetapkan langsung oleh Menteri ATR/Kepala BPN setelah pertimbangan APIP (Pasal 17). Pengurangan atau Pembebasan WAJIB mendapat persetujuan Menteri Keuangan terlebih dahulu (Pasal 21). Belum terbit SPS & termasuk Pihak Tertentu (MBR/Wakaf/MHA/Veteran/PNS)? Gunakan layanan s68 di Kantah.',
+    });
   }
 
   // --- Upgrade Juknis & SE Aktif (s69-s74) ---
@@ -2309,6 +2398,11 @@ export function resolveCompanionDocs(
     add('sppfbt16');
     add('sanggahan_pengumuman_ptsl');
     add('bphtb_terutang_tora');
+  } else if (serviceId === 's75') {
+    add('permohonan_keringanan_pnbp_13_2026');
+    add('pernyataan_kesulitan_pnbp_13_2026');
+    add('pernyataan_non_peradilan_pnbp_13_2026');
+    add('usulan_skema_angsuran_pnbp_13_2026');
   } else {
     add('keaslian');
   }
@@ -2331,6 +2425,9 @@ export function resolveCompanionDocs(
 }
 
 export function evaluateWizardRecommendation(step1: string, step2: string): string {
+  if (step1 === 'pnbp') {
+    return step2 === 'pnbp_25' ? 's68' : 's75';
+  }
   if (step1 === 'ukur' || step2 === 'ukur_luas') return 's45';
   if (step1 === 'belum') {
     if (step2 === 'daftar') return 's12';

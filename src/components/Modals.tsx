@@ -20,7 +20,7 @@ export const WizardModal: React.FC<WizardModalProps> = ({
   onClose,
   onSelectService,
 }) => {
-  const [step1, setStep1] = useState<'sudah' | 'belum' | 'ukur'>('sudah');
+  const [step1, setStep1] = useState<'sudah' | 'belum' | 'ukur' | 'pnbp'>('sudah');
   const [step2, setStep2] = useState<string>('alih');
 
   useEffect(() => {
@@ -78,13 +78,14 @@ export const WizardModal: React.FC<WizardModalProps> = ({
         <div className="workspace-scroll flex-1 space-y-5 overflow-y-auto p-5 text-sm">
           <div>
             <div className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-700 hc-muted">
-              1. Status Sertipikat Bidang Tanah
+              1. Kebutuhan Utama Anda
             </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {[
                 { id: 'sudah', label: 'Sudah Bersertipikat', sub: 'Balik nama, pecah, cek' },
                 { id: 'belum', label: 'Belum Bersertipikat', sub: 'Pengakuan / pemberian hak' },
                 { id: 'ukur', label: 'Butuh Pengukuran', sub: 'PBT & pemetaan kadastral' },
+                { id: 'pnbp', label: 'Keringanan / Cicilan PNBP', sub: 'BARU: Permen 13/2026 & 25/2016' },
               ].map((opt) => {
                 const active = step1 === opt.id;
                 return (
@@ -93,22 +94,25 @@ export const WizardModal: React.FC<WizardModalProps> = ({
                     type="button"
                     aria-pressed={active}
                     onClick={() => {
-                      const next = opt.id as 'sudah' | 'belum' | 'ukur';
+                      const next = opt.id as 'sudah' | 'belum' | 'ukur' | 'pnbp';
                       setStep1(next);
                       if (next === 'belum') setStep2('daftar');
                       else if (next === 'ukur') setStep2('ukur_luas');
+                      else if (next === 'pnbp') setStep2('pnbp_13');
                       else setStep2('alih');
                     }}
                     className={`min-h-[56px] rounded-md border px-3 py-2.5 text-left transition-colors ${
                       active
                         ? 'border-[var(--action-primary)] bg-[var(--action-primary)] text-white hc-active'
+                        : opt.id === 'pnbp'
+                        ? 'border-emerald-300 bg-emerald-50/70 text-emerald-950 hover:bg-emerald-50 hc-card'
                         : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 hc-card'
                     }`}
                   >
                     <span className="block text-sm font-bold leading-snug">{opt.label}</span>
                     <span
                       className={`mt-0.5 block text-xs ${
-                        active ? 'text-slate-100' : 'text-slate-500 hc-muted'
+                        active ? 'text-slate-100' : opt.id === 'pnbp' ? 'text-emerald-800 hc-muted' : 'text-slate-500 hc-muted'
                       }`}
                     >
                       {opt.sub}
@@ -121,10 +125,37 @@ export const WizardModal: React.FC<WizardModalProps> = ({
 
           <div>
             <div className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-700 hc-muted">
-              2. Tujuan Utama Permohonan
+              2. Kondisi / Tujuan Spesifik
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {step1 === 'belum' ? (
+              {step1 === 'pnbp' ? (
+                <>
+                  <button
+                    type="button"
+                    aria-pressed={step2 === 'pnbp_13'}
+                    onClick={() => setStep2('pnbp_13')}
+                    className={`min-h-[48px] rounded-md border px-3 py-2 text-left text-sm font-medium ${
+                      step2 === 'pnbp_13'
+                        ? 'border-[var(--action-primary)] bg-[#183a63]/10 font-bold text-[#183a63] hc-active'
+                        : 'border-slate-200 text-slate-800 hover:bg-slate-50 hc-card'
+                    }`}
+                  >
+                    Sudah terbit SPS, berat bayar sekaligus / Bencana / UMKM (Cicil s.d. 5 Thn / Tunda 24 Bln)
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={step2 === 'pnbp_25'}
+                    onClick={() => setStep2('pnbp_25')}
+                    className={`min-h-[48px] rounded-md border px-3 py-2 text-left text-sm font-medium ${
+                      step2 === 'pnbp_25'
+                        ? 'border-[var(--action-primary)] bg-[#183a63]/10 font-bold text-[#183a63] hc-active'
+                        : 'border-slate-200 text-slate-800 hover:bg-slate-50 hc-card'
+                    }`}
+                  >
+                    Belum terbit SPS &amp; Pihak Tertentu (MBR / Wakaf / MHA / Veteran / PNS — Tarif Rp0/50%)
+                  </button>
+                </>
+              ) : step1 === 'belum' ? (
                 <>
                   <button
                     type="button"

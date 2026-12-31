@@ -53,7 +53,7 @@ const TOOL_ITEMS: Array<{ id: MainTabId; label: string; hint: string; icon: Luci
   { id: 'tab-catalog', label: `Katalog ${SERVICES.length} Layanan`, hint: 'SLA, syarat, dasar hukum', icon: FolderSearch },
   { id: 'tab-sketch', label: 'Peta, Bagi Bidang & Bhumi', hint: 'Sketsa bidang 2D', icon: MapPin },
   { id: 'tab-3d', label: 'Visualisasi 3D Bidang', hint: 'Render 3D lokasi', icon: Box },
-  { id: 'tab-kamus', label: 'Kamus Pertanahan', hint: '198 istilah', icon: BookOpen },
+  { id: 'tab-kamus', label: 'Kamus Pertanahan', hint: '202 istilah', icon: BookOpen },
   { id: 'tab-sengketa', label: 'Ruang Hukum & Pengaduan', hint: 'Sengketa tanah', icon: Scale },
   { id: 'tab-feedback', label: 'Wall Masukan Publik', hint: 'Saran & masukan', icon: MessageSquare },
   { id: 'tab-dashboard', label: 'Dashboard Penggunaan', hint: 'Ringkasan data', icon: BarChart3 },
@@ -212,6 +212,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     const tokens = normalized.length > 0 ? normalized.split(/\s+/) : [];
     const matches = (text: string) => tokens.every((token) => text.toLowerCase().includes(token));
 
+    const extraKeywords: Record<string, string> = {
+      s75: 'cicil cicilan angsur angsuran tunda penundaan keringanan pnbp terutang sps umkm umk bencana kahar terpencil internet pembebasan pengurangan permen 13 2026 kurang bayar',
+      s68: 'keringanan pnbp tarif nol 0 50 pihak tertentu mbr tidak mampu sktm wakaf veteran pns tni polri permen 25',
+    };
+
     const serviceToItem = (serviceId: string): PaletteItem | null => {
       const srv = getServiceById(serviceId);
       if (!srv) return null;
@@ -220,7 +225,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         group: normalized ? 'Layanan' : 'Layanan Populer',
         label: srv.name,
         hint: `${srv.id.toUpperCase()} · SLA ${srv.sla}`,
-        keywords: srv.dasar,
+        keywords: `${srv.dasar} ${extraKeywords[srv.id] || ''}`.trim(),
         icon: FileText,
         run: () => onSelectService(srv.id),
       };
@@ -228,7 +233,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
     const serviceItems = normalized
       ? SERVICES.filter((srv) =>
-          matches(`${srv.id} ${srv.name} ${srv.dasar}`)
+          matches(`${srv.id} ${srv.name} ${srv.dasar} ${extraKeywords[srv.id] || ''}`)
         )
           .slice(0, 8)
           .map((srv) => serviceToItem(srv.id))

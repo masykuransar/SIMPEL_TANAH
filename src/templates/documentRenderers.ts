@@ -4,6 +4,14 @@ import { getServiceById, PNBP_PERMEN25_RULES } from '../data/services';
 import { getActiveScheme, resolveCompanionDocs, resolveServiceConfig } from '../logic/serviceResolver';
 import { localizeInstitutionalText, resolveLocationLabels } from '../logic/locationHelper';
 import { buildPrintableSketchSvg, computeSketchStats, escapeHtml } from '../logic/geometry';
+import {
+  calculateKeringananPnbp13,
+  formatRp,
+  type Pnbp13Alasan,
+  type Pnbp13Bentuk,
+  type Pnbp13Frekuensi,
+  type Pnbp13Kategori,
+} from '../logic/calculators';
 
 const esc = escapeHtml;
 
@@ -283,6 +291,17 @@ function buildTemplateData(state: AppState): TemplateData {
     noKkprl: s(f.noKkprl),
     tanggalLahir: f.tanggalLahir ? esc(formatIndoDate(f.tanggalLahir)) : s(f.ttl),
     statusPerkawinan: s(f.statusPerkawinan),
+    pnbpBentukKeringanan: s(f.pnbpBentukKeringanan) || 'pengangsuran',
+    pnbpKategoriWajibBayar: s(f.pnbpKategoriWajibBayar) || 'perorangan_umkm',
+    pnbpSumberTagihan: s(f.pnbpSumberTagihan) || 'sps',
+    pnbpNominalNum: parseInt(String(f.pnbpNominalTerutang || '').replace(/\D/g, ''), 10) || 0,
+    pnbpNominalRaw: s(f.pnbpNominalTerutang),
+    pnbpNoSps: s(f.pnbpNoSps) || s(f.noDokPendukung),
+    pnbpTglJatuhTempo: dFmt(f.pnbpTglJatuhTempo),
+    pnbpLayananTerkait: s(f.pnbpLayananTerkait),
+    pnbpDurasiBulan: parseInt(String(f.pnbpDurasiBulan || '12').replace(/\D/g, ''), 10) || 12,
+    pnbpFrekuensiCicilan: s(f.pnbpFrekuensiCicilan) || 'bulanan',
+    pnbpUraianKesulitan: s(f.pnbpUraianKesulitan) || s(f.kronologiPengaduan),
     koordinat: (() => {
       if (state.sketch.pinpoint) {
         return `${state.sketch.pinpoint.lat.toFixed(6)}, ${state.sketch.pinpoint.lon.toFixed(6)}`;
@@ -1092,7 +1111,7 @@ function renderPermohonanPnbp25(d: TemplateData): string {
             Perihal : <strong>Pengenaan Tarif atas Jenis Penerimaan Negara Bukan Pajak Terhadap Pihak Tertentu</strong>
           </td>
           <td style="width:46%;vertical-align:top;">
-            Bitung, ${d.tanggal || '............................ 2026'}<br/><br/>
+            ${d.shortCity}, ${d.tanggal || '............................ 2026'}<br/><br/>
             Kepada Yth.<br/>
             <strong>Kepala Kantor Pertanahan Kota Bitung</strong><br/>
             di -<br/>
@@ -1150,7 +1169,7 @@ function renderPermohonanPnbp25(d: TemplateData): string {
             ****) lingkari jenis pelayanan dan tarif yang dimohonkan
           </td>
           <td style="text-align:center;">
-            Bitung, ${d.tanggal || '............................ 2026'}<br/>
+            ${d.shortCity}, ${d.tanggal || '............................ 2026'}<br/>
             Pemohon,<br/><br/>
             <div style="border:1px dashed #666;display:inline-block;padding:6px 14px;font-size:8.5pt;margin:6px 0;">Meterai Rp10.000</div><br/><br/>
             <strong>(${d.nama || '........................................'})</strong>
@@ -4278,6 +4297,385 @@ function renderBaAlihMediaWarkah(d: TemplateData): string {
   `;
 }
 
+function pnbp13Labels(d: TemplateData) {
+  const bentukMap: Record<string, string> = {
+    penundaan: 'Penundaan Pembayaran PNBP Terutang',
+    pengangsuran: 'Pengangsuran / Cicilan Pembayaran PNBP Terutang',
+    pengurangan: 'Pengurangan PNBP Terutang',
+    pembebasan: 'Pembebasan PNBP Terutang',
+  };
+  const alasanMap: Record<string, string> = {
+    kahar_13_2026: 'Keadaan di luar kemampuan Wajib Bayar (kondisi kahar / bencana / daerah terpencil / ketiadaan internet / proses akuisisi — Pasal 3)',
+    likuiditas_13_2026: 'Kesulitan likuiditas / kesulitan keuangan jangka pendek (Pasal 4)',
+    kebijakan_13_2026: 'Kebijakan Pemerintah (Perpres/Inpres/Keppres — Pasal 5)',
+  };
+  const kategoriMap: Record<string, string> = {
+    perorangan_umkm: 'Wajib Bayar Orang Pribadi / Perorangan / UMKM (Non-BUMN/Non-BUMD)',
+    badan_usaha: 'Badan Usaha / Badan Hukum Non-BUMN/Non-BUMD',
+    bumn_bumd: 'BUMN / BUMD / Badan Penugasan Pemerintah',
+  };
+  const bentukKey = (d.pnbpBentukKeringanan || 'pengangsuran') as Pnbp13Bentuk;
+  const alasanKey = (d.activeSchemeId && alasanMap[d.activeSchemeId] ? d.activeSchemeId : 'likuiditas_13_2026') as Pnbp13Alasan;
+  const kategoriKey = (d.pnbpKategoriWajibBayar || (d.dynState?.cond_pnbp13_perorangan_umkm ? 'perorangan_umkm' : 'perorangan_umkm')) as Pnbp13Kategori;
+  const isUmkm = Boolean(d.dynState?.cond_pnbp13_perorangan_umkm || kategoriKey === 'perorangan_umkm');
+  const isSkKurangBayar = Boolean(d.dynState?.cond_pnbp13_sk_kurang_bayar || d.pnbpSumberTagihan === 'sk_kurang_bayar');
+  const isPsn = Boolean(d.dynState?.cond_pnbp13_psn);
+  const nominalText = d.pnbpNominalNum > 0
+    ? `${formatRp(d.pnbpNominalNum)},00 (${terbilangBulat(d.pnbpNominalNum)} rupiah)`
+    : 'Rp ................................................ (................................................ rupiah)';
+
+  return {
+    bentukKey,
+    alasanKey,
+    kategoriKey,
+    isUmkm,
+    isSkKurangBayar,
+    isPsn,
+    bentukLabel: bentukMap[bentukKey] || bentukMap.pengangsuran,
+    alasanLabel: alasanMap[alasanKey] || alasanMap.likuiditas_13_2026,
+    kategoriLabel: kategoriMap[kategoriKey] || kategoriMap.perorangan_umkm,
+    nominalText,
+    sumberLabel: isSkKurangBayar
+      ? 'Surat Ketetapan (SK) PNBP Kurang Bayar hasil pemeriksaan PNBP'
+      : 'Surat Perintah Setor (SPS)',
+  };
+}
+
+function renderPermohonanKeringananPnbp13(d: TemplateData): string {
+  const info = pnbp13Labels(d);
+  const bentukCheck = (k: string) => (info.bentukKey === k ? '&#9745;' : '&#9744;');
+  const alasanCheck = (k: string) => (info.alasanKey === k ? '&#9745;' : '&#9744;');
+
+  return `
+    <div style="font-size:10pt;line-height:1.42;">
+      <div style="text-align:right;font-size:8pt;font-style:italic;color:#334155;margin-bottom:6px;">
+        Lampiran I Huruf a Permen ATR/BPN Nomor 13 Tahun 2026 (BNRI 2026 No. 1016)
+      </div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:12px;">
+        <tr>
+          <td style="width:56%;vertical-align:top;">
+            Nomor &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: ${d.noDokPendukung && !info.isSkKurangBayar ? '................................' : '................................'}<br/>
+            Lampiran &nbsp;: 1 (satu) berkas lengkap<br/>
+            Perihal &nbsp;&nbsp;&nbsp;: <strong>Permohonan Keringanan Penerimaan Negara Bukan Pajak (PNBP) Terutang</strong>
+          </td>
+          <td style="width:44%;vertical-align:top;">
+            ${d.shortCity}, ${d.tanggal || '............................ 2026'}<br/><br/>
+            Yth.<br/>
+            <strong>Menteri Agraria dan Tata Ruang /<br/>Kepala Badan Pertanahan Nasional</strong><br/>
+            di Jakarta
+          </td>
+        </tr>
+      </table>
+
+      <p style="text-align:justify;margin-bottom:6px;">
+        Dengan hormat, saya yang bertanda tangan di bawah ini:
+      </p>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:8px;">
+        <tr><td style="width:4%;">1.</td><td style="width:36%;">Nama Pemohon</td><td style="width:3%;">:</td><td><strong>${d.nama || '................................................'}</strong></td></tr>
+        <tr><td>2.</td><td>NIK / Nomor Identitas</td><td>:</td><td>${d.nik || '................................................'}</td></tr>
+        <tr><td>3.</td><td>Jabatan *)</td><td>:</td><td>${d.jabatan || (info.isUmkm ? 'Pemohon Perorangan / Pemilik UMKM' : 'Direktur / Pengurus')}</td></tr>
+        <tr><td>4.</td><td>Bertindak untuk dan atas nama</td><td>:</td><td>${d.namaBH || 'Diri Sendiri / ' + (d.nama || '................................')}</td></tr>
+        <tr><td>5.</td><td>Kategori Wajib Bayar</td><td>:</td><td>${info.kategoriLabel}</td></tr>
+        <tr><td>6.</td><td>Alamat Tempat Tinggal / Kedudukan</td><td>:</td><td>${d.alamat || '................................................'}</td></tr>
+        <tr><td>7.</td><td>Nomor HP / Telepon &amp; Surel</td><td>:</td><td>${d.telepon || '........................'} / ${d.email || '........................'}</td></tr>
+        <tr><td>8.</td><td>NPWP</td><td>:</td><td>${d.npwp || '................................................'}</td></tr>
+      </table>
+
+      <p style="text-align:justify;margin:6px 0;">
+        Dengan ini mengajukan permohonan keringanan kewajiban pembayaran <strong>PNBP Terutang</strong> sesuai Peraturan Menteri ATR/Kepala BPN Nomor 13 Tahun 2026 dengan rincian sebagai berikut:
+      </p>
+      <div class="doc-table-scroll">
+        <table class="doc-border-table" style="width:100%;border-collapse:collapse;font-size:9.3pt;margin-bottom:8px;">
+          <tbody>
+            <tr>
+              <td style="width:35%;padding:4px 6px;font-weight:bold;">Dasar Tagihan &amp; Nomor</td>
+              <td style="padding:4px 6px;">${info.sumberLabel}<br/>No.: <strong>${d.pnbpNoSps || '................................'}</strong> &nbsp;|&nbsp; Jatuh Tempo: ${d.pnbpTglJatuhTempo || '....................'}</td>
+            </tr>
+            <tr>
+              <td style="padding:4px 6px;font-weight:bold;">Jumlah PNBP Terutang</td>
+              <td style="padding:4px 6px;"><strong>${info.nominalText}</strong></td>
+            </tr>
+            <tr>
+              <td style="padding:4px 6px;font-weight:bold;">Jenis Layanan Pertanahan Asal</td>
+              <td style="padding:4px 6px;">${d.pnbpLayananTerkait || 'Pengukuran / Pemeriksaan Tanah / Pendaftaran Tanah / Lainnya: ........................'}</td>
+            </tr>
+            <tr>
+              <td style="padding:4px 6px;font-weight:bold;">Bentuk Keringanan yang Dimohon</td>
+              <td style="padding:4px 6px;">
+                ${bentukCheck('penundaan')} Penundaan (${info.isPsn ? 'maks. 18 thn PSN' : 'maks. 24 bulan'}) &nbsp;&nbsp;
+                ${bentukCheck('pengangsuran')} Pengangsuran / Cicilan (${info.isPsn ? 'maks. 18 thn PSN' : 'maks. 5 tahun'})<br/>
+                ${bentukCheck('pengurangan')} Pengurangan **) &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+                ${bentukCheck('pembebasan')} Pembebasan **)
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:4px 6px;font-weight:bold;">Alasan Permohonan (Pasal 2 ayat (2))</td>
+              <td style="padding:4px 6px;">
+                ${alasanCheck('kahar_13_2026')} Keadaan di luar kemampuan / Kahar (bencana, daerah terpencil, tanpa internet, akuisisi)<br/>
+                ${alasanCheck('likuiditas_13_2026')} Kesulitan likuiditas / kesulitan keuangan jangka pendek<br/>
+                ${alasanCheck('kebijakan_13_2026')} Kebijakan Pemerintah (Perpres/Inpres/Keppres — termasuk UMK, cegah PHK, PSN)
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:4px 6px;font-weight:bold;">Uraian Singkat Alasan</td>
+              <td style="padding:4px 6px;text-align:justify;">${d.pnbpUraianKesulitan || '........................................................................................................................'}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p style="font-weight:bold;margin:6px 0 3px 0;">Kelengkapan Dokumen yang Dilampirkan (Lampiran I Huruf e Permen ATR/BPN 13/2026):</p>
+      <ol style="padding-left:20px;margin:0 0 8px 0;font-size:9pt;">
+        <li>Fotokopi KTP &amp; NPWP Wajib Bayar (serta Akta Pendirian/Pengesahan bagi Badan Hukum &amp; Surat Kuasa bila dikuasakan);</li>
+        <li>Salinan ${info.sumberLabel} yang belum dilimpahkan ke instansi pengurusan piutang negara (PUPN);</li>
+        <li>${info.isUmkm
+          ? '<strong>Penjelasan Kemampuan Keuangan sederhana bagi Perorangan/UMKM</strong> (dikecualikan dari kewajiban Laporan Keuangan teraudit &amp; RKAP sesuai Lampiran I Huruf e Permen 13/2026 — dokumen <strong>[PNBP-13D]</strong>);'
+          : 'Laporan Keuangan / pembukuan min. tahun berjalan + 1 tahun sebelumnya (uji rasio Current, Quick, Cash, Cash Turnover) &amp; RKAP / proyeksi arus kas;'}</li>
+        <li>Asli Surat Pernyataan Kesulitan Pembayaran / Likuiditas / Dampak Kebijakan Pemerintah bermeterai Rp10.000 (<strong>[PNBP-13B]</strong>);</li>
+        <li>Asli Surat Pernyataan PNBP Terutang Tidak Sedang Dalam Proses Peradilan &amp; SPTJM Kebenaran Dokumen (<strong>[PNBP-13C]</strong>)${info.isSkKurangBayar ? ' termasuk pernyataan tidak mengajukan keberatan atas SK PNBP Kurang Bayar' : ''};</li>
+        <li>Lampiran Usulan Skema Angsuran dan/atau Penundaan PNBP Terutang (<strong>[PNBP-13D]</strong>);</li>
+        ${info.alasanKey === 'kahar_13_2026' ? '<li>Surat Keterangan bencana dari Kepolisian/BPBD/instansi terkait atau SK Kepala Daerah, <em>dan/atau</em> pernyataan bukti kondisi daerah terpencil/tanpa internet/akuisisi;</li>' : ''}
+        ${info.alasanKey === 'kebijakan_13_2026' ? '<li>Salinan dokumen tertulis kebijakan Pemerintah (Perpres/Inpres/Keppres)' + (info.isPsn ? ' + Surat Pernyataan K/L status PSN &amp; analisis keuangan keuntungan tidak optimum' : '') + ';</li>' : ''}
+      </ol>
+
+      <p style="text-align:justify;font-size:9.3pt;">
+        Saya memahami bahwa sesuai <strong>Pasal 23 ayat (1)</strong> Permen ATR/BPN Nomor 13 Tahun 2026, apabila permohonan keringanan disetujui, satuan kerja pelaksana tetap melanjutkan pelayanan pertanahan yang saya mohonkan sambil mencatat Piutang PNBP sesuai jadwal yang ditetapkan. Demikian permohonan ini disampaikan untuk dapat dipertimbangkan dan ditetapkan sebagaimana mestinya.
+      </p>
+
+      <table style="width:100%;margin-top:12px;">
+        <tr>
+          <td style="width:55%;font-size:8pt;vertical-align:bottom;color:#334155;">
+            *) Diisi bila bertindak mewakili badan hukum / kuasa.<br/>
+            **) Pengurangan atau pembebasan memerlukan pertimbangan APIP, rekomendasi instansi pemeriksa (bila likuiditas), &amp; persetujuan Menteri Keuangan (Pasal 21).<br/>
+            <em>Catatan SLA:</em> Uji kelengkapan maks. 7 HK; perbaikan maks. 7 HK sejak surat permintaan diterima (Pasal 11).
+          </td>
+          <td style="width:45%;text-align:center;">
+            ${d.shortCity}, ${d.tanggal || '............................ 2026'}<br/>
+            Pemohon / Wajib Bayar,<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:5px 12px;font-size:8pt;margin:6px 0;">Meterai Rp10.000</div><br/>
+            <strong>( ${d.nama || '........................................'} )</strong>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderPernyataanKesulitanPnbp13(d: TemplateData): string {
+  const info = pnbp13Labels(d);
+  return `
+    <div style="font-size:10pt;line-height:1.45;">
+      <div style="text-align:right;font-size:8pt;font-style:italic;color:#334155;margin-bottom:6px;">
+        Lampiran I Huruf b Permen ATR/BPN Nomor 13 Tahun 2026
+      </div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:4px;">
+        SURAT PERNYATAAN
+      </div>
+      <div style="text-align:center;font-size:9.3pt;font-weight:bold;margin-bottom:14px;">
+        KERUGIAN / KESULITAN PEMBAYARAN / KESULITAN LIKUIDITAS / DAMPAK KEBIJAKAN PEMERINTAH
+      </div>
+
+      <p>Saya yang bertanda tangan di bawah ini:</p>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr><td style="width:34%;">Nama Lengkap</td><td style="width:3%;">:</td><td><strong>${d.nama || '................................................'}</strong></td></tr>
+        <tr><td>NIK / Identitas</td><td>:</td><td>${d.nik || '................................................'}</td></tr>
+        <tr><td>Jabatan / Status</td><td>:</td><td>${d.jabatan || (info.isUmkm ? 'Wajib Bayar Perorangan / Pelaku UMKM' : 'Direktur / Pengurus')}</td></tr>
+        <tr><td>Wajib Bayar / Badan Usaha</td><td>:</td><td>${d.namaBH || d.nama || '................................................'}</td></tr>
+        <tr><td>Alamat</td><td>:</td><td>${d.alamat || '................................................'}</td></tr>
+        <tr><td>NPWP</td><td>:</td><td>${d.npwp || '................................................'}</td></tr>
+      </table>
+
+      <p style="text-align:justify;">
+        Dengan ini menyatakan dengan sesungguhnya bahwa terhadap kewajiban <strong>PNBP Terutang</strong> berdasarkan ${info.sumberLabel} Nomor <strong>${d.pnbpNoSps || '................................'}</strong> (jatuh tempo <strong>${d.pnbpTglJatuhTempo || '....................'}</strong>) sebesar <strong>${info.nominalText}</strong> untuk layanan <em>${d.pnbpLayananTerkait || 'layanan pertanahan ATR/BPN'}</em>, saya / Wajib Bayar saat ini mengalami:
+      </p>
+      <div style="border:1px solid #334155;padding:8px 10px;margin:8px 0 10px 0;background:#f8fafc;">
+        <strong>Alasan Pokok:</strong> ${info.alasanLabel}<br/>
+        <strong>Bentuk Keringanan Dimohon:</strong> ${info.bentukLabel}
+      </div>
+
+      <p style="font-weight:bold;margin:8px 0 4px 0;">Uraian Kondisi Keuangan / Kerugian / Kemampuan Bayar:</p>
+      <div style="border:1px solid #94a3b8;min-height:80px;padding:8px 10px;text-align:justify;margin-bottom:10px;">
+        ${d.pnbpUraianKesulitan || '........................................................................................................................................<br/>........................................................................................................................................<br/>........................................................................................................................................'}
+      </div>
+
+      <p style="text-align:justify;font-size:9.3pt;">
+        ${info.isUmkm
+          ? 'Sesuai kemudahan bagi Wajib Bayar <strong>Perorangan / UMKM</strong> pada Lampiran I Huruf e Permen ATR/BPN Nomor 13 Tahun 2026, uraian di atas merupakan penjelasan kemampuan keuangan yang sebenar-benarnya sebagai pengganti laporan keuangan teraudit / proyeksi arus kas.'
+          : 'Uraian perhitungan kerugian/kesulitan likuiditas di atas disusun selaras dengan Laporan Keuangan / pembukuan tahun berjalan dan 1 (satu) tahun sebelumnya serta RKAP yang dilampirkan pada permohonan ini.'}
+      </p>
+      <p style="text-align:justify;">
+        Demikian Surat Pernyataan ini saya buat dengan sebenar-benarnya tanpa paksaan dari pihak mana pun. Apabila di kemudian hari terbukti pernyataan ini tidak benar, saya bersedia menerima pembatalan persetujuan keringanan serta menanggung segala akibat hukum sesuai ketentuan peraturan perundang-undangan.
+      </p>
+
+      <table style="width:100%;margin-top:20px;">
+        <tr>
+          <td style="width:54%;"></td>
+          <td style="width:46%;text-align:center;">
+            ${d.shortCity}, ${d.tanggal || '............................ 2026'}<br/>
+            Yang Membuat Pernyataan,<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:6px 14px;font-size:8.5pt;margin:8px 0;">Meterai Rp10.000</div><br/>
+            <strong>( ${d.nama || '........................................'} )</strong>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderPernyataanNonPeradilanPnbp13(d: TemplateData): string {
+  const info = pnbp13Labels(d);
+  return `
+    <div style="font-size:10pt;line-height:1.45;">
+      <div style="text-align:right;font-size:8pt;font-style:italic;color:#334155;margin-bottom:6px;">
+        Lampiran I Huruf c &amp; Huruf e Permen ATR/BPN Nomor 13 Tahun 2026
+      </div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:4px;">
+        SURAT PERNYATAAN TIDAK SEDANG DALAM PROSES PERADILAN
+      </div>
+      <div style="text-align:center;font-size:9.3pt;font-weight:bold;margin-bottom:14px;">
+        DAN SURAT PERNYATAAN TANGGUNG JAWAB MUTLAK (SPTJM) KEBENARAN DATA &amp; DOKUMEN
+      </div>
+
+      <p>Saya yang bertanda tangan di bawah ini:</p>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
+        <tr><td style="width:34%;">Nama Lengkap</td><td style="width:3%;">:</td><td><strong>${d.nama || '................................................'}</strong></td></tr>
+        <tr><td>NIK / Identitas</td><td>:</td><td>${d.nik || '................................................'}</td></tr>
+        <tr><td>Jabatan / Atas Nama</td><td>:</td><td>${d.jabatan || 'Pemohon / Wajib Bayar'} — ${d.namaBH || d.nama || 'Diri Sendiri'}</td></tr>
+        <tr><td>Alamat</td><td>:</td><td>${d.alamat || '................................................'}</td></tr>
+        <tr><td>NPWP</td><td>:</td><td>${d.npwp || '................................................'}</td></tr>
+      </table>
+
+      <p style="text-align:justify;">
+        Sehubungan dengan pengajuan permohonan keringanan PNBP Terutang atas ${info.sumberLabel} Nomor <strong>${d.pnbpNoSps || '................................'}</strong> sebesar <strong>${info.nominalText}</strong>, dengan ini menyatakan dengan sesungguhnya bahwa:
+      </p>
+      <ol style="text-align:justify;padding-left:22px;margin:8px 0 12px 0;">
+        <li style="margin-bottom:6px;">PNBP Terutang yang saya mohonkan keringanannya <strong>TIDAK sedang dalam proses penyelesaian sengketa, keberatan, banding, atau proses peradilan</strong> pada lembaga peradilan mana pun serta <strong>belum dilimpahkan</strong> ke instansi yang berwenang melakukan pengurusan piutang negara (PUPN/DJKN);</li>
+        <li style="margin-bottom:6px;">Seluruh data, informasi, penjelasan kemampuan keuangan, dan dokumen persyaratan yang saya lampirkan dalam berkas permohonan keringanan PNBP Terutang ini adalah <strong>benar, sah, asli/sesuai aslinya, dan dapat dipertanggungjawabkan</strong> (SPTJM Kebenaran Data dan Dokumen);</li>
+        ${info.isSkKurangBayar ? '<li style="margin-bottom:6px;"><strong>Khusus SK PNBP Kurang Bayar (Lampiran I Huruf e angka 6):</strong> Saya menyatakan <strong>tidak akan mengajukan keberatan PNBP</strong> dan <strong>menerima seluruh substansi Laporan Hasil Pemeriksaan PNBP</strong> yang menjadi dasar penerbitan Surat Ketetapan PNBP Kurang Bayar tersebut;</li>' : ''}
+        <li style="margin-bottom:6px;">Apabila di kemudian hari ditemukan ketidakbenaran atas pernyataan maupun dokumen yang saya sampaikan, saya bersedia menerima sanksi sesuai ketentuan peraturan perundang-undangan termasuk pencabutan penetapan keringanan PNBP Terutang dan penagihan penuh beserta sanksi denda.</li>
+      </ol>
+
+      <p style="text-align:justify;">
+        Demikian Surat Pernyataan dan SPTJM ini dibuat dalam keadaan sadar dan tanpa paksaan dari pihak mana pun untuk dipergunakan sebagai persyaratan resmi pada Kementerian Agraria dan Tata Ruang / Badan Pertanahan Nasional.
+      </p>
+
+      <table style="width:100%;margin-top:20px;">
+        <tr>
+          <td style="width:54%;"></td>
+          <td style="width:46%;text-align:center;">
+            ${d.shortCity}, ${d.tanggal || '............................ 2026'}<br/>
+            Yang Membuat Pernyataan,<br/>
+            <div style="border:1px dashed #666;display:inline-block;padding:6px 14px;font-size:8.5pt;margin:8px 0;">Meterai Rp10.000</div><br/>
+            <strong>( ${d.nama || '........................................'} )</strong>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+function renderUsulanSkemaAngsuranPnbp13(d: TemplateData): string {
+  const info = pnbp13Labels(d);
+  const calcNominal = d.pnbpNominalNum > 0 ? d.pnbpNominalNum : 0;
+  const calc = calculateKeringananPnbp13({
+    nominal: calcNominal,
+    bentuk: info.bentukKey,
+    alasan: info.alasanKey,
+    kategori: info.kategoriKey,
+    isPsn: info.isPsn,
+    durasiBulan: Number(d.pnbpDurasiBulan) || 12,
+    frekuensi: (d.pnbpFrekuensiCicilan || 'bulanan') as Pnbp13Frekuensi,
+  });
+
+  const rowsHtml = calc.schedule.length > 0 && calcNominal > 0
+    ? calc.schedule
+        .slice(0, 24)
+        .map(
+          (row) => `
+            <tr>
+              <td style="padding:4px;text-align:center;">${row.periode}</td>
+              <td style="padding:4px;">${esc(row.label)}</td>
+              <td style="padding:4px;text-align:right;font-family:monospace;">${formatRp(row.nominal)}</td>
+              <td style="padding:4px;text-align:right;font-family:monospace;">${formatRp(row.sisaPokok)}</td>
+              <td style="padding:4px;font-size:8pt;">${esc(row.catatan)}</td>
+            </tr>
+          `
+        )
+        .join('') +
+      (calc.schedule.length > 24
+        ? `<tr><td colspan="5" style="padding:4px;text-align:center;font-style:italic;font-size:8pt;">... dilanjutkan hingga total ${calc.jumlahCicilan} periode sesuai jadwal yang disetujui Menteri ATR/Kepala BPN.</td></tr>`
+        : '')
+    : `
+        <tr><td style="padding:5px;text-align:center;">1</td><td style="padding:5px;">Periode 1 (...........)</td><td style="padding:5px;text-align:right;">Rp ........................</td><td style="padding:5px;text-align:right;">Rp ........................</td><td style="padding:5px;font-size:8pt;">Isi nominal &amp; durasi di Form / Kalkulator</td></tr>
+        <tr><td style="padding:5px;text-align:center;">2</td><td style="padding:5px;">Periode 2 (...........)</td><td style="padding:5px;text-align:right;">Rp ........................</td><td style="padding:5px;text-align:right;">Rp ........................</td><td style="padding:5px;font-size:8pt;">Min. 1× per tahun (Pasal 20 ayat (4))</td></tr>
+        <tr><td style="padding:5px;text-align:center;">3</td><td style="padding:5px;">Pelunasan Akhir</td><td style="padding:5px;text-align:right;">Rp ........................</td><td style="padding:5px;text-align:right;">Rp 0</td><td style="padding:5px;font-size:8pt;">-</td></tr>
+      `;
+
+  return `
+    <div style="font-size:9.8pt;line-height:1.42;">
+      <div style="text-align:right;font-size:8pt;font-style:italic;color:#334155;margin-bottom:6px;">
+        Pasal 7, Pasal 18–20 &amp; Lampiran I Huruf e Permen ATR/BPN Nomor 13 Tahun 2026
+      </div>
+      <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:4px;">
+        LAMPIRAN USULAN SKEMA ${info.bentukKey === 'penundaan' ? 'PENUNDAAN' : info.bentukKey === 'pengangsuran' ? 'PENGANGSURAN' : 'KERINGANAN'} PNBP TERUTANG
+      </div>
+      <div style="text-align:center;font-size:9pt;margin-bottom:12px;">
+        ${info.isUmkm ? '(Termasuk Penjelasan Kemampuan Keuangan Sederhana bagi Wajib Bayar Perorangan / UMKM)' : '(Rencana Pembayaran &amp; Ringkasan Likuiditas Wajib Bayar)'}
+      </div>
+
+      <table style="width:100%;border-collapse:collapse;margin-bottom:8px;font-size:9.2pt;">
+        <tr><td style="width:32%;">Nama Wajib Bayar</td><td style="width:3%;">:</td><td><strong>${d.namaBH || d.nama || '................................................'}</strong> (${info.kategoriLabel})</td></tr>
+        <tr><td>No. SPS / SK Tagihan</td><td>:</td><td>${d.pnbpNoSps || '................................'} &nbsp;|&nbsp; Jatuh Tempo: ${d.pnbpTglJatuhTempo || '....................'}</td></tr>
+        <tr><td>Total PNBP Terutang</td><td>:</td><td><strong>${info.nominalText}</strong></td></tr>
+        <tr><td>Usulan Skema &amp; Jangka Waktu</td><td>:</td><td><strong>${info.bentukLabel}</strong>${calc.effectiveBulan > 0 ? ` — <strong>${calc.effectiveBulan} bulan</strong> (${calc.jumlahCicilan} kali pembayaran)` : ''}</td></tr>
+        ${info.bentukKey === 'penundaan' ? `<tr><td>Uang Komitmen Wajib (Pasal 19)</td><td>:</td><td><strong>Rp100.000,00 / tahun</strong> (Total: <strong>${formatRp(calc.totalUangKomitmen)}</strong> — otomatis memotong pokok menjadi ${formatRp(calc.sisaSetelahKomitmen)})</td></tr>` : ''}
+      </table>
+
+      <div class="doc-table-scroll">
+        <table class="doc-border-table" style="width:100%;border-collapse:collapse;font-size:8.6pt;margin-bottom:10px;">
+          <thead>
+            <tr style="background:#f1f5f9;">
+              <th style="padding:4px;width:6%;text-align:center;">No</th>
+              <th style="padding:4px;width:27%;text-align:left;">Jadwal / Periode</th>
+              <th style="padding:4px;width:19%;text-align:right;">Usulan Bayar</th>
+              <th style="padding:4px;width:19%;text-align:right;">Sisa Pokok</th>
+              <th style="padding:4px;width:29%;text-align:left;">Keterangan</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+      </div>
+
+      ${info.isUmkm ? `
+      <div style="border:1px solid #334155;padding:7px 9px;margin-bottom:10px;font-size:9pt;background:#f8fafc;">
+        <strong>Penjelasan Kemampuan Keuangan Sederhana (Khusus Perorangan / UMKM — Lampiran I Huruf e):</strong><br/>
+        ${d.pnbpUraianKesulitan || 'Penghasilan / omzet usaha saat ini belum mencukupi untuk pelunasan sekaligus tanpa mengganggu kebutuhan pokok keluarga / kelangsungan usaha. Dengan skema di atas, Wajib Bayar sanggup memenuhi kewajiban secara tertib tepat waktu.'}
+      </div>` : `
+      <div style="border:1px solid #334155;padding:7px 9px;margin-bottom:10px;font-size:8.8pt;background:#f8fafc;">
+        <strong>Ringkasan Uji 4 Rasio Likuiditas Badan Usaha (Pasal 4 &amp; Pasal 7 ayat (3)):</strong>
+        Current Ratio: ........% &nbsp;|&nbsp; Quick Ratio: ........% &nbsp;|&nbsp; Cash Ratio: ........% &nbsp;|&nbsp; Cash Turnover Ratio: ........× (merujuk Laporan Keuangan tahun berjalan &amp; 1 tahun sebelumnya terlampir).
+      </div>`}
+
+      <p style="font-size:8.3pt;text-align:justify;color:#334155;margin-bottom:10px;">
+        <strong>Ketentuan Kewajiban:</strong> (1) Apabila <em>Penundaan</em> disetujui, Wajib Bayar wajib menyampaikan laporan perkembangan kondisi keuangan dan membayar uang komitmen Rp100.000/tahun yang diperhitungkan sebagai pengurang pokok PNBP Terutang (Pasal 19 ayat (3)–(4)). (2) Apabila gagal bayar hingga akhir masa angsuran/penundaan, Pejabat Kuasa Pengelola PNBP menerbitkan Surat Tagihan PNBP Terutang (pokok + sanksi denda) paling lambat 7 hari kerja sejak berakhirnya masa keringanan (Pasal 19 ayat (2)).
+      </p>
+
+      <table style="width:100%;margin-top:12px;">
+        <tr>
+          <td style="width:55%;"></td>
+          <td style="width:45%;text-align:center;">
+            ${d.shortCity}, ${d.tanggal || '............................ 2026'}<br/>
+            Wajib Bayar / Pemohon,<br/><br/><br/>
+            <strong>( ${d.nama || '........................................'} )</strong>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
 const PATCH_RENDER_MAP: Record<string, (d: TemplateData, opts?: RenderDocOptions) => string> = {
   pernyataan_pertanian_99: renderPernyataanPertanian99,
   pernyataan_perkara_126: renderPernyataanPerkara126,
@@ -4355,6 +4753,11 @@ const PATCH_RENDER_MAP: Record<string, (d: TemplateData, opts?: RenderDocOptions
   sanggahan_pengumuman_ptsl: renderSanggahanPengumumanPtsl,
   pernyataan_penggunaan_info_el: renderPernyataanPenggunaanInfoEl,
   ba_alih_media_warkah: renderBaAlihMediaWarkah,
+  // Upgrade Permen ATR/BPN Nomor 13 Tahun 2026 (+4 templates -> 80 Total)
+  permohonan_keringanan_pnbp_13_2026: renderPermohonanKeringananPnbp13,
+  pernyataan_kesulitan_pnbp_13_2026: renderPernyataanKesulitanPnbp13,
+  pernyataan_non_peradilan_pnbp_13_2026: renderPernyataanNonPeradilanPnbp13,
+  usulan_skema_angsuran_pnbp_13_2026: renderUsulanSkemaAngsuranPnbp13,
 };
 
 function applyQrStamp(sheetHtml: string, opts?: RenderDocOptions): string {

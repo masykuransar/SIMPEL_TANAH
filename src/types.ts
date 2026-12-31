@@ -117,6 +117,17 @@ export interface FormDataState {
   kuasaDasarBH?: string;
   kuasaMasaBerlaku?: string;
   kuasaHakSubstitusi?: 'tanpa' | 'dengan';
+  // Kolom kontekstual Keringanan PNBP Terutang (Permen ATR/BPN No. 13 Tahun 2026)
+  pnbpBentukKeringanan?: string;
+  pnbpKategoriWajibBayar?: string;
+  pnbpSumberTagihan?: string;
+  pnbpNominalTerutang?: string;
+  pnbpNoSps?: string;
+  pnbpTglJatuhTempo?: string;
+  pnbpLayananTerkait?: string;
+  pnbpDurasiBulan?: string;
+  pnbpFrekuensiCicilan?: string;
+  pnbpUraianKesulitan?: string;
 }
 
 export interface SketchPoint {

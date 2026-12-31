@@ -212,6 +212,21 @@ export const SERVICES: ServiceDef[] = [
       'Surat Pernyataan Penguasaan Fisik Bidang Tanah Mode PTSL (Otomatis dibuat — SPPFBT Juknis 3/2023)',
     ],
   },
+  {
+    id: 's75',
+    group: 'g14',
+    name: 'Keringanan PNBP Terutang: Cicilan, Penundaan, Pengurangan & Pembebasan (Permen 13/2026)',
+    sla: 'Uji Kelengkapan Maks. 7 HK (Tunda s.d. 24 Bln / Cicil s.d. 5 Thn / PSN 18 Thn)',
+    dasar: 'Permen ATR/BPN Nomor 13 Tahun 2026 (BNRI 2026 No. 1016); PP Nomor 44 Tahun 2025 Pasal 85(2) & 86(1); PMK Nomor 96 Tahun 2026',
+    baseReqs: [
+      'Surat Permohonan Keringanan PNBP Terutang tertulis dalam Bahasa Indonesia kepada Menteri ATR/Kepala BPN di Jakarta (Otomatis dibuat — [PNBP-13A])',
+      'Identitas Wajib Bayar (KTP & NPWP) / Akta Pendirian & Pengesahan jika Badan Hukum (serta Surat Kuasa bermeterai apabila dikuasakan)',
+      'Salinan Surat Perintah Setor (SPS) atau Surat Ketetapan PNBP Kurang Bayar yang belum dilimpahkan ke PUPN/pengurusan piutang negara',
+      'Surat Pernyataan Kesulitan Pembayaran / Kesulitan Likuiditas / Dampak Kebijakan Pemerintah bermeterai Rp10.000 (Otomatis dibuat — [PNBP-13B])',
+      'Surat Pernyataan PNBP Terutang Tidak Sedang Dalam Proses Peradilan & SPTJM Kebenaran Data/Dokumen (Otomatis dibuat — [PNBP-13C])',
+      'Lampiran Usulan Skema Angsuran dan/atau Penundaan serta Penjelasan Kemampuan Keuangan (Otomatis dibuat — [PNBP-13D])',
+    ],
+  },
 ];
 
 export const PNBP_PERMEN25_RULES: Record<string, PnbpRule> = {
@@ -822,6 +837,56 @@ export const SERVICE_SCHEMES: Record<string, ServiceSchemeDef> = {
         extraDocs: ['SK Penetapan Calon Peserta dan Calon Lokasi (CPCL) dari Dinas/OPD terkait (Lampiran I–II Juknis No. 6/Juknis-HR.01/XI/2022)'],
         note: 'Wajib melampirkan SK Penetapan CPCL dari OPD pembina (Dinas Koperasi/UMKM, Perikanan/Kelautan, Pertanian, atau Transmigrasi).',
         autoCompanions: ['formulir_pendaftaran_ptsl', 'ba_tandabatas_gemapatas', 'sppfbt16'],
+      },
+    ],
+  },
+  s75: {
+    title: 'Pilih Alasan Keringanan PNBP Terutang (Pasal 2 ayat (2) & Pasal 7 Permen ATR/BPN 13/2026)',
+    items: [
+      {
+        id: 'kahar_13_2026',
+        label: '1. Keadaan di Luar Kemampuan Wajib Bayar / Kahar (Bencana, Daerah Terpencil, Tanpa Internet, Akuisisi)',
+        extraDocs: [
+          'Asli Surat Keterangan Kepolisian / BPBD / Instansi Terkait ATAU Salinan SK Kepala Daerah status bencana (bila bencana alam/non-alam/sosial — Pasal 3 ayat (2))',
+          'Surat Pernyataan & bukti pendukung keadaan lain (lokasi daerah terpencil, tidak ada internet memadai, atau proses akuisisi — Pasal 3 ayat (3)–(5))',
+        ],
+        note: 'Mencakup bencana alam/non-alam/sosial maupun keadaan lain yang menyebabkan gagal bayar sebelum jatuh tempo SPS. Untuk Perorangan/UMKM tidak wajib melampirkan Laporan Keuangan teraudit/RKAP — cukup Penjelasan Kemampuan Keuangan (Lampiran I Huruf e).',
+        autoCompanions: [
+          'permohonan_keringanan_pnbp_13_2026',
+          'pernyataan_kesulitan_pnbp_13_2026',
+          'pernyataan_non_peradilan_pnbp_13_2026',
+          'usulan_skema_angsuran_pnbp_13_2026',
+        ],
+      },
+      {
+        id: 'likuiditas_13_2026',
+        label: '2. Kesulitan Likuiditas / Keuangan Jangka Pendek (Kemudahan Khusus Perorangan & UMKM)',
+        extraDocs: [
+          'Perorangan / UMKM: Penjelasan Kemampuan Keuangan sederhana (tanpa kewajiban Laporan Keuangan teraudit/RKAP — Lampiran I Huruf e)',
+          'Badan Usaha: Laporan Keuangan / pembukuan min. tahun berjalan + 1 tahun sebelumnya (uji 4 rasio likuiditas: Current, Quick, Cash, Cash Turnover Ratio) & RKAP',
+        ],
+        note: 'Paling umum bagi warga perorangan, UMKM, maupun badan usaha yang kesulitan membayar PNBP Terutang sekaligus. Penetapan Penundaan (s.d. 24 bln) & Pengangsuran (s.d. 5 thn) ditetapkan Menteri ATR/BPN; Pengurangan/Pembebasan wajib persetujuan Menteri Keuangan (Pasal 21).',
+        autoCompanions: [
+          'permohonan_keringanan_pnbp_13_2026',
+          'pernyataan_kesulitan_pnbp_13_2026',
+          'pernyataan_non_peradilan_pnbp_13_2026',
+          'usulan_skema_angsuran_pnbp_13_2026',
+        ],
+      },
+      {
+        id: 'kebijakan_13_2026',
+        label: '3. Kebijakan Pemerintah (Perpres/Inpres/Keppres) — Masyarakat Kurang Mampu / UMK / Cegah PHK / PSN',
+        extraDocs: [
+          'Salinan / fotokopi dokumen tertulis kebijakan Pemerintah (Perpres, Inpres, atau Keppres — Pasal 5 ayat (2))',
+          'Khusus Non-BUMN/BUMD pelaksana PSN: Surat Pernyataan keuntungan tidak optimum/kerugian + analisis keuangan & Surat Pernyataan K/L bahwa kegiatan merupakan PSN (Pasal 7 ayat (4) huruf i–j)',
+        ],
+        note: 'Meliputi kebijakan yang merugikan Wajib Bayar, mendukung program nasional/PSN (keringanan s.d. 18 tahun), atau kearifan lokal/keadilan sosial termasuk masyarakat kurang mampu, UMK, percepatan daerah, kelestarian alam, dan pencegahan PHK (Pasal 5 ayat (7)).',
+        autoCompanions: [
+          'permohonan_keringanan_pnbp_13_2026',
+          'pernyataan_kesulitan_pnbp_13_2026',
+          'pernyataan_non_peradilan_pnbp_13_2026',
+          'usulan_skema_angsuran_pnbp_13_2026',
+        ],
       },
     ],
   },
@@ -1560,7 +1625,29 @@ export const GLOSSARY_STRUCTURED: GlossaryEntry[] = [
     definition:
       'Dokumen tagihan resmi PNBP dari Kantor Pertanahan yang memuat nomor berkas dan kode billing pembayaran bank persepsi; pada layanan elektronik (Pengecekan/SKPT) wajib dibayar maks. 3 hari kalender sebelum batal otomatis (Juknis 3/2022).',
     legalBasis: 'Juknis No. 3/Juknis-HK.02/IV/2022',
-    relatedServices: ['s49', 's50', 's51'],
+    relatedServices: ['s49', 's50', 's51', 's75'],
+    status: 'updated',
+  },
+  {
+    id: 'keringanan_pnbp_13_2026',
+    term: 'Keringanan PNBP Terutang',
+    fullName: 'Keringanan PNBP Terutang (Cicilan, Penundaan, Pengurangan & Pembebasan)',
+    category: 'Pajak, PNBP & Biaya',
+    definition:
+      'Fasilitas penyelesaian tagihan PNBP Terutang (SPS / SK Kurang Bayar) berupa Penundaan (maks. 24 bulan), Pengangsuran/Cicilan (maks. 5 tahun; PSN 18 tahun), Pengurangan, atau Pembebasan karena kahar (termasuk daerah terpencil/tanpa internet), kesulitan likuiditas, atau kebijakan Pemerintah. Perorangan/UMKM tidak wajib melampirkan Laporan Keuangan teraudit/RKAP.',
+    legalBasis: 'Permen ATR/BPN No. 13 Tahun 2026 (BNRI 2026 No. 1016)',
+    relatedServices: ['s75', 's68'],
+    status: 'new',
+  },
+  {
+    id: 'uang_komitmen_pnbp',
+    term: 'Uang Komitmen Penundaan',
+    fullName: 'Uang Komitmen Penundaan PNBP Terutang',
+    category: 'Pajak, PNBP & Biaya',
+    definition:
+      'Pembayaran komitmen Rp100.000,00 (seratus ribu rupiah) 1 kali dalam 1 tahun selama masa penundaan PNBP Terutang yang otomatis menjadi pengurang pokok PNBP Terutang (Pasal 19 ayat (3)–(4) Permen ATR/BPN 13/2026).',
+    legalBasis: 'Permen ATR/BPN No. 13 Tahun 2026 Pasal 19',
+    relatedServices: ['s75'],
     status: 'new',
   },
   {

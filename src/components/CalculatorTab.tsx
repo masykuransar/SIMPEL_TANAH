@@ -14,6 +14,8 @@ import {
   Navigation,
   Scale,
   ShieldAlert,
+  ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
 import type { AppState, TakSnapshot } from '../types';
 import { BITUNG_KEC_CENTERS, isPointInLembeh } from '../data/bitungWilayah';
@@ -28,9 +30,14 @@ import {
 import { PNBP_PASAL10_NOTE, PNBP_PERMEN25_RULES } from '../data/services';
 import {
   buildTakSummaryText,
+  calculateKeringananPnbp13,
   calculatePnbpAndTax,
   calculateTakAndPpat,
   formatRp,
+  type Pnbp13Alasan,
+  type Pnbp13Bentuk,
+  type Pnbp13Frekuensi,
+  type Pnbp13Kategori,
   type PnbpJenisKey,
   type PnbpPeruntukanKey,
   type PphTarifMode,
@@ -40,10 +47,22 @@ import { computeSketchStats, haversineM } from '../logic/geometry';
 import { copyTextReliable } from '../logic/exporters';
 import { parseLuasToM2 } from '../logic/serviceResolver';
 
+export interface Pnbp13PrefillPayload {
+  nominal: number;
+  bentuk: Pnbp13Bentuk;
+  alasan: Pnbp13Alasan;
+  kategori: Pnbp13Kategori;
+  isPsn: boolean;
+  durasiBulan: number;
+  frekuensi: Pnbp13Frekuensi;
+  layananTerkait?: string;
+}
+
 interface CalculatorTabProps {
   state: AppState;
   onUpdateTakSnapshot: (snap: TakSnapshot) => void;
   onOpenPnbpService: (keringananKey: string) => void;
+  onOpenPnbp13?: (prefill?: Pnbp13PrefillPayload) => void;
   onCreateTakDocument: (snap: TakSnapshot) => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'warning' | 'danger') => void;
 }
@@ -67,6 +86,7 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
   state,
   onUpdateTakSnapshot,
   onOpenPnbpService,
+  onOpenPnbp13,
   onCreateTakDocument,
   onNotify,
 }) => {
@@ -81,6 +101,18 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
   const [bebasJasaPpatSktm, setBebasJasaPpatSktm] = useState<boolean>(false);
   const [npop, setNpop] = useState<number>(350000000);
   const [npoptkp, setNpoptkp] = useState<number>(80000000);
+
+  // Permen ATR/BPN Nomor 13 Tahun 2026 simulator state
+  const [pnbp13Nominal, setPnbp13Nominal] = useState<number>(() => {
+    const parsed = parseInt(String(state.form.pnbpNominalTerutang || '').replace(/\D/g, ''), 10);
+    return parsed > 0 ? parsed : 6_000_000;
+  });
+  const [pnbp13Bentuk, setPnbp13Bentuk] = useState<Pnbp13Bentuk>('pengangsuran');
+  const [pnbp13Alasan, setPnbp13Alasan] = useState<Pnbp13Alasan>('likuiditas_13_2026');
+  const [pnbp13Kategori, setPnbp13Kategori] = useState<Pnbp13Kategori>('perorangan_umkm');
+  const [pnbp13IsPsn, setPnbp13IsPsn] = useState<boolean>(false);
+  const [pnbp13DurasiBulan, setPnbp13DurasiBulan] = useState<number>(12);
+  const [pnbp13Frekuensi, setPnbp13Frekuensi] = useState<Pnbp13Frekuensi>('bulanan');
 
   // TAK Benchmark inputs (SBM TA 2026 PMK 32/2025)
   const [takMode, setTakMode] = useState<TakCalcInput['mode']>('dalam_kota_le8');
@@ -170,6 +202,28 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
         pphMode,
       }),
     [jenis, luas, hsbku, hsbkpa, keringananKey, npop, npoptkp, state.form.provinsi, peruntukan, pphMode]
+  );
+
+  const pnbp13Result = useMemo(
+    () =>
+      calculateKeringananPnbp13({
+        nominal: pnbp13Nominal,
+        bentuk: pnbp13Bentuk,
+        alasan: pnbp13Alasan,
+        kategori: pnbp13Kategori,
+        isPsn: pnbp13IsPsn,
+        durasiBulan: pnbp13DurasiBulan,
+        frekuensi: pnbp13Frekuensi,
+      }),
+    [
+      pnbp13Nominal,
+      pnbp13Bentuk,
+      pnbp13Alasan,
+      pnbp13Kategori,
+      pnbp13IsPsn,
+      pnbp13DurasiBulan,
+      pnbp13Frekuensi,
+    ]
   );
 
   const takResult = useMemo(
@@ -658,14 +712,27 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
               <p className="max-w-md text-xs text-slate-600 hc-muted">
                 {PNBP_PASAL10_NOTE}
               </p>
-              <button
-                type="button"
-                onClick={() => onOpenPnbpService(keringananKey)}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[var(--action-primary)] px-4 text-sm font-bold text-white hover:bg-[var(--action-primary-hover)] hc-active"
-              >
-                <FilePlus2 className="h-4 w-4" aria-hidden="true" />
-                <span>Buat Surat PNBP (s68)</span>
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (pnbpResult.pnbp > 0) setPnbp13Nominal(Math.round(pnbpResult.pnbp));
+                    document.getElementById('simulasi-pnbp13')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-emerald-700 bg-emerald-50 px-3.5 text-sm font-bold text-emerald-900 hover:bg-emerald-100 hc-card"
+                >
+                  <Sparkles className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                  <span>Cicil / Tunda (s75)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenPnbpService(keringananKey)}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-[var(--action-primary)] px-4 text-sm font-bold text-white hover:bg-[var(--action-primary-hover)] hc-active"
+                >
+                  <FilePlus2 className="h-4 w-4" aria-hidden="true" />
+                  <span>Buat Surat PNBP (s68)</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -827,6 +894,277 @@ export const CalculatorTab: React.FC<CalculatorTabProps> = ({
                 />
                 <span>Pemohon Tidak Mampu / SKTM — Wajib Bebas Biaya Jasa PPAT Rp0 (Pasal 2 Permen 33/2021)</span>
               </label>
+            </div>
+          </div>
+        </div>
+
+        {/* SECTION 1B: SIMULASI CICILAN & PENUNDAAN PNBP TERUTANG (PERMEN ATR/BPN 13/2026) */}
+        <div
+          id="simulasi-pnbp13"
+          className="scroll-mt-20 overflow-hidden rounded-lg border-2 border-emerald-300 bg-white shadow-sm hc-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-200 bg-[var(--state-healthy-bg)] px-5 py-3.5 hc-alert">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Sparkles className="h-4 w-4 shrink-0 text-[var(--state-healthy)]" aria-hidden="true" />
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-[var(--state-healthy)]">
+                  1B. Simulasi Cicilan, Penundaan &amp; Keringanan PNBP Terutang (BARU)
+                </h2>
+                <span className="font-mono-num rounded bg-[var(--action-primary)] px-2 py-0.5 text-[11px] font-bold text-[#f3d17c]">
+                  Permen 13/2026 · s75
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-emerald-950/85">
+                Khusus jika <strong>SPS / SK Kurang Bayar sudah terbit</strong> dan terasa berat dibayar sekaligus. Layanan tanah tetap diproses setelah disetujui (Pasal 23).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const rounded = Math.round(pnbpResult.pnbp);
+                if (rounded > 0) {
+                  setPnbp13Nominal(rounded);
+                  onNotify(`Nominal PNBP ${formatRp(rounded)} disalin dari Bagian 1.`, 'info');
+                }
+              }}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-emerald-700 bg-white px-3.5 text-xs font-bold text-emerald-900 hover:bg-emerald-50 hc-card"
+            >
+              <Calculator className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Pakai Nominal Bagian 1 ({formatRp(pnbpResult.pnbp)})</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 p-5 lg:grid-cols-12">
+            <div className="space-y-3.5 lg:col-span-7">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="sim13-nominal" className="mb-1 block text-xs font-bold text-slate-800">
+                    Nominal PNBP Terutang / SPS (Rp)
+                  </label>
+                  <input
+                    id="sim13-nominal"
+                    type="number"
+                    min={0}
+                    step={50000}
+                    value={pnbp13Nominal}
+                    onChange={(e) => setPnbp13Nominal(Math.max(0, Number(e.target.value) || 0))}
+                    className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-3 text-sm font-semibold focus:border-[var(--action-primary)]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="sim13-kategori" className="mb-1 block text-xs font-bold text-slate-800">
+                    Status Pemohon (Wajib Bayar)
+                  </label>
+                  <select
+                    id="sim13-kategori"
+                    value={pnbp13Kategori}
+                    onChange={(e) => setPnbp13Kategori(e.target.value as Pnbp13Kategori)}
+                    className="h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm font-medium focus:border-[var(--action-primary)]"
+                  >
+                    <option value="perorangan_umkm">Perorangan / UMKM (Ringan)</option>
+                    <option value="badan_usaha">Badan Usaha (PT / CV)</option>
+                    <option value="bumn_bumd">BUMN / BUMD / Penugasan</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="sim13-alasan" className="mb-1 block text-xs font-bold text-slate-800">
+                    Alasan Pengajuan (Pasal 2 ayat (2))
+                  </label>
+                  <select
+                    id="sim13-alasan"
+                    value={pnbp13Alasan}
+                    onChange={(e) => setPnbp13Alasan(e.target.value as Pnbp13Alasan)}
+                    className="h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm font-medium focus:border-[var(--action-primary)]"
+                  >
+                    <option value="likuiditas_13_2026">Kesulitan Likuiditas (Ps. 4)</option>
+                    <option value="kahar_13_2026">Bencana / Terpencil / Kahar (Ps. 3)</option>
+                    <option value="kebijakan_13_2026">Kebijakan Pemerintah / PSN (Ps. 5)</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="sim13-bentuk" className="mb-1 block text-xs font-bold text-slate-800">
+                    Bentuk Keringanan
+                  </label>
+                  <select
+                    id="sim13-bentuk"
+                    value={pnbp13Bentuk}
+                    onChange={(e) => {
+                      const next = e.target.value as Pnbp13Bentuk;
+                      setPnbp13Bentuk(next);
+                      if (next === 'penundaan' && !pnbp13IsPsn && pnbp13DurasiBulan > 24) {
+                        setPnbp13DurasiBulan(24);
+                      }
+                    }}
+                    className="h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm font-medium focus:border-[var(--action-primary)]"
+                  >
+                    <option value="pengangsuran">Cicilan (s.d. 5 Thn / PSN 18 Thn)</option>
+                    <option value="penundaan">Tunda Bayar (s.d. 24 Bln)</option>
+                    <option value="pengurangan">Pengurangan (Izin Menkeu)</option>
+                    <option value="pembebasan">Pembebasan (Izin Menkeu)</option>
+                  </select>
+                </div>
+                {(pnbp13Bentuk === 'pengangsuran' || pnbp13Bentuk === 'penundaan') && (
+                  <>
+                    <div>
+                      <label htmlFor="sim13-durasi" className="mb-1 block text-xs font-bold text-slate-800">
+                        Usulan Jangka Waktu (Bulan) · Maks. {pnbp13Result.maxBulan} bln
+                      </label>
+                      <input
+                        id="sim13-durasi"
+                        type="number"
+                        min={1}
+                        max={pnbp13Result.maxBulan}
+                        value={pnbp13DurasiBulan}
+                        onChange={(e) => setPnbp13DurasiBulan(Math.max(1, Number(e.target.value) || 1))}
+                        className="font-mono-num h-11 w-full rounded-md border border-slate-300 px-3 text-sm font-semibold focus:border-[var(--action-primary)]"
+                      />
+                      {pnbp13Result.isClamped && (
+                        <p className="mt-1 text-[11px] font-semibold text-amber-800">
+                          Otomatis disesuaikan ke batas maksimum hukum {pnbp13Result.maxBulan} bulan.
+                        </p>
+                      )}
+                    </div>
+                    {pnbp13Bentuk === 'pengangsuran' && (
+                      <div>
+                        <label htmlFor="sim13-frek" className="mb-1 block text-xs font-bold text-slate-800">
+                          Frekuensi Pembayaran (Min. 1×/Tahun)
+                        </label>
+                        <select
+                          id="sim13-frek"
+                          value={pnbp13Frekuensi}
+                          onChange={(e) => setPnbp13Frekuensi(e.target.value as Pnbp13Frekuensi)}
+                          className="h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm font-medium focus:border-[var(--action-primary)]"
+                        >
+                          <option value="bulanan">Setiap Bulan (Bulanan)</option>
+                          <option value="triwulanan">Setiap 3 Bulan (Triwulanan)</option>
+                          <option value="semesteran">Setiap 6 Bulan (Semesteran)</option>
+                          <option value="tahunan">Setiap Tahun (Tahunan)</option>
+                        </select>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-medium text-slate-800 hc-card">
+                <input
+                  type="checkbox"
+                  checked={pnbp13IsPsn}
+                  onChange={(e) => setPnbp13IsPsn(e.target.checked)}
+                  className="h-4 w-4 shrink-0 rounded accent-[var(--action-primary)]"
+                />
+                <span>Pelaksana Proyek Strategis Nasional (PSN) / Program Nasional — batas khusus s.d. 18 tahun (Pasal 5 ayat (1) huruf b &amp; Pasal 18)</span>
+              </label>
+
+              {pnbp13Result.exemptAuditLapkeu && (
+                <div className="flex items-start gap-2 rounded-md border border-emerald-200 bg-emerald-50/80 px-3 py-2.5 text-xs text-emerald-950 hc-alert">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--state-healthy)]" aria-hidden="true" />
+                  <span>
+                    <strong>Kemudahan Warga &amp; UMKM (Lampiran I Huruf e):</strong> Anda <strong>tidak wajib</strong> melampirkan Laporan Keuangan teraudit maupun RKAP — cukup tulis <em>Penjelasan Kemampuan Keuangan</em> sederhana.
+                  </span>
+                </div>
+              )}
+
+              {pnbp13Result.schedule.length > 0 && (
+                <details className="rounded-md border border-slate-200 bg-slate-50/60 hc-card">
+                  <summary className="cursor-pointer px-3 py-2.5 text-xs font-bold text-[var(--action-primary)] hover:bg-slate-100">
+                    Lihat Pratinjau Jadwal Pembayaran ({pnbp13Result.schedule.length} baris)
+                  </summary>
+                  <div className="max-h-60 overflow-auto border-t border-slate-200 bg-white">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead className="sticky top-0 bg-slate-100 text-slate-700">
+                        <tr>
+                          <th className="px-2.5 py-1.5">Periode</th>
+                          <th className="px-2.5 py-1.5 text-right">Nominal</th>
+                          <th className="px-2.5 py-1.5 text-right">Sisa Pokok</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {pnbp13Result.schedule.map((row) => (
+                          <tr key={row.periode}>
+                            <td className="px-2.5 py-1.5 text-slate-800">{row.label}</td>
+                            <td className="font-mono-num px-2.5 py-1.5 text-right font-semibold text-slate-900">
+                              {formatRp(row.nominal)}
+                            </td>
+                            <td className="font-mono-num px-2.5 py-1.5 text-right text-slate-600">
+                              {formatRp(row.sisaPokok)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+              )}
+            </div>
+
+            <div className="flex flex-col justify-between gap-3 lg:col-span-5">
+              <div className="space-y-3">
+                <div className="rounded-lg border border-emerald-200 bg-[var(--state-healthy-bg)] p-4 hc-alert">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[var(--state-healthy)]">
+                    {pnbp13Bentuk === 'penundaan'
+                      ? 'Uang Komitmen Wajib per Tahun (Pengurang Pokok)'
+                      : pnbp13Bentuk === 'pengangsuran'
+                      ? `Estimasi Cicilan (${pnbp13Frekuensi})`
+                      : 'Status Kewenangan Pengurangan / Pembebasan'}
+                  </div>
+                  <div className="font-mono-num mt-1 text-2xl font-extrabold text-slate-900">
+                    {pnbp13Bentuk === 'penundaan'
+                      ? `${formatRp(pnbp13Result.uangKomitmenTahunan)} / thn`
+                      : pnbp13Bentuk === 'pengangsuran'
+                      ? formatRp(pnbp13Result.nominalPerPeriode)
+                      : 'Wajib Izin Menkeu'}
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-800">
+                    {pnbp13Bentuk === 'penundaan' && (
+                      <>
+                        Total uang komitmen ({pnbp13Result.jumlahCicilan} thn):{' '}
+                        <strong className="font-mono-num">{formatRp(pnbp13Result.totalUangKomitmen)}</strong>{' '}
+                        &rarr; sisa pelunasan akhir:{' '}
+                        <strong className="font-mono-num">{formatRp(pnbp13Result.sisaSetelahKomitmen)}</strong>.
+                      </>
+                    )}
+                    {pnbp13Bentuk === 'pengangsuran' && (
+                      <>
+                        Sebanyak <strong className="font-mono-num">{pnbp13Result.jumlahCicilan}×</strong> pembayaran dalam{' '}
+                        <strong className="font-mono-num">{pnbp13Result.effectiveBulan} bulan</strong> (total{' '}
+                        <strong className="font-mono-num">{formatRp(pnbp13Result.nominal)}</strong>).
+                      </>
+                    )}
+                    {pnbp13Result.needsMenkeuApproval && pnbp13Result.statusNote}
+                  </p>
+                </div>
+
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs leading-relaxed text-slate-700 hc-surface">
+                  <div className="font-bold text-slate-900">Kewenangan &amp; SLA 7-7-7 Hari Kerja:</div>
+                  <p className="mt-1">{pnbp13Result.kewenanganLabel}</p>
+                  <p className="mt-1 text-slate-600 hc-muted">
+                    Uji kelengkapan maks. <strong>7 HK</strong> &middot; Perbaikan berkas maks. <strong>7 HK</strong> sejak diterima &middot; Lewat tenggat ditolak maks. <strong>7 HK</strong> (Pasal 11).
+                  </p>
+                </div>
+              </div>
+
+              {onOpenPnbp13 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenPnbp13({
+                      nominal: pnbp13Nominal,
+                      bentuk: pnbp13Bentuk,
+                      alasan: pnbp13Alasan,
+                      kategori: pnbp13Kategori,
+                      isPsn: pnbp13IsPsn,
+                      durasiBulan: pnbp13Result.effectiveBulan || pnbp13DurasiBulan,
+                      frekuensi: pnbp13Frekuensi,
+                      layananTerkait: PNBP_OPTIONS.find((o) => o.value === jenis)?.label,
+                    })
+                  }
+                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md bg-[var(--action-primary)] px-4 text-sm font-bold text-white transition-colors hover:bg-[var(--action-primary-hover)] hc-active"
+                >
+                  <FilePlus2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Isi &amp; Cetak Paket Permohonan (s75)</span>
+                </button>
+              )}
             </div>
           </div>
         </div>

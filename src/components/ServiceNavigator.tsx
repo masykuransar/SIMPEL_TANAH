@@ -75,6 +75,10 @@ export const ServiceNavigator: React.FC<ServiceNavigatorProps> = ({
   const normalizedQuery = query.trim().toLowerCase();
 
   const groupedServices = useMemo(() => {
+    const extraKeywords: Record<string, string> = {
+      s75: 'cicil cicilan angsur angsuran tunda penundaan keringanan pnbp terutang sps umkm umk bencana kahar terpencil internet pembebasan pengurangan permen 13 2026 kurang bayar',
+      s68: 'keringanan pnbp tarif nol 0 50 pihak tertentu mbr tidak mampu sktm wakaf veteran pns tni polri permen 25',
+    };
     return SERVICE_GROUPS.map((group) => {
       const items = SERVICES.filter((s) => {
         if (s.group !== group.id) return false;
@@ -83,7 +87,8 @@ export const ServiceNavigator: React.FC<ServiceNavigatorProps> = ({
           s.name.toLowerCase().includes(normalizedQuery) ||
           s.id.toLowerCase().includes(normalizedQuery) ||
           s.dasar.toLowerCase().includes(normalizedQuery) ||
-          group.name.toLowerCase().includes(normalizedQuery)
+          group.name.toLowerCase().includes(normalizedQuery) ||
+          (extraKeywords[s.id] || '').includes(normalizedQuery)
         );
       });
       return { group, items };
@@ -279,7 +284,20 @@ export const ServiceNavigator: React.FC<ServiceNavigatorProps> = ({
                             >
                               {srv.id}
                             </span>
-                            <span className="min-w-0 flex-1 leading-snug">{srv.name}</span>
+                            <span className="min-w-0 flex-1 leading-snug">
+                              {srv.name}
+                              {srv.id === 's75' && (
+                                <span
+                                  className={`ml-1.5 inline-block rounded px-1.5 py-0.5 align-middle text-[10px] font-extrabold uppercase tracking-wide ${
+                                    isActive
+                                      ? 'bg-[#f3d17c] text-[var(--action-primary)]'
+                                      : 'border border-emerald-300 bg-emerald-50 text-emerald-800'
+                                  }`}
+                                >
+                                  BARU
+                                </span>
+                              )}
+                            </span>
                           </button>
                         );
                       })}

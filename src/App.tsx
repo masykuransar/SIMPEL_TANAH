@@ -568,6 +568,56 @@ export default function App() {
     [notify]
   );
 
+  const handleOpenKeringananPnbp13 = useCallback(
+    (prefill?: {
+      nominal: number;
+      bentuk: string;
+      alasan: string;
+      kategori: string;
+      isPsn: boolean;
+      durasiBulan: number;
+      frekuensi: string;
+      layananTerkait?: string;
+    }) => {
+      setState((prev) => {
+        const nextDyn: Record<string, boolean> = {
+          ...prev.dynState,
+          cond_pnbp13_perorangan_umkm: prefill ? prefill.kategori === 'perorangan_umkm' : true,
+          cond_pnbp13_psn: Boolean(prefill?.isPsn),
+          cond_pnbp13_pengurangan_bebas:
+            prefill?.bentuk === 'pengurangan' || prefill?.bentuk === 'pembebasan',
+        };
+        const schemeId = prefill?.alasan || prev.schemeSelection.s75 || 'likuiditas_13_2026';
+        return {
+          ...prev,
+          activeServiceId: 's75',
+          schemeSelection: { ...prev.schemeSelection, s75: schemeId },
+          dynState: nextDyn,
+          form: {
+            ...prev.form,
+            pnbpNominalTerutang: prefill ? String(Math.round(prefill.nominal)) : prev.form.pnbpNominalTerutang,
+            pnbpBentukKeringanan: prefill?.bentuk || prev.form.pnbpBentukKeringanan || 'pengangsuran',
+            pnbpKategoriWajibBayar: prefill?.kategori || prev.form.pnbpKategoriWajibBayar || 'perorangan_umkm',
+            pnbpDurasiBulan: prefill ? String(prefill.durasiBulan) : prev.form.pnbpDurasiBulan || '12',
+            pnbpFrekuensiCicilan: prefill?.frekuensi || prev.form.pnbpFrekuensiCicilan || 'bulanan',
+            pnbpLayananTerkait: prefill?.layananTerkait || prev.form.pnbpLayananTerkait || '',
+          },
+          activeSubTab: prefill ? 'sub-pendamping' : prev.activeSubTab,
+          activeCompanionKey: 'permohonan_keringanan_pnbp_13_2026',
+        };
+      });
+      setActiveTab('tab-form');
+      setCurrentStep(prefill ? 4 : 2);
+      notify(
+        prefill
+          ? 'Paket Keringanan PNBP Terutang (s75 — Permen 13/2026) terisi & siap dicetak!'
+          : 'Layanan baru Keringanan & Cicilan PNBP (s75 — Permen 13/2026) dibuka.',
+        'success'
+      );
+    },
+    [notify]
+  );
+
   const handleCreateTakDocument = useCallback(
     (snap: TakSnapshot) => {
       setState((prev) => ({
@@ -758,6 +808,13 @@ export default function App() {
                 onOpenCalculator={() => handleOpenTool('tab-calc')}
                 onOpenMap={() => handleOpenMapForService(state.activeServiceId)}
                 onSelectStep={handleSelectStep}
+                onOpenPnbp13={() => handleOpenKeringananPnbp13()}
+                onOpenCalcPnbp13={() => {
+                  handleOpenTool('tab-calc');
+                  window.setTimeout(() => {
+                    document.getElementById('simulasi-pnbp13')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }, 120);
+                }}
               />
             </div>
           </div>
@@ -850,6 +907,7 @@ export default function App() {
                 state={state}
                 onUpdateTakSnapshot={handleUpdateTakSnapshot}
                 onOpenPnbpService={handleOpenPnbpService}
+                onOpenPnbp13={handleOpenKeringananPnbp13}
                 onCreateTakDocument={handleCreateTakDocument}
                 onNotify={notify}
               />
@@ -970,7 +1028,8 @@ export default function App() {
                 state={state}
                 onNotify={notify}
                 onNavigate={(target) => {
-                  if (target === 'step1') handleSelectStep(1);
+                  if (target === 'pnbp13') handleOpenKeringananPnbp13();
+                  else if (target === 'step1') handleSelectStep(1);
                   else if (target === 'step2') handleSelectStep(2);
                   else if (target === 'step3') handleSelectStep(3);
                   else if (target === 'step4') handleSelectStep(4);

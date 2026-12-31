@@ -220,6 +220,167 @@ export function calculatePnbpAndTax(input: PnbpCalcInput): PnbpCalcOutput {
   };
 }
 
+export type Pnbp13Bentuk = 'pengangsuran' | 'penundaan' | 'pengurangan' | 'pembebasan';
+export type Pnbp13Alasan = 'kahar_13_2026' | 'likuiditas_13_2026' | 'kebijakan_13_2026';
+export type Pnbp13Kategori = 'perorangan_umkm' | 'badan_usaha' | 'bumn_bumd';
+export type Pnbp13Frekuensi = 'bulanan' | 'triwulanan' | 'semesteran' | 'tahunan';
+
+export interface Pnbp13CalcInput {
+  nominal: number;
+  bentuk: Pnbp13Bentuk;
+  alasan: Pnbp13Alasan;
+  kategori: Pnbp13Kategori;
+  isPsn: boolean;
+  durasiBulan: number;
+  frekuensi: Pnbp13Frekuensi;
+}
+
+export interface Pnbp13ScheduleRow {
+  periode: number;
+  label: string;
+  nominal: number;
+  sisaPokok: number;
+  catatan: string;
+}
+
+export interface Pnbp13CalcOutput {
+  nominal: number;
+  bentuk: Pnbp13Bentuk;
+  maxBulan: number;
+  effectiveBulan: number;
+  isClamped: boolean;
+  jumlahCicilan: number;
+  nominalPerPeriode: number;
+  uangKomitmenTahunan: number;
+  totalUangKomitmen: number;
+  sisaSetelahKomitmen: number;
+  needsMenkeuApproval: boolean;
+  exemptAuditLapkeu: boolean;
+  statusNote: string;
+  kewenanganLabel: string;
+  schedule: Pnbp13ScheduleRow[];
+}
+
+export function calculateKeringananPnbp13(input: Pnbp13CalcInput): Pnbp13CalcOutput {
+  const nominal = Math.max(0, Math.round(Number(input.nominal) || 0));
+  const isPsn = Boolean(input.isPsn);
+  const exemptAuditLapkeu = input.kategori === 'perorangan_umkm';
+  const needsMenkeuApproval = input.bentuk === 'pengurangan' || input.bentuk === 'pembebasan';
+
+  // Pasal 18 ayat (2)–(4) & Pasal 5 ayat (1) huruf b Permen ATR/BPN Nomor 13 Tahun 2026
+  const maxBulan =
+    input.bentuk === 'penundaan'
+      ? isPsn
+        ? 216
+        : 24
+      : input.bentuk === 'pengangsuran'
+      ? isPsn
+        ? 216
+        : 60
+      : 0;
+
+  const rawDurasi = Math.max(1, Math.round(Number(input.durasiBulan) || 12));
+  const effectiveBulan = maxBulan > 0 ? Math.min(rawDurasi, maxBulan) : 0;
+  const isClamped = maxBulan > 0 && rawDurasi > maxBulan;
+
+  const stepMonths =
+    input.frekuensi === 'bulanan'
+      ? 1
+      : input.frekuensi === 'triwulanan'
+      ? 3
+      : input.frekuensi === 'semesteran'
+      ? 6
+      : 12;
+
+  const schedule: Pnbp13ScheduleRow[] = [];
+  let jumlahCicilan = 0;
+  let nominalPerPeriode = 0;
+  let uangKomitmenTahunan = 0;
+  let totalUangKomitmen = 0;
+  let sisaSetelahKomitmen = nominal;
+
+  if (input.bentuk === 'penundaan') {
+    uangKomitmenTahunan = 100_000;
+    const totalTahun = Math.max(1, Math.ceil(effectiveBulan / 12));
+    totalUangKomitmen = Math.min(nominal, uangKomitmenTahunan * totalTahun);
+    sisaSetelahKomitmen = Math.max(0, nominal - totalUangKomitmen);
+    jumlahCicilan = totalTahun;
+    nominalPerPeriode = uangKomitmenTahunan;
+
+    let sisa = nominal;
+    for (let yr = 1; yr <= totalTahun; yr++) {
+      const bayarKomitmen = Math.min(sisa, uangKomitmenTahunan);
+      sisa = Math.max(0, sisa - bayarKomitmen);
+      schedule.push({
+        periode: yr,
+        label: `Tahun ke-${yr} (Bulan ke-${Math.min(yr * 12, effectiveBulan)})`,
+        nominal: bayarKomitmen,
+        sisaPokok: sisa,
+        catatan: 'Uang komitmen penundaan (Pasal 19 ayat (3)–(4)) — pengurang pokok PNBP Terutang + laporan keuangan',
+      });
+    }
+    if (sisa > 0) {
+      schedule.push({
+        periode: totalTahun + 1,
+        label: `Pelunasan Akhir (Bulan ke-${effectiveBulan})`,
+        nominal: sisa,
+        sisaPokok: 0,
+        catatan: 'Pelunasan sisa pokok PNBP Terutang setelah masa penundaan berakhir',
+      });
+    }
+  } else if (input.bentuk === 'pengangsuran') {
+    jumlahCicilan = Math.max(1, Math.ceil(effectiveBulan / stepMonths));
+    const basePart = Math.floor(nominal / jumlahCicilan);
+    let sisa = nominal;
+    nominalPerPeriode = basePart;
+    const maxPreviewRows = Math.min(jumlahCicilan, 60);
+    for (let i = 1; i <= maxPreviewRows; i++) {
+      const isLast = i === jumlahCicilan;
+      const amt = isLast ? sisa : Math.min(sisa, basePart);
+      sisa = Math.max(0, sisa - amt);
+      schedule.push({
+        periode: i,
+        label: `Angsuran ke-${i} (Bulan ke-${Math.min(i * stepMonths, effectiveBulan)})`,
+        nominal: amt,
+        sisaPokok: sisa,
+        catatan:
+          input.frekuensi === 'tahunan'
+            ? 'Cicilan tahunan (memenuhi batas min. 1×/tahun Pasal 20 ayat (4))'
+            : `Cicilan ${input.frekuensi} (tanpa bunga / sanksi selama tepat waktu)`,
+      });
+    }
+    if (jumlahCicilan === 1) nominalPerPeriode = nominal;
+  }
+
+  const kewenanganLabel = needsMenkeuApproval
+    ? 'Menteri ATR/Kepala BPN setelah pertimbangan APIP & PERSETUJUAN Menteri Keuangan (Pasal 21 ayat (1))'
+    : 'Menteri ATR/Kepala BPN c.q. Sekretaris Jenderal setelah penelitian substansi & pertimbangan APIP (Pasal 17)';
+
+  const statusNote = needsMenkeuApproval
+    ? 'Pengurangan atau pembebasan memerlukan persetujuan Menteri Keuangan terlebih dahulu. Wajib rekomendasi instansi pemeriksa bila beralasan kesulitan likuiditas (Pasal 12 ayat (5)–(6)).'
+    : input.bentuk === 'penundaan'
+    ? `Penundaan maks. ${isPsn ? '18 tahun (PSN/program nasional)' : '24 bulan (2 tahun)'}. Wajib bayar uang komitmen Rp100.000/tahun (otomatis mengurangi pokok PNBP Terutang) & menyampaikan laporan perkembangan keuangan.`
+    : `Pengangsuran maks. ${isPsn ? '18 tahun (PSN)' : '5 tahun (60 bulan)'}, dibayarkan minimal 1 kali dalam 1 tahun. Layanan pertanahan TETAP DIPROSES setelah surat persetujuan terbit (Pasal 23 ayat (1)).`;
+
+  return {
+    nominal,
+    bentuk: input.bentuk,
+    maxBulan,
+    effectiveBulan,
+    isClamped,
+    jumlahCicilan,
+    nominalPerPeriode,
+    uangKomitmenTahunan,
+    totalUangKomitmen,
+    sisaSetelahKomitmen,
+    needsMenkeuApproval,
+    exemptAuditLapkeu,
+    statusNote,
+    kewenanganLabel,
+    schedule,
+  };
+}
+
 export interface TakCalcInput {
   mode: 'dalam_kota_le8' | 'dalam_kota_gt8' | 'luar_kota_mdo_btg' | 'medan_khusus';
   transMode: 'sbm' | 'disediakan' | 'sewa_r4';

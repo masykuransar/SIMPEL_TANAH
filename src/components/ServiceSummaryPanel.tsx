@@ -9,6 +9,8 @@ import {
   FileText,
   MapPin,
   Search,
+  ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
 import type { FlowStep, ResolvedServiceConfig } from '../types';
 import { FLOW_STEPS } from '../data/flowSteps';
@@ -25,6 +27,8 @@ interface ServiceSummaryPanelProps {
   onOpenCalculator?: () => void;
   onOpenMap?: () => void;
   onSelectStep?: (step: FlowStep) => void;
+  onOpenPnbp13?: () => void;
+  onOpenCalcPnbp13?: () => void;
 }
 
 export const ServiceSummaryPanel: React.FC<ServiceSummaryPanelProps> = ({
@@ -38,10 +42,13 @@ export const ServiceSummaryPanel: React.FC<ServiceSummaryPanelProps> = ({
   onOpenCalculator,
   onOpenMap,
   onSelectStep,
+  onOpenPnbp13,
+  onOpenCalcPnbp13,
 }) => {
   const srv = resolved.service;
   const schemeDef = SERVICE_SCHEMES[srv.id];
   const mapReady = isMapEnabledService(srv.id);
+  const isPnbp13Active = srv.id === 's75';
 
   return (
     <section className="workspace-scroll h-full overflow-y-auto bg-[#f4f5f7] p-4 pb-24 lg:p-6 lg:pb-8 hc-surface">
@@ -171,6 +178,89 @@ export const ServiceSummaryPanel: React.FC<ServiceSummaryPanelProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Highlight Regulasi Baru: Permen ATR/BPN Nomor 13 Tahun 2026 */}
+        {!isPnbp13Active ? (
+          <div className="overflow-hidden rounded-lg border border-emerald-300 bg-white shadow-sm hc-card">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200 bg-[var(--state-healthy-bg)] px-4 py-2.5 hc-alert">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[var(--state-healthy)]">
+                <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Fitur Baru · Permen ATR/BPN No. 13 Tahun 2026</span>
+              </div>
+              <span className="font-mono-num rounded bg-[var(--action-primary)] px-2 py-0.5 text-[11px] font-bold text-[#f3d17c]">
+                s75
+              </span>
+            </div>
+            <div className="space-y-3 p-4">
+              <div>
+                <h3 className="text-base font-extrabold leading-snug text-slate-900">
+                  Biaya PNBP Terasa Berat? Kini Bisa Cicil s.d. 5 Tahun atau Tunda s.d. 24 Bulan
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed text-slate-700 hc-muted">
+                  Jika <strong>SPS</strong> atau <strong>SK Kurang Bayar</strong> sudah terbit dan sulit dibayar sekaligus karena bencana, daerah terpencil/tanpa internet, kondisi ekonomi, atau UMKM, Anda berhak mengajukan keringanan resmi.
+                </p>
+              </div>
+              <ul className="flex flex-wrap gap-2 text-xs font-semibold text-slate-800">
+                <li className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-emerald-950 hc-card">
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--state-healthy)]" aria-hidden="true" />
+                  <span>Perorangan / UMKM tanpa Lapkeu rumit</span>
+                </li>
+                <li className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-emerald-950 hc-card">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--state-healthy)]" aria-hidden="true" />
+                  <span>Layanan tanah tetap diproses (Ps. 23)</span>
+                </li>
+                <li className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-sky-950 hc-card">
+                  <Clock className="h-3.5 w-3.5 shrink-0 text-sky-700" aria-hidden="true" />
+                  <span>Tunda: Rp100rb/thn potong pokok</span>
+                </li>
+              </ul>
+              <div className="flex flex-col gap-2 pt-0.5 sm:flex-row">
+                {onOpenPnbp13 && (
+                  <button
+                    type="button"
+                    onClick={onOpenPnbp13}
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-md bg-[var(--action-primary)] px-4 text-sm font-bold text-white transition-colors hover:bg-[var(--action-primary-hover)] hc-active"
+                  >
+                    <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Ajukan Keringanan / Cicilan (s75)</span>
+                  </button>
+                )}
+                {(onOpenCalcPnbp13 || onOpenCalculator) && (
+                  <button
+                    type="button"
+                    onClick={onOpenCalcPnbp13 || onOpenCalculator}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-[var(--action-primary)] bg-white px-4 text-sm font-semibold text-[var(--action-primary)] transition-colors hover:bg-slate-50 hc-card"
+                  >
+                    <Calculator className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Simulasi Cicilan &amp; Syarat</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2 rounded-lg border border-emerald-300 bg-[var(--state-healthy-bg)] p-4 text-sm text-emerald-950 sm:flex-row sm:items-center sm:justify-between hc-alert">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-1.5 font-bold text-[var(--state-healthy)]">
+                <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Kemudahan Perorangan / UMKM Aktif (Permen 13/2026)</span>
+              </div>
+              <p className="text-xs leading-relaxed">
+                Layanan tanah tetap berjalan setelah disetujui (Pasal 23). Tidak perlu Laporan Keuangan teraudit — cukup <strong>Penjelasan Kemampuan Keuangan</strong>.
+              </p>
+            </div>
+            {(onOpenCalcPnbp13 || onOpenCalculator) && (
+              <button
+                type="button"
+                onClick={onOpenCalcPnbp13 || onOpenCalculator}
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-md border border-emerald-700 bg-white px-3.5 text-xs font-bold text-emerald-900 hover:bg-emerald-50 hc-card"
+              >
+                <Calculator className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Hitung Simulasi Cicilan</span>
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Wizard Helper Card (tetap terlihat di atas ringkasan) */}
         <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between hc-card">

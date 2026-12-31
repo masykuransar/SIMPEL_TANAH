@@ -322,4 +322,22 @@ export const COMPANION_CATALOG: Record<string, CompanionMeta> = {
     title: '[WRK-05] Berita Acara Alih Media Warkah & Daftar Arsip Alih Media (Internal Kantah)',
     reg: 'Lampiran III & IV SE No. 5/SE-100.TU.02.01/VIII/2019 (hal. 10-11)',
   },
+
+  // Upgrade Permen ATR/BPN Nomor 13 Tahun 2026 (+4 Templat -> 80 Total)
+  permohonan_keringanan_pnbp_13_2026: {
+    title: '[PNBP-13A] Surat Permohonan Keringanan PNBP Terutang (Kepada Menteri ATR/Kepala BPN)',
+    reg: 'Lampiran I Huruf a Permen ATR/BPN No. 13 Tahun 2026 (hal. 18-20)',
+  },
+  pernyataan_kesulitan_pnbp_13_2026: {
+    title: '[PNBP-13B] Surat Pernyataan Kesulitan Pembayaran / Likuiditas / Dampak Kebijakan Pemerintah',
+    reg: 'Lampiran I Huruf b Permen ATR/BPN No. 13 Tahun 2026 (hal. 21-22)',
+  },
+  pernyataan_non_peradilan_pnbp_13_2026: {
+    title: '[PNBP-13C] Surat Pernyataan Tidak Dalam Proses Peradilan & SPTJM Kebenaran Data/Dokumen',
+    reg: 'Lampiran I Huruf c & Pasal 7 Permen ATR/BPN No. 13 Tahun 2026 (hal. 23)',
+  },
+  usulan_skema_angsuran_pnbp_13_2026: {
+    title: '[PNBP-13D] Lampiran Usulan Skema Angsuran / Penundaan & Penjelasan Kemampuan Keuangan (UMKM/Perorangan)',
+    reg: 'Pasal 7, 18–20 & Lampiran I Huruf e Permen ATR/BPN No. 13 Tahun 2026',
+  },
 };

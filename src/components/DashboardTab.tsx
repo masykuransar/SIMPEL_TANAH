@@ -17,7 +17,7 @@ import { getServiceById } from '../data/services';
 interface DashboardTabProps {
   state: AppState;
   onNotify: (msg: string, type?: 'info' | 'success' | 'warning' | 'danger') => void;
-  onNavigate?: (target: 'step1' | 'step2' | 'step3' | 'step4' | 'map' | '3d' | 'validasi' | 'sengketa') => void;
+  onNavigate?: (target: 'step1' | 'step2' | 'step3' | 'step4' | 'map' | '3d' | 'validasi' | 'sengketa' | 'pnbp13') => void;
 }
 
 export const DashboardTab: React.FC<DashboardTabProps> = ({ state, onNavigate }) => {
@@ -53,11 +53,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ state, onNavigate })
   ];
 
   const quickActions: Array<{
-    id: 'step1' | 'step2' | 'step3' | 'step4' | 'map' | '3d' | 'validasi' | 'sengketa';
+    id: 'step1' | 'step2' | 'step3' | 'step4' | 'map' | '3d' | 'validasi' | 'sengketa' | 'pnbp13';
     label: string;
     desc: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
+    { id: 'pnbp13', label: 'Cicilan / Tunda PNBP (BARU)', desc: 'Permen 13/2026 · UMKM & Umum', icon: Sparkles },
     { id: 'step2', label: 'Lengkapi Data Pemohon', desc: `${coreFilled}/6 kolom inti terisi`, icon: FileText },
     { id: 'step4', label: 'Pratinjau & Cetak Berkas', desc: 'Surat, ceklis, dan lampiran', icon: CheckCircle2 },
     { id: 'map', label: 'Peta Sketsa Bidang 2D', desc: `${pointCount} titik patok tersimpan`, icon: Compass },

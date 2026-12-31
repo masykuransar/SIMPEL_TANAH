@@ -210,6 +210,9 @@ export function buildDummyDataForService(
   } else if (serviceId === 's68') {
     dasarPerolehan = 'Permohonan Keringanan / Tarif Rp0 PNBP (Permen 25/2016)';
     noDokPendukung = `SKTM Lurah/Kades ${kel} No. 401/19/III/2026 (Terdaftar DTKS)`;
+  } else if (serviceId === 's75') {
+    dasarPerolehan = 'Permohonan Keringanan PNBP Terutang — Cicilan/Penundaan (Permen 13/2026)';
+    noDokPendukung = `SPS Kantor Pertanahan ${loc.shortCity} No. SPS-2026/08412`;
   } else if (useBadanHukum) {
     dasarPerolehan = 'Perolehan Tanah Badan Hukum / Akta Pelepasan Hak';
     noDokPendukung = 'NIB OSS 8120112233445 & Akta Pendirian PT No. 12 Tahun 2021';
@@ -350,6 +353,19 @@ export function buildDummyDataForService(
     nominalBphtbBayar: 'Rp 18.500.000',
     kanalBphtb: `Bank Pembangunan Daerah / QRIS Bapenda ${loc.shortCity}`,
     tglBayarBphtb: '13 Februari 2026',
+    pnbpBentukKeringanan: serviceId === 's75' ? 'pengangsuran' : currentState.form.pnbpBentukKeringanan || 'pengangsuran',
+    pnbpKategoriWajibBayar: serviceId === 's75' ? 'perorangan_umkm' : currentState.form.pnbpKategoriWajibBayar || 'perorangan_umkm',
+    pnbpSumberTagihan: 'sps',
+    pnbpNominalTerutang: serviceId === 's75' ? '6000000' : currentState.form.pnbpNominalTerutang || '',
+    pnbpNoSps: serviceId === 's75' ? `SPS-2026/08412/${loc.shortCity.toUpperCase().replace(/\s+/g, '')}` : currentState.form.pnbpNoSps || '',
+    pnbpTglJatuhTempo: serviceId === 's75' ? '2027-01-31' : currentState.form.pnbpTglJatuhTempo || '',
+    pnbpLayananTerkait: serviceId === 's75' ? 'Pengukuran & Pendaftaran Tanah Pertama Kali' : currentState.form.pnbpLayananTerkait || '',
+    pnbpDurasiBulan: serviceId === 's75' ? '12' : currentState.form.pnbpDurasiBulan || '12',
+    pnbpFrekuensiCicilan: serviceId === 's75' ? 'bulanan' : currentState.form.pnbpFrekuensiCicilan || 'bulanan',
+    pnbpUraianKesulitan:
+      serviceId === 's75'
+        ? 'Usaha mikro keluarga mengalami penurunan omzet 35% selama 6 bulan terakhir pasca perbaikan akses jalan, sehingga pembayaran SPS sekaligus memberatkan arus kas operasional.'
+        : currentState.form.pnbpUraianKesulitan || '',
   };
 
   // Pick default scheme if service has schemes
@@ -366,6 +382,9 @@ export function buildDummyDataForService(
   }
   if (useBadanHukum) {
     nextDyn.badanHukum = true;
+  }
+  if (serviceId === 's75') {
+    nextDyn.cond_pnbp13_perorangan_umkm = true;
   }
 
   // Check first 3 requirements so checklist looks live
