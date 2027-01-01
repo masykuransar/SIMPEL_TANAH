@@ -1,0 +1,14 @@
+summary: Penerima Supabase Database Webhook untuk perubahan draf Sahabat Tanah
+description: >-
+  Digunakan sebagai pengganti Postgres logical replication trigger di Windmill Cloud.
+  Siap diperluas untuk alur pengajuan dan notifikasi SLA pada Fase 2.
+language: bun
+schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  properties:
+    payload:
+      type: object
+      description: Body JSON standar dari Supabase Database Webhook
+  required:
+    - payload

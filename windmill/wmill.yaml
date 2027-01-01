@@ -1,0 +1,23 @@
+# Konfigurasi sinkronisasi Windmill Cloud untuk Sahabat Tanah (SIMPEL_TANAH)
+# Dokumentasi: https://www.windmill.dev/docs/advanced/cli/sync
+# Jalankan dari dalam folder `windmill/`:
+#   wmill workspace add <workspace_id> <workspace_name> https://app.windmill.dev
+#   wmill sync push --workspace cloud
+
+defaultTs: bun
+includes:
+  - f/sahabat_tanah/**
+excludes: []
+skipSecrets: true
+skipVariables: false
+skipResources: true
+skipResourceTypes: true
+includeSchedules: false
+includeTriggers: false
+nonDottedPaths: true
+
+workspaces:
+  cloud:
+    baseUrl: https://app.windmill.dev
+    # Ganti dengan workspace ID Windmill Cloud Anda lewat:
+    # wmill workspace bind --workspace cloud

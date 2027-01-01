@@ -1,0 +1,19 @@
+summary: Verifikasi publik satu kode QR Sahabat Tanah tanpa membocorkan PII
+description: >-
+  Dipasang pada Windmill Cloud Custom HTTP Route (GET /api/qr/verify) dengan CORS
+  aktif. Hanya mengembalikan status, layanan, tanggal terbit, dan nama tersensor.
+language: bun
+schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  properties:
+    supabase:
+      type: object
+      format: resource-supabase
+      description: Resource Supabase (gunakan secret/service_role key hanya di Windmill Cloud)
+    code:
+      type: string
+      description: Kode verifikasi format ST-XXXXXXXX
+  required:
+    - supabase
+    - code

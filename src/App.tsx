@@ -1050,7 +1050,41 @@ export default function App() {
             onFallback={() => handleSelectStep(returnStep)}
           >
             <Suspense fallback={<TabSkeleton title="Validasi Dokumen" />}>
-              <ValidasiTab state={state} onNotify={notify} />
+              <ValidasiTab
+                state={state}
+                onNotify={notify}
+                onLoadCloudState={(raw) => {
+                  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+                  const parsed = raw as Partial<AppState>;
+                  const base = createDefaultState();
+                  const merged: AppState = {
+                    ...base,
+                    ...parsed,
+                    form: { ...base.form, ...(parsed.form || {}) },
+                    schemeSelection: { ...(parsed.schemeSelection || {}) },
+                    dynState: { ...(parsed.dynState || {}) },
+                    manualChecks: { ...(parsed.manualChecks || {}) },
+                    sketch: {
+                      ...base.sketch,
+                      ...(parsed.sketch || {}),
+                      points: Array.isArray(parsed.sketch?.points) ? parsed.sketch.points : [],
+                      edgeBoundaries: parsed.sketch?.edgeBoundaries
+                        ? { ...parsed.sketch.edgeBoundaries }
+                        : {},
+                      opts: { ...base.sketch.opts, ...(parsed.sketch?.opts || {}) },
+                    },
+                  };
+                  const next = sanitizeState(merged);
+                  setState((prev) => ({
+                    ...next,
+                    sketch: {
+                      ...next.sketch,
+                      // Pertahankan raster lokal bila payload cloud dikosongkan
+                      rasterDataUrl: next.sketch.rasterDataUrl || prev.sketch.rasterDataUrl,
+                    },
+                  }));
+                }}
+              />
             </Suspense>
           </LazyTabErrorBoundary>
         )}

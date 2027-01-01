@@ -1,0 +1,34 @@
+summary: Terbitkan kode QR verifikasi resmi server-side (opsional terhubung ke pertanahan.berkas)
+description: >-
+  Digunakan oleh alur internal Windmill Cloud untuk menerbitkan token QR ber-entropi tinggi
+  dengan nama tersensor dan hash SHA-256 ke public.document_verifications.
+language: bun
+schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  properties:
+    supabase:
+      type: object
+      format: resource-supabase
+      description: Resource Supabase (secret/service_role key hanya di Windmill Cloud)
+    service_id:
+      type: string
+      description: ID layanan Sahabat Tanah (mis. s1, s68, s75)
+    holder_name:
+      type: string
+      description: Nama pemohon (otomatis disensor sebelum disimpan)
+    summary_fingerprint:
+      type: string
+      description: Ringkasan non-rahasia dokumen untuk hashing SHA-256
+    berkas_kode:
+      type: string
+      description: Opsional kode berkas pada pertanahan.berkas
+    source:
+      type: string
+      enum: [kantah_berkas, windmill]
+      default: kantah_berkas
+  required:
+    - supabase
+    - service_id
+    - holder_name
+    - summary_fingerprint
