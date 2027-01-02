@@ -1,10 +1,16 @@
 // Windmill Cloud Script: f/sahabat_tanah/issue_qr_token
-// Digunakan oleh alur internal Kantah / petugas (atau webhook terautentikasi)
-// untuk menerbitkan kode verifikasi QR server-side yang dapat ditautkan ke `pertanahan.berkas.kode`.
+// Digunakan oleh alur internal Kantah / petugas untuk menerbitkan kode verifikasi QR
+// server-side yang dapat ditautkan ke `pertanahan.berkas.kode`.
 
-type Supabase = {
-  url: string;
-  key: string;
+import postgres from 'postgres';
+
+type Postgresql = {
+  host: string;
+  port: number;
+  user: string;
+  password: string;
+  dbname: string;
+  sslmode?: string;
 };
 
 function maskName(raw: string): string {
@@ -40,18 +46,13 @@ function generateCode(): string {
 }
 
 export async function main(
-  supabase: Supabase,
+  db: Postgresql,
   service_id: string,
   holder_name: string,
   summary_fingerprint: string,
   berkas_kode?: string,
   source: 'kantah_berkas' | 'windmill' = 'kantah_berkas'
 ) {
-  const baseUrl = String(supabase?.url || '').replace(/\/+$/, '');
-  if (!baseUrl || !supabase?.key) {
-    throw new Error('Windmill resource `supabase` belum dikonfigurasi.');
-  }
-
   const cleanServiceId = String(service_id || '').trim().slice(0, 24);
   if (!cleanServiceId) {
     throw new Error('service_id wajib diisi.');
@@ -59,42 +60,34 @@ export async function main(
 
   const code = generateCode();
   const masked_holder = maskName(holder_name);
+  const cleanBerkas = berkas_kode?.trim() || null;
   const doc_hash = await sha256Hex(
-    `${code}|${cleanServiceId}|${berkas_kode || ''}|${summary_fingerprint || ''}`
+    `${code}|${cleanServiceId}|${cleanBerkas || ''}|${summary_fingerprint || ''}`
   );
 
-  const payload = {
-    code,
-    service_id: cleanServiceId,
-    doc_hash,
-    masked_holder,
-    berkas_kode: berkas_kode?.trim() || null,
-    status: 'valid',
-    source,
-  };
-
-  const res = await fetch(`${baseUrl}/rest/v1/document_verifications`, {
-    method: 'POST',
-    headers: {
-      apikey: supabase.key,
-      Authorization: `Bearer ${supabase.key}`,
-      'Content-Type': 'application/json',
-      Prefer: 'return=representation',
-    },
-    body: JSON.stringify(payload),
+  const sql = postgres({
+    host: db.host,
+    port: Number(db.port || 5432),
+    database: db.dbname || 'postgres',
+    username: db.user,
+    password: db.password,
+    ssl: db.sslmode === 'disable' ? false : { rejectUnauthorized: false },
+    max: 1,
+    connect_timeout: 10,
+    prepare: false,
   });
 
-  if (!res.ok) {
-    throw new Error(`Gagal menerbitkan token QR (${res.status}).`);
+  try {
+    const rows = await sql`
+      insert into public.document_verifications (
+        code, service_id, doc_hash, masked_holder, berkas_kode, status, source
+      ) values (
+        ${code}, ${cleanServiceId}, ${doc_hash}, ${masked_holder}, ${cleanBerkas}, 'valid', ${source}
+      )
+      returning code, service_id, masked_holder, berkas_kode, status, source, issued_at::text as issued_at
+    `;
+    return rows[0];
+  } finally {
+    await sql.end({ timeout: 2 });
   }
-
-  const inserted = (await res.json()) as Array<{
-    code: string;
-    service_id: string;
-    masked_holder: string;
-    berkas_kode: string | null;
-    issued_at: string;
-  }>;
-
-  return inserted[0] ?? payload;
 }

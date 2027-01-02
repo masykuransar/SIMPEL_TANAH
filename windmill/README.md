@@ -1,55 +1,40 @@
 # Windmill Cloud Integration — Sahabat Tanah (`SIMPEL_TANAH`)
 
-Folder ini berisi definisi script **Windmill Cloud** untuk **Fase 1** yang terhubung ke project Supabase **`windmill-masykuransar`** (`scitjbszsiojzmvsaaht`).
+Workspace Windmill Cloud **`masykuransar`** sudah **terhubung langsung** ke project Supabase **`windmill-masykuransar`** (`scitjbszsiojzmvsaaht`) melalui resource PostgreSQL yang sudah ada (`f/pertanahan/supabase_windmill_masykuransar`) — **tanpa** perlu menambahkan `service_role` key baru.
 
-> **Catatan Windmill Cloud:** Karena fitur *Postgres Logical Replication Trigger* bawaan Windmill hanya tersedia di *self-hosted*, integrasi event dari Supabase ke Windmill Cloud menggunakan **Supabase Database Webhooks** (`Authorization: Bearer <WINDMILL_TOKEN>`).
+## Komponen Aktif di Windmill Cloud
 
-## 1. Setup Resource `supabase` di Windmill Cloud
+| Tipe | Path di Windmill Cloud | Fungsi |
+|---|---|---|
+| **Folder** | `f/sahabat_tanah` | Terpisah rapi dari folder internal existing `f/pertanahan` |
+| **Script** | `f/sahabat_tanah/verify_qr_public` | Verifikasi publik 1 kode QR (`ST-XXXXXXXXXXXX`) dengan `preprocessor` & `wmill.getResource()` internal (aman, bebas PII) |
+| **Script** | `f/sahabat_tanah/issue_qr_token` | Penerbitan token QR server-side ber-entropi tinggi (opsional tertaut ke `pertanahan.berkas.kode`) |
+| **Script** | `f/sahabat_tanah/sync_draft_webhook` | Penerima Supabase Database Webhook untuk perubahan `public.drafts` |
+| **HTTP Route** | `GET /sahabat_tanah/qr/verify` (`u/masykuransar/verify_qr_public_get`) | Endpoint publik tanpa auth untuk cek QR lintas perangkat |
 
-1. Buka **Windmill Cloud → Resources → Add a resource → `supabase`**.
-2. Isi:
-   - **`url`**: `https://scitjbszsiojzmvsaaht.supabase.co`
-   - **`key`**: *secret / `service_role` key* dari **Supabase Dashboard → Project Settings → API**.
-   > **Penting:** Jangan pernah menyimpan `service_role`/secret key di file `.env` frontend (`VITE_*`) atau commit ke GitHub.
+## URL Publik Verifikasi QR (Live)
 
-## 2. Upload / Sinkronisasi Script ke Windmill Cloud
+```env
+VITE_WINDMILL_QR_VERIFY_URL=https://app.windmill.dev/api/r/masykuransar/sahabat_tanah/qr/verify
+```
 
-Opsi A — lewat CLI `wmill`:
+Contoh uji cepat:
+
+```bash
+curl "https://app.windmill.dev/api/r/masykuransar/sahabat_tanah/qr/verify?code=ST-000000000000"
+```
+
+## Sinkronisasi Ulang via CLI `wmill` (Opsional)
 
 ```bash
 cd windmill
-wmill workspace add <workspace_id> cloud https://app.windmill.dev
-wmill workspace bind --workspace cloud
+wmill workspace add masykuransar cloud https://app.windmill.dev
 wmill sync push --workspace cloud
 ```
 
-Opsi B — copy-paste manual di UI Windmill Cloud (**Scripts → + Script**) untuk ketiga file di `f/sahabat_tanah/`:
-- `verify_qr_public.ts` — verifikasi publik satu kode QR (`ST-XXXXXXXX`) tanpa membocorkan PII.
-- `issue_qr_token.ts` — penerbitan token QR resmi server-side (bisa ditautkan ke `pertanahan.berkas.kode`).
-- `sync_draft_webhook.ts` — penerima event webhook dari `public.drafts`.
-
-## 3. Pasang Custom HTTP Route Publik untuk QR
-
-1. Di Windmill Cloud, buka **Triggers / Routes → Add HTTP Route**.
-2. Atur:
-   - **Path**: `/api/qr/verify` (sesuai URL rute workspace Cloud Anda)
-   - **Method**: `GET`
-   - **Runnable**: `f/sahabat_tanah/verify_qr_public`
-   - **Parameter tetap**: bind `supabase` ke resource `supabase` yang dibuat di Langkah 1.
-   - **CORS**: aktifkan untuk domain frontend Sahabat Tanah Anda (dan `http://localhost:3000` saat dev).
-3. Salin URL publik HTTP Route tersebut ke `.env` frontend:
-
-```env
-VITE_WINDMILL_QR_VERIFY_URL=https://app.windmill.dev/api/r/<workspace>/api/qr/verify
-```
-
-## 4. Opsional: Supabase Database Webhook
+## Opsional: Supabase Database Webhook
 
 1. Buka **Supabase Dashboard → Database → Webhooks → Create a new hook**.
 2. Tabel target: `public.drafts` (event `INSERT`, `UPDATE`).
 3. Target URL: Webhook URL script `f/sahabat_tanah/sync_draft_webhook` dari Windmill Cloud.
 4. Header: `Authorization: Bearer <WINDMILL_SCOPED_TOKEN>`.
-
-## 5. Catatan Keamanan Tabel Existing
-
-Audit awal pada `windmill-masykuransar` menemukan tabel existing **`public._wm_migrations`** dan 9 tabel di schema **`pertanahan.*`** belum mengaktifkan RLS. Migrasi Fase 1 Sahabat Tanah (`supabase/migrations/20270101082000_sahabat_tanah_phase1.sql`) **bersifat aditif** dan tidak mengubah tabel existing tersebut agar aplikasi internal Kantah Anda tetap berjalan normal.

@@ -19,5 +19,4 @@ nonDottedPaths: true
 workspaces:
   cloud:
     baseUrl: https://app.windmill.dev
-    # Ganti dengan workspace ID Windmill Cloud Anda lewat:
-    # wmill workspace bind --workspace cloud
+    workspaceId: masykuransar
